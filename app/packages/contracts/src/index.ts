@@ -1,0 +1,82 @@
+import { z } from 'zod';
+
+// Server_Architecture.md §3. Zero runtime dependencies beyond zod.
+
+const segment = '[a-z][a-z0-9_]*';
+
+/** `module.resource.action` — locked convention (Task_Plan Phase 3). */
+export const PERMISSION_PATTERN = new RegExp(`^${segment}\\.${segment}\\.${segment}$`);
+/** `module.feature` — the entitlement unit, e.g. `hr.employee`. */
+export const FEATURE_PATTERN = new RegExp(`^${segment}\\.${segment}$`);
+
+export const Permission = z.string().regex(PERMISSION_PATTERN);
+export const Feature = z.string().regex(FEATURE_PATTERN);
+
+export const Scope = z.enum(['self', 'department', 'tenant']);
+export type Scope = z.infer<typeof Scope>;
+
+export const IsolationMode = z.enum(['shared', 'dedicated']);
+export const TenantStatus = z.enum(['active', 'suspended', 'soft_deleted']);
+
+export const PlatformRole = z.enum([
+  'super-admin',
+  'product-admin',
+  'pricing-admin',
+  'support',
+  'support-write',
+]);
+
+export const CONTEXT_VERSION = 1;
+
+export const ErpContextSchema = z
+  .object({
+    v: z.literal(CONTEXT_VERSION),
+    requestId: z.string().min(1),
+    issuedAt: z.number().int(),
+    expiresAt: z.number().int(),
+    subject: z.object({
+      userId: z.string().min(1),
+      username: z.string(),
+    }),
+    tenant: z
+      .object({
+        tenantId: z.string().uuid(),
+        isolationMode: IsolationMode,
+        status: TenantStatus,
+        features: z.array(Feature),
+        permissions: z.array(Permission),
+        scopes: z.record(Permission, Scope),
+        departmentId: z.string().uuid().optional(),
+        employeeId: z.string().uuid().optional(),
+      })
+      .strict()
+      .optional(),
+    platform: z
+      .object({
+        roles: z.array(PlatformRole).min(1),
+        actingOnTenantId: z.string().uuid().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  // The "never both" invariant, enforced at mint time and at every parse.
+  .refine((c) => (c.tenant === undefined) !== (c.platform === undefined), {
+    message: 'exactly one of tenant or platform must be present',
+  })
+  .refine((c) => c.expiresAt > c.issuedAt, { message: 'expiresAt must follow issuedAt' });
+
+export type ErpContext = z.infer<typeof ErpContextSchema>;
+
+export const ErrorCode = z.enum([
+  'CONTEXT_INVALID',
+  'FEATURE_NOT_ENTITLED', // portal: greyed item + upgrade prompt
+  'PERMISSION_DENIED', // portal: item hidden. Never collapse with the above.
+  'TENANT_INACTIVE',
+  'UNAUTHENTICATED',
+]);
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
+export interface ApiError {
+  error: { code: ErrorCode; message: string; requestId?: string };
+}
