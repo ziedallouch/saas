@@ -126,3 +126,35 @@ retention of invoices. The usual resolution is that financial records are retain
 legal obligation while personal data elsewhere is erased — which means your hard-delete
 needs a per-table rule, not one switch. Worth designing for even before the legal answer
 arrives.
+
+---
+
+## Q9 — Environments: what does "namespaces per environment" mean on this cluster?
+
+**Phase 1 · parks "Set up namespaces per environment (dev/staging/prod)".**
+
+The cluster is explicitly non-production (README, CURRENT_STATE §1), and its namespaces
+(`argocd`, `erp-data`, `erp-apps`, `erp-platform`) are a listed invariant. A second
+environment on the same two 4 GB VMs means a second Postgres, Redis and Keycloak, and the
+memory budget has ~800 MB headroom per node, which is not enough for that.
+
+**My recommendation:** this cluster is `dev` only. `staging` and `prod` are separate
+clusters, decided together with the production cluster. Mark the task done as "one env
+per cluster" and drop the per-namespace split.
+
+---
+
+## Q10 — Message broker and observability stack: now, later, or lighter?
+
+**Phase 1 · parks "Deploy message broker" and "Set up observability stack".**
+
+Neither fits the current memory budget (README → Memory budget). Kafka alone wants more
+than node-2 has spare, and Prometheus + Loki + Tempo is roughly 1–1.5 GB. README already
+says the observability stack is "waiting on something to observe".
+
+**My recommendation:**
+- **Broker:** use **Redis Streams** on the Redis that already exists for the Phase 4
+  events (`subscription.changed` → cache bust). Bring in RabbitMQ only when a consumer needs
+  durable delivery that Redis without persistence cannot give. That is a trigger, not a date.
+- **Observability:** defer until the first service runs in the cluster. Then start with
+  only Prometheus and Grafana, with tight limits, and add Loki/Tempo when the VMs get more RAM.

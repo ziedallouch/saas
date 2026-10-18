@@ -59,16 +59,16 @@ These are settled — do not re-litigate during build:
 
 ## Phase 1 — Kubernetes Infrastructure Foundation (2–3 weeks)
 - [ ] Provision Kubernetes cluster (managed: EKS/GKE/AKS, or self-managed)
-- [ ] Set up namespaces per environment (dev/staging/prod)
+- [?] Set up namespaces per environment (dev/staging/prod)
 - [ ] Install ingress controller + cert-manager, configure TLS
 - [ ] Set up GitOps pipeline (ArgoCD/Flux) and Helm chart structure
 - [ ] Set up CI pipelines (build, test, image push) per service
 - [ ] Deploy PostgreSQL (operator or managed service)
 - [ ] **Deploy PgBouncer** for connection pooling
 - [ ] **Deploy Redis (HA)** — backs per-request entitlement lookups
-- [ ] Deploy message broker (Kafka/RabbitMQ)
-- [ ] Set up observability stack: Prometheus/Grafana, Loki/ELK, Jaeger/Tempo
-- [ ] Configure secrets management (Sealed Secrets or Vault)
+- [?] Deploy message broker (Kafka/RabbitMQ)
+- [?] Set up observability stack: Prometheus/Grafana, Loki/ELK, Jaeger/Tempo
+- [x] ~~Configure secrets management (Sealed Secrets or Vault)~~ → **Sealed Secrets**, controller installed by Terraform (CURRENT_STATE §3); sealing the 5 credentials is still open there
 
 ## Phase 2 — Identity & Access (Keycloak) (2 weeks)
 > **Scope guard:** Keycloak is a pure IdP. If a task here mentions packs, subscriptions
