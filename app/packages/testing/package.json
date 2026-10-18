@@ -1,0 +1,8 @@
+{
+  "name": "@erp/testing",
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "dependencies": {
+    "pg": "8.13.1"
+  }
+}

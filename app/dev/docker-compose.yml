@@ -1,0 +1,15 @@
+# Local development only. Bound to 127.0.0.1 with trust auth, so no password lives here.
+services:
+  postgres:
+    image: postgres:17.2-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: erp
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "erp"]
+      interval: 2s
+      retries: 30

@@ -102,16 +102,16 @@ any of it onto a live system is significantly harder.
 - [ ] **Build the tenant resolution layer** — reads `tenant_id` from request context,
       branches on `Tenant.isolation_mode`, returns connection. Only the `shared` branch is
       implemented; the `dedicated` branch is a stub. All data access goes through this.
-- [ ] **Enable PostgreSQL Row-Level Security** on every tenant-scoped table
+- [x] **Enable PostgreSQL Row-Level Security** on every tenant-scoped table — enabled + forced; `@erp/testing` checks every `tenant_id` table from catalog metadata
 - [ ] Set `app.tenant_id` session variable on connection checkout
-- [ ] Add `isolation_mode` to the Tenant model (always `shared` at launch)
-- [ ] Enforce schema rules: `tenant_id` directly on every tenant-scoped table (never
+- [x] Add `isolation_mode` to the Tenant model (always `shared` at launch) — `platform.tenant`, migration 0001
+- [x] Enforce schema rules: `tenant_id` directly on every tenant-scoped table (never
       join-derived); surrogate PK + separately indexed `tenant_id` (**not** a composite PK)
 - [ ] **Write automated cross-tenant access tests** — attempt to read another tenant's
       data and assert failure. Run in CI on every commit.
 - [ ] Build **table enumeration from schema metadata** (never a hardcoded list) — reused by
       export, hard delete, and future tenant migration
-- [ ] Create the RBAC schema: `Role (UNIQUE tenant_id, name)`, `RolePermission`, `UserRole (scope)`
+- [x] Create the RBAC schema: `Role (UNIQUE tenant_id, name)`, `RolePermission`, `UserRole (scope)` — migration 0002
 - [ ] Create the catalog schema: `Feature (status)`, `PackFeature`, `FeaturePrerequisite`,
       `PackChangeAudit`
 - [ ] **Design the admin data path deliberately** — platform users have no `tenant_id`, so

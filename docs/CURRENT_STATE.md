@@ -311,3 +311,26 @@ Measured on node-2 with ArgoCD running and nothing else deployed yet: **608 Mi r
 what the chart actually sets — the four components come to 1216 Mi. Everything still to
 be placed on node-2 (Keycloak, ingress-nginx, cert-manager, cnpg, pgbouncer) has to fit
 in what is left, so verify before adding anything unsized.
+
+---
+
+## 10. Application slice (2026-10-19)
+
+Worked from a second workstation (`MSI`, repo at `C:\Users\ROSACE2\Desktop\multi tenant\saas`).
+It has **no WSL Ubuntu, no kubeconfig and no FortiClient**, so nothing above was touched
+or re-checked from there; §3–§4 are still as last observed on 2026-10-18.
+
+Done in `app/` (see `app/README.md`):
+
+- `@erp/contracts` — envelope schema with the tenant-XOR-platform invariant.
+- Migrations `platform/0001_tenant.sql`, `0002_rbac.sql` and the runner `scripts/migrate.mjs`
+  (one `schema_migrations` per schema, refuses to run as anyone but `erp_migrator`).
+- `@erp/testing` — isolation suite connecting as `erp_app`. It passes on a clean database
+  and fails (8 of 12) when `FORCE` is dropped and `erp_app` is given `BYPASSRLS`.
+- `.github/workflows/app.yml` — **written but never run**: nothing was pushed from `MSI`.
+
+Verified locally against **PostgreSQL 14** binaries already on that machine, not the 17.2
+the cluster and `dev/docker-compose.yml` use. Docker Desktop there cannot pull images: the
+host reaches Docker Hub, but the daemon's internal proxy (`http.docker.internal:3128`)
+times out. RLS, `FORCE` and `current_setting` behave the same in 14 and 17. CI on 17.2
+is still the real check.

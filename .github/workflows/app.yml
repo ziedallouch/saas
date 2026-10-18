@@ -1,0 +1,39 @@
+name: app
+
+on:
+  push:
+    paths: ["app/**", ".github/workflows/app.yml"]
+  pull_request:
+    paths: ["app/**", ".github/workflows/app.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: erp
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d erp" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      # Same role setup the dev compose file and the CNPG cluster use.
+      - run: psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d postgres -f dev/initdb/01-roles.sql
+      - run: npm run migrate
+        env:
+          DATABASE_URL: postgres://erp_migrator@127.0.0.1:55432/erp
+      # Includes the cross-tenant isolation suite, which connects as erp_app.
+      - run: npm test
+      - run: npx tsc --noEmit -p packages/contracts && npx tsc --noEmit -p packages/testing
