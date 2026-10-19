@@ -1,0 +1,5 @@
+# Every tool runs in WSL; CRLF breaks bash scripts there. Keep LF on every checkout.
+* text=auto eol=lf
+*.pptx binary
+*.xlsx binary
+*.png binary
