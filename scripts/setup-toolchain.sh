@@ -2,11 +2,13 @@
 #
 # Installs the toolchain this repo needs, inside WSL Ubuntu.
 #
-#   bash /mnt/d/NP/erp-deploy/scripts/setup-toolchain.sh
+#   bash "<repo>/scripts/setup-toolchain.sh"   (run as your normal user)
 #
 # Safe to re-run: every step checks before installing.
 
 set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 NODE1="${NODE1:-192.168.152.230}"
 NODE2="${NODE2:-192.168.152.231}"
@@ -93,7 +95,7 @@ else
 fi
 
 section "Ansible collections"
-ansible-galaxy collection install -r /mnt/d/NP/erp-deploy/ansible/requirements.yml >/dev/null
+ansible-galaxy collection install -r "$REPO/ansible/requirements.yml" >/dev/null
 say "ansible.posix and community.general installed"
 
 section "SSH key"
@@ -138,13 +140,13 @@ cat <<EOF
 
   2. Validate the Terraform before anything else — no cluster needed:
 
-       cd /mnt/d/NP/erp-deploy/terraform/bootstrap
+       cd "$REPO/terraform/bootstrap"
        terraform init
        terraform validate
 
   3. Fix the cloned identity on node-2, then reboot it:
 
-       cd /mnt/d/NP/erp-deploy
+       cd "$REPO"
        cp ansible/inventory/hosts.example.yml ansible/inventory/hosts.yml
        ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml \\
          --limit erp-node-2 -e regenerate_identity=true
