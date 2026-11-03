@@ -10,7 +10,7 @@ const CreateTenant = z.object({ name: z.string().trim().min(1).max(200) }).stric
 const SetStatus = z.object({ status: TenantStatus }).strict();
 
 /** Admin routes act on exactly the tenant the gateway put in the envelope — never another. */
-function adminFor(id: string): ErpContext {
+export function adminFor(id: string): ErpContext {
   const ctx = currentContext();
   if (!ctx.platform || ctx.platform.actingOnTenantId !== id) {
     throw apiError(403, 'CONTEXT_INVALID', 'admin route requires actingOnTenantId matching the path');

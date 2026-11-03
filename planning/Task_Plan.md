@@ -143,7 +143,7 @@ any of it onto a live system is significantly harder.
       user, initial subscription. Needs the Subscription Service and the Phase 2 Keycloak work
 - [x] Build Catalog Service (Modules, Features, versioning) — read side: `GET /catalog`, `GET /admin/catalog/unassigned-features`. Registration is the manifest migration step below; "versioning" = deprecate, never delete (pack versions are the Pack Service)
 - [x] Build Pack Service (Pack definitions, pricing, module bundling) — `/admin/packs`, `/admin/pack-versions/:id/{features,price,publish}`: draft → compose (product-admin) → price (pricing-admin) → publish (product-admin, assumed) → frozen; new draft copies the last version
-- [ ] Build Subscription Service (tenant↔pack link, upgrade/downgrade, proration logic)
+- [x] Build Subscription Service (tenant↔pack link, upgrade/downgrade, proration logic) — migration 0006 (RLS), `/subscription`, `/admin/tenants/:id/subscription`. Super-admin only for now; proration policy assumed (Q13)
 - [ ] **Implement gateway entitlement resolution**: one Redis read per request, fallback to
       Subscription Service on miss, forward result as trusted request context
 - [ ] **Implement service-level re-check from context** (defense in depth) —

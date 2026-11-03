@@ -204,3 +204,28 @@ needs a tenant list (support "views tenants"). Options:
 tenants" structural, not a matter of discipline, and the second role is one more line in
 `dev/initdb/01-roles.sql` and the CNPG `managed.roles` (an infrastructure change to apply
 later, in the DevOps phase).
+
+---
+
+## Q13 — Proration policy on a pack change (assumed, built)
+
+**2026-11-04 · Phase 4 · does not block; the Subscription Service was built on the assumption below.**
+
+When a tenant changes pack mid-period, what happens to the money?
+
+**Assumed (Stripe's default):** the change applies **at once**, both directions. The price
+difference is **charged on upgrade, credited on downgrade**, for the share of the period
+that remains (to the millisecond, rounded to the cent). The billing period does not move.
+Each change is recorded in `platform.subscription_change` with that amount; invoicing it is
+Phase 5.
+
+Common alternatives, each a small change in `prorate.ts` / `SubscriptionService.change`:
+
+- **Downgrades take effect at period end** (no credit; the tenant keeps the features until
+  renewal). Popular because it avoids refunds — but the soft-lock (§9) then waits too.
+- **No credit on downgrade** — immediate, but the unused part is not refunded.
+
+Also not decided, so refused for now (409): changing **billing cycle** (monthly ↔ yearly)
+or **currency** mid-subscription. Both need a rule for resetting the period.
+
+Your answer: ...
