@@ -182,3 +182,25 @@ was built assuming the Q1 recommendation: `pack` → `pack_version` (price, cycl
 `published_at`) → `pack_feature`; a published version cannot change. If the answer is
 "pack changes reach existing subscribers", drop `pack_version` and hang `pack_feature` off
 `pack` — a small migration now, before anything references it.
+
+---
+
+## Q12 — How do platform staff list and search tenants?
+
+**Phase 4 · parks "Tenant Service: list/search tenants for platform staff".**
+
+Every query from a service runs as `erp_app` under RLS with one tenant set, so even a
+super-admin can read only the one tenant named in `actingOnTenantId`. The admin portal
+needs a tenant list (support "views tenants"). Options:
+
+1. **A second database role for platform-core's admin routes** (`erp_platform_read`) with a
+   policy that lets it read `platform.tenant` metadata only — id, name, status, created_at —
+   and nothing tenant-owned. The tenant-request path never holds that role.
+2. **A `SECURITY DEFINER` function** returning that metadata. Simpler, but it runs as
+   `erp_app`, so any tenant request could call it and list every tenant's name — a leak.
+3. **A separate directory table** without RLS, kept in sync — duplicated state.
+
+**My recommendation: option 1.** It keeps the rule "the tenant path cannot see other
+tenants" structural, not a matter of discipline, and the second role is one more line in
+`dev/initdb/01-roles.sql` and the CNPG `managed.roles` (an infrastructure change to apply
+later, in the DevOps phase).

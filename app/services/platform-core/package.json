@@ -1,0 +1,20 @@
+{
+  "name": "@erp/platform-core",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/main.ts",
+  "dependencies": {
+    "@erp/contracts": "0.1.0",
+    "@erp/nest-platform": "0.1.0",
+    "@nestjs/common": "10.4.22",
+    "@nestjs/core": "10.4.22",
+    "@nestjs/platform-express": "10.4.22",
+    "pg": "8.13.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.1",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "@erp/testing": "0.1.0"
+  }
+}

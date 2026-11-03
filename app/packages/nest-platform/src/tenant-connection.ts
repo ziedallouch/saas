@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { ErpContext } from '@erp/contracts';
 import type { Pool, PoolClient } from 'pg';
 
@@ -26,7 +27,20 @@ export class TenantConnectionProvider {
     if (ctx.tenant?.isolationMode === 'dedicated') {
       throw new TenantContextError('dedicated isolation is not implemented');
     }
+    return this.transaction(ctx, tenantId, true, fn);
+  }
 
+  /** The one write that has no tenant yet: a platform user creates it, logged like any admin access. */
+  async createTenant(ctx: ErpContext, name: string): Promise<string> {
+    if (!ctx.platform) throw new TenantContextError('only platform users create tenants');
+    const id = randomUUID();
+    await this.transaction(ctx, id, false, (db) =>
+      db.query('INSERT INTO platform.tenant (id, name) VALUES ($1, $2)', [id, name]),
+    );
+    return id;
+  }
+
+  private async transaction<T>(ctx: ErpContext, tenantId: string, exists: boolean, fn: (db: PoolClient) => Promise<T>) {
     const db = await this.shared.connect();
     try {
       if (ctx.platform) {
@@ -38,7 +52,7 @@ export class TenantConnectionProvider {
       }
       await db.query('BEGIN');
       await db.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-      if (ctx.platform) {
+      if (ctx.platform && exists) {
         // The envelope carries no isolation_mode for an admin target; read it under RLS.
         const { rows } = await db.query('SELECT isolation_mode FROM platform.tenant');
         if (rows[0]?.isolation_mode !== 'shared') {

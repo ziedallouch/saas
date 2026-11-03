@@ -17,6 +17,7 @@ export type Scope = z.infer<typeof Scope>;
 
 export const IsolationMode = z.enum(['shared', 'dedicated']);
 export const TenantStatus = z.enum(['active', 'suspended', 'soft_deleted']);
+export type TenantStatus = z.infer<typeof TenantStatus>;
 
 export const PlatformRole = z.enum([
   'super-admin',
@@ -25,6 +26,7 @@ export const PlatformRole = z.enum([
   'support',
   'support-write',
 ]);
+export type PlatformRole = z.infer<typeof PlatformRole>;
 
 export const CONTEXT_VERSION = 1;
 
@@ -74,6 +76,9 @@ export const ErrorCode = z.enum([
   'PERMISSION_DENIED', // portal: item hidden. Never collapse with the above.
   'TENANT_INACTIVE',
   'UNAUTHENTICATED',
+  'INVALID_REQUEST',
+  'NOT_FOUND',
+  'CONFLICT', // e.g. a lifecycle transition not allowed from the current state
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

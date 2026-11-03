@@ -135,7 +135,12 @@ any of it onto a live system is significantly harder.
       → `PERMISSION_PATTERN` in `@erp/contracts` + the same CHECK on `platform.role_permission`, both tested
 
 ## Phase 4 — Core Platform Services (3–4 weeks)
-- [ ] Build Tenant Service (CRUD, lifecycle states, provisioning orchestration)
+- [x] Build Tenant Service (CRUD, lifecycle states) → `services/platform-core`, first NestJS
+      service: create (super-admin), read own / admin target, staged status transitions
+      with role checks. Signed-envelope middleware in `@erp/nest-platform`
+- [?] Tenant Service: **list/search tenants for platform staff** — RLS shows one tenant at a time (Q12)
+- [ ] Tenant Service: **provisioning orchestration** — Keycloak group + first `tenant-admin`
+      user, initial subscription. Needs the Subscription Service and the Phase 2 Keycloak work
 - [ ] Build Catalog Service (Modules, Features, versioning)
 - [ ] Build Pack Service (Pack definitions, pricing, module bundling)
 - [ ] Build Subscription Service (tenant↔pack link, upgrade/downgrade, proration logic)

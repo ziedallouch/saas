@@ -1,0 +1,36 @@
+import { Inject, MiddlewareConsumer, Module, NestModule, OnApplicationShutdown } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
+import { Pool } from 'pg';
+import { TenantContextErrorFilter } from './errors';
+import { TenantController } from './tenant/tenant.controller';
+import { TenantService } from './tenant/tenant.service';
+
+function env(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`${name} is not set`);
+  return v;
+}
+
+@Module({
+  controllers: [TenantController],
+  providers: [
+    // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
+    { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
+    { provide: TenantConnectionProvider, useFactory: (p: Pool) => new TenantConnectionProvider(p), inject: [Pool] },
+    TenantService,
+    { provide: APP_FILTER, useClass: TenantContextErrorFilter },
+  ],
+})
+export class AppModule implements NestModule, OnApplicationShutdown {
+  constructor(@Inject(Pool) private readonly pool: Pool) {}
+
+  onApplicationShutdown() {
+    return this.pool.end();
+  }
+
+  configure(consumer: MiddlewareConsumer) {
+    // Comma-separated, current first: the previous secret stays valid during a rotation.
+    consumer.apply(erpContextMiddleware(env('ERP_CTX_SECRETS').split(','))).forRoutes('*');
+  }
+}
