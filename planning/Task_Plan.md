@@ -170,8 +170,10 @@ any of it onto a live system is significantly harder.
 - [x] Build the **NestJS `@RequirePermission` guard** (declarative, checks permissions never roles)
       — one AccessGuard behind both decorators, fixed order permission → status → feature, so a user
       without the permission never sees FEATURE_NOT_ENTITLED (Documentation §10). Denials are logged, not yet persisted
-- [ ] Implement **scope enforcement in the query layer** (`self`/`department`/`tenant`),
+- [x] Implement **scope enforcement in the query layer** (`self`/`department`/`tenant`),
       applied alongside the RLS tenant filter
+      — `scopeFilter()` in `@erp/nest-platform`: a WHERE predicate per permission; department = subtree
+      (assumed, per Server_Architecture §4.2). Fails closed until HR fills employeeId/departmentId
 - [ ] Build tenant custom-role management (create/edit roles from the permission list)
 - [ ] Seed default system roles per module (`is_system: true`)
 - [ ] Keep `tenant-admin` a **platform** role — it must NOT implicitly grant module
