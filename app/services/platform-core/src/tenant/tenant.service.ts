@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ErpContext, PlatformRole, TenantStatus as Status } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
+import { EntitlementCache } from '../entitlement-cache';
 import { apiError } from '../errors';
 
 export interface Tenant {
@@ -37,7 +38,10 @@ export function requirePlatformRole(ctx: ErpContext, roles: PlatformRole[]) {
 
 @Injectable()
 export class TenantService {
-  constructor(@Inject(TenantConnectionProvider) private readonly db: TenantConnectionProvider) {}
+  constructor(
+    @Inject(TenantConnectionProvider) private readonly db: TenantConnectionProvider,
+    @Inject(EntitlementCache) private readonly cache: EntitlementCache,
+  ) {}
 
   /** The context's own tenant, or the admin target. RLS returns exactly that row. */
   async get(ctx: ErpContext): Promise<Tenant> {
@@ -53,7 +57,7 @@ export class TenantService {
   }
 
   async setStatus(ctx: ErpContext, to: Status): Promise<Tenant> {
-    return this.db.run(ctx, async (c) => {
+    const out = await this.db.run(ctx, async (c) => {
       // FOR UPDATE: two concurrent transitions must not both pass the check below.
       const from: Status = (await c.query('SELECT status FROM platform.tenant FOR UPDATE')).rows[0].status;
       requirePlatformRole(ctx, rolesFor(from, to));
@@ -64,5 +68,7 @@ export class TenantService {
       );
       return rows[0];
     });
+    await this.cache.bust(ctx); // status is part of the cached entitlement
+    return out;
   }
 }

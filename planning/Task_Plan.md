@@ -153,8 +153,10 @@ any of it onto a live system is significantly harder.
       **absent context = deny**, never assume allowed
       — `@RequireFeature` in `@erp/nest-platform`: no context, platform context, inactive tenant or missing
       feature all deny (403 `FEATURE_NOT_ENTITLED` / `TENANT_INACTIVE` / `CONTEXT_INVALID`)
-- [ ] **Implement event-driven Redis invalidation** on subscription change (TTL is the
+- [x] **Implement event-driven Redis invalidation** on subscription change (TTL is the
       safety net, not the mechanism)
+      — platform-core `EntitlementCache.bust()` after commit on subscribe, pack change and tenant status
+      change. A direct DEL for now: no broker yet (Q10); becomes the consumer of the event-publishing task
 - [ ] **Add entitlement check to the job scheduler** — background jobs bypass the gateway,
       so a disabled module will otherwise keep running recurring reports/invoices
 - [ ] Build the **permission resolution layer**: user → tenant roles → effective permissions,

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Entitlement, ErpContext } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
 import type { PoolClient } from 'pg';
+import { EntitlementCache } from '../entitlement-cache';
 import { apiError } from '../errors';
 import { requirePlatformRole } from '../tenant/tenant.service';
 import { prorate } from './prorate';
@@ -30,7 +31,10 @@ const SELECT = `
 
 @Injectable()
 export class SubscriptionService {
-  constructor(@Inject(TenantConnectionProvider) private readonly db: TenantConnectionProvider) {}
+  constructor(
+    @Inject(TenantConnectionProvider) private readonly db: TenantConnectionProvider,
+    @Inject(EntitlementCache) private readonly cache: EntitlementCache,
+  ) {}
 
   async get(ctx: ErpContext): Promise<Subscription> {
     const row = await this.db.run(ctx, async (c) => (await c.query(SELECT)).rows[0]);
@@ -53,9 +57,9 @@ export class SubscriptionService {
     return row;
   }
 
-  subscribe(ctx: ErpContext, packVersionId: string): Promise<Subscription> {
+  async subscribe(ctx: ErpContext, packVersionId: string): Promise<Subscription> {
     requirePlatformRole(ctx, ['super-admin']);
-    return this.db.run(ctx, async (c) => {
+    const out = await this.db.run(ctx, async (c) => {
       await requireActiveTenant(c);
       const v = await sellable(c, packVersionId);
       const ins = await c.query(
@@ -68,12 +72,14 @@ export class SubscriptionService {
       await record(c, ctx, ins.rows[0].id, null, packVersionId, '0.00', v.currency);
       return (await c.query(SELECT)).rows[0];
     });
+    await this.cache.bust(ctx);
+    return out;
   }
 
   /** Upgrade or downgrade, at once, prorated for the rest of the current period. */
-  change(ctx: ErpContext, packVersionId: string): Promise<Subscription & { proration: string }> {
+  async change(ctx: ErpContext, packVersionId: string): Promise<Subscription & { proration: string }> {
     requirePlatformRole(ctx, ['super-admin']);
-    return this.db.run(ctx, async (c) => {
+    const out = await this.db.run(ctx, async (c) => {
       await requireActiveTenant(c);
       // FOR UPDATE: two concurrent changes must not both prorate from the same old version.
       const { rows: [s] } = await c.query(
@@ -93,6 +99,8 @@ export class SubscriptionService {
       await record(c, ctx, s.id, s.pack_version_id, packVersionId, proration, v.currency);
       return { ...(await c.query(SELECT)).rows[0], proration };
     });
+    await this.cache.bust(ctx);
+    return out;
   }
 }
 

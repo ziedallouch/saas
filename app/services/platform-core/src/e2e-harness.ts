@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import Redis from 'ioredis';
 import type { ErpContext, PlatformRole } from '@erp/contracts';
 import { signContext } from '@erp/nest-platform';
 import { urls } from '@erp/testing';
@@ -12,6 +13,8 @@ import { afterAll, beforeAll } from 'vitest';
 export const SECRET = 'test-secret-that-is-at-least-32-chars!';
 process.env.ERP_DATABASE_URL = urls.app;
 process.env.ERP_CTX_SECRETS = SECRET;
+export const REDIS_URL = process.env.ERP_TEST_REDIS_URL ?? 'redis://127.0.0.1:56379';
+process.env.ERP_REDIS_URL = REDIS_URL;
 
 let app: INestApplication;
 let base: string;
@@ -22,6 +25,9 @@ export function startApp() {
     const { AppModule } = await import('./app.module');
     app = await NestFactory.create(AppModule, { logger: false });
     await app.listen(0);
+    // No offline queue: a cache bust before Redis is connected would only log. Tests check busts.
+    const redis = app.get(Redis);
+    if (redis.status !== 'ready') await new Promise((ok, fail) => { redis.once('ready', ok); redis.once('error', fail); });
     base = await app.getUrl();
   });
   afterAll(async () => { await app?.close(); });

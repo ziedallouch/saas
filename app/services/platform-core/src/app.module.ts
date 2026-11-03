@@ -1,9 +1,11 @@
 import { Inject, MiddlewareConsumer, Module, NestModule, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
+import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { CatalogController } from './catalog/catalog.controller';
 import { CatalogService } from './catalog/catalog.service';
+import { createRedis, EntitlementCache } from './entitlement-cache';
 import { TenantContextErrorFilter } from './errors';
 import { PackController } from './pack/pack.controller';
 import { PackService } from './pack/pack.service';
@@ -24,6 +26,9 @@ function env(name: string): string {
     // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
     { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
     { provide: TenantConnectionProvider, useFactory: (p: Pool) => new TenantConnectionProvider(p), inject: [Pool] },
+    // The gateway's entitlement cache; platform-core only ever deletes from it.
+    { provide: Redis, useFactory: () => createRedis(env('ERP_REDIS_URL')) },
+    EntitlementCache,
     TenantService,
     CatalogService,
     PackService,
@@ -32,9 +37,10 @@ function env(name: string): string {
   ],
 })
 export class AppModule implements NestModule, OnApplicationShutdown {
-  constructor(@Inject(Pool) private readonly pool: Pool) {}
+  constructor(@Inject(Pool) private readonly pool: Pool, @Inject(Redis) private readonly redis: Redis) {}
 
   onApplicationShutdown() {
+    this.redis.disconnect();
     return this.pool.end();
   }
 
