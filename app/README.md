@@ -12,7 +12,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 | Path | What |
 |---|---|
 | `packages/contracts` | `@erp/contracts` — context envelope schema, permission format, error codes |
-| `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer (all tenant data access goes through it); `erpContextMiddleware`, which verifies the gateway's signed envelope |
+| `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer (all tenant data access goes through it); `erpContextMiddleware`, which verifies the gateway's signed envelope; `@RequireFeature`, the service-side entitlement re-check |
 | `services/platform-core` | `erp-platform-core` NestJS service — Tenant, Catalog (read-only), Pack and Subscription modules. Needs `ERP_DATABASE_URL` (as `erp_app`) and `ERP_CTX_SECRETS` |
 | `services/gateway` | `@erp/gateway` — entitlement resolution (Redis, platform-core fallback) and tenant envelope minting. No HTTP server yet |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |

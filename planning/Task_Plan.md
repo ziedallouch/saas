@@ -149,8 +149,10 @@ any of it onto a live system is significantly harder.
       — `services/gateway` `EntitlementResolver` (Redis `tenant:{id}:entitlement`, TTL 45s; Redis down → core;
       both down → `EntitlementUnavailable`/503), platform-core `GET /entitlement`, `mintTenantContext`.
       Not yet an HTTP gateway: JWKS validation and routing are the Phase 2 gateway items
-- [ ] **Implement service-level re-check from context** (defense in depth) —
+- [x] **Implement service-level re-check from context** (defense in depth) —
       **absent context = deny**, never assume allowed
+      — `@RequireFeature` in `@erp/nest-platform`: no context, platform context, inactive tenant or missing
+      feature all deny (403 `FEATURE_NOT_ENTITLED` / `TENANT_INACTIVE` / `CONTEXT_INVALID`)
 - [ ] **Implement event-driven Redis invalidation** on subscription change (TTL is the
       safety net, not the mechanism)
 - [ ] **Add entitlement check to the job scheduler** — background jobs bypass the gateway,
@@ -164,8 +166,9 @@ any of it onto a live system is significantly harder.
 - [ ] Seed default system roles per module (`is_system: true`)
 - [ ] Keep `tenant-admin` a **platform** role — it must NOT implicitly grant module
       permissions such as `hr.payroll.read`
-- [ ] Build **feature-level entitlement** (not module-level): Redis caches the active
-      feature set; routes declare `@RequireFeature`
+- [x] Build **feature-level entitlement** (not module-level): Redis caches the active
+      feature set; routes declare `@RequireFeature` — feature codes end to end: catalog → pack → subscription →
+      gateway cache → envelope → guard
 - [ ] Build the **manifest migration step**: syncs module manifests into Catalog, validates
       feature prerequisites at deploy time, marks removed features deprecated (never deletes)
 - [ ] Build **pack composition validation** against feature prerequisites — reject an
