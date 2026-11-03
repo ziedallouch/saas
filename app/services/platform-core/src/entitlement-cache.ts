@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { entitlementKey, type ErpContext } from '@erp/contracts';
+import { entitlementKey, type ErpContext, permissionsKey } from '@erp/contracts';
 import Redis from 'ioredis';
 
 // Busts the gateway's cached entitlement when something in it changes: subscription, or
@@ -30,5 +30,13 @@ export class EntitlementCache {
     if (!tenantId) return;
     await this.redis.del(entitlementKey(tenantId)).catch((e: Error) =>
       this.log.warn(`entitlement bust failed for ${tenantId}, stale for up to one TTL: ${e.message}`));
+  }
+
+  /** Same rules, for the per-user permission keys of everyone a role change touched. */
+  async bustPermissions(ctx: ErpContext, userIds: string[]): Promise<void> {
+    const tenantId = ctx.tenant?.tenantId ?? ctx.platform?.actingOnTenantId;
+    if (!tenantId || !userIds.length) return;
+    await this.redis.del(...userIds.map((u) => permissionsKey(tenantId, u))).catch((e: Error) =>
+      this.log.warn(`permission bust failed for ${tenantId}, stale for up to one TTL: ${e.message}`));
   }
 }

@@ -76,6 +76,9 @@ export const ErpContextSchema = z
         scopes: z.record(Permission, Scope),
         departmentId: z.string().uuid().optional(),
         employeeId: z.string().uuid().optional(),
+        // Keycloak `tenant-admin` (Documentation §10): administers the account — roles, users,
+        // subscription. Grants NO module permission; those come only from permissions[].
+        admin: z.boolean().optional(),
       })
       .strict()
       .optional(),

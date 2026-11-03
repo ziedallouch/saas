@@ -48,5 +48,6 @@ export async function call(method: string, path: string, ctx: ErpContext | null,
     headers: { 'content-type': 'application/json', ...(ctx ? signContext(ctx, secret) : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { status: res.status, body: await res.json() };
+  const text = await res.text(); // a 204 has no body
+  return { status: res.status, body: text ? JSON.parse(text) : null };
 }

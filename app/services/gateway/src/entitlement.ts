@@ -100,16 +100,16 @@ export function coreClient(baseUrl: string, secret: string): Core {
   };
 }
 
-/** The envelope forwarded downstream for a tenant user. */
+/** The envelope forwarded downstream for a tenant user. admin: the token carries Keycloak `tenant-admin`. */
 export function mintTenantContext(
   subject: { userId: string; username: string }, tenantId: string, e: Entitlement, p: UserPermissions,
-  requestId = randomUUID(), now = Date.now(),
+  admin = false, requestId = randomUUID(), now = Date.now(),
 ): ErpContext {
   return {
     v: 1, requestId, issuedAt: now, expiresAt: now + 30_000, subject,
     tenant: {
       tenantId, isolationMode: e.isolationMode, status: e.status, features: e.features,
-      permissions: p.permissions, scopes: p.scopes, departmentId: p.departmentId, employeeId: p.employeeId,
+      permissions: p.permissions, scopes: p.scopes, departmentId: p.departmentId, employeeId: p.employeeId, admin,
     },
   };
 }

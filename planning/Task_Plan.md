@@ -174,7 +174,10 @@ any of it onto a live system is significantly harder.
       applied alongside the RLS tenant filter
       — `scopeFilter()` in `@erp/nest-platform`: a WHERE predicate per permission; department = subtree
       (assumed, per Server_Architecture §4.2). Fails closed until HR fills employeeId/departmentId
-- [ ] Build tenant custom-role management (create/edit roles from the permission list)
+- [x] Build tenant custom-role management (create/edit roles from the permission list)
+      — `/roles` (list/create/edit/delete), tenant-admin only via the new envelope flag `tenant.admin`;
+      system roles frozen; members' cached permissions busted. Permissions format-checked only until the
+      manifest step; assigning roles to users comes with user management
 - [ ] Seed default system roles per module (`is_system: true`)
 - [ ] Keep `tenant-admin` a **platform** role — it must NOT implicitly grant module
       permissions such as `hr.payroll.read`

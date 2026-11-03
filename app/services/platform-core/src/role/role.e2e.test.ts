@@ -1,0 +1,86 @@
+import { randomUUID } from 'node:crypto';
+import { permissionsKey } from '@erp/contracts';
+import { asTenant, connect, urls } from '@erp/testing';
+import type { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { call, envelope, platform, REDIS_URL, startApp } from '../e2e-harness';
+import { createRedis } from '../entitlement-cache';
+
+startApp();
+
+let db: Client;
+let redis: ReturnType<typeof createRedis>;
+beforeAll(async () => {
+  db = await connect(urls.app);
+  redis = createRedis(REDIS_URL);
+  await new Promise((ok) => redis.once('ready', ok));
+});
+afterAll(async () => { await db?.end(); redis?.disconnect(); });
+
+async function newTenant() {
+  return (await call('POST', '/admin/tenants', platform(['super-admin']), { name: 'T' })).body.id as string;
+}
+const user = (tenantId: string, admin: boolean, permissions: string[] = []) => envelope({
+  tenant: { tenantId, isolationMode: 'shared', status: 'active', features: [], permissions, scopes: {}, admin },
+});
+
+describe('tenant custom roles', () => {
+  it('a tenant-admin creates, lists, edits and deletes roles composed from permissions', async () => {
+    const t = await newTenant();
+    const admin = user(t, true);
+    const made = await call('POST', '/roles', admin, { name: 'Leave approver', permissions: ['hr.leave.read', 'hr.leave.approve', 'hr.leave.read'] });
+    expect(made).toMatchObject({ status: 201, body: { name: 'Leave approver', isSystem: false, permissions: ['hr.leave.approve', 'hr.leave.read'] } });
+
+    const id = made.body.id;
+    const edited = await call('PUT', `/roles/${id}`, admin, { name: 'Approver', permissions: ['hr.leave.approve'] });
+    expect(edited.body).toMatchObject({ id, name: 'Approver', permissions: ['hr.leave.approve'] });
+    expect((await call('GET', '/roles', admin)).body).toEqual([edited.body]);
+
+    expect((await call('DELETE', `/roles/${id}`, admin)).status).toBe(204);
+    expect((await call('GET', '/roles', admin)).body).toEqual([]);
+  });
+
+  it('only a tenant-admin — not a user holding permissions, not platform staff', async () => {
+    const t = await newTenant();
+    expect((await call('GET', '/roles', user(t, false, ['hr.leave.approve']))).status).toBe(403);
+    expect((await call('POST', '/roles', platform(['super-admin'], t), { name: 'X', permissions: [] })).status).toBe(403);
+  });
+
+  it('refuses duplicate names, malformed permissions, and system roles', async () => {
+    const t = await newTenant();
+    const admin = user(t, true);
+    await call('POST', '/roles', admin, { name: 'Manager', permissions: [] });
+    expect((await call('POST', '/roles', admin, { name: 'Manager', permissions: [] })).status).toBe(409);
+    expect((await call('POST', '/roles', admin, { name: 'Bad', permissions: ['hr.leave'] })).status).toBe(400);
+
+    const system = await asTenant(db, t, async () => (await db.query(
+      "INSERT INTO platform.role (tenant_id, name, is_system) VALUES ($1, 'HR default', true) RETURNING id", [t],
+    )).rows[0].id);
+    expect((await call('PUT', `/roles/${system}`, admin, { name: 'Mine', permissions: [] })).status).toBe(409);
+    expect((await call('DELETE', `/roles/${system}`, admin)).status).toBe(409);
+  });
+
+  it('another tenant\'s role is not found', async () => {
+    const [a, b] = [await newTenant(), await newTenant()];
+    const id = (await call('POST', '/roles', user(a, true), { name: 'R', permissions: [] })).body.id;
+    expect((await call('PUT', `/roles/${id}`, user(b, true), { name: 'Stolen', permissions: ['hr.payroll.read'] })).status).toBe(404);
+    expect((await call('DELETE', `/roles/${id}`, user(b, true))).status).toBe(404);
+  });
+
+  it('editing or deleting a role busts its members\' cached permissions, and only theirs', async () => {
+    const t = await newTenant();
+    const admin = user(t, true);
+    const id = (await call('POST', '/roles', admin, { name: 'R', permissions: ['hr.leave.read'] })).body.id;
+    const [member, bystander] = [randomUUID(), randomUUID()];
+    await asTenant(db, t, () => db.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES ($1, $2, $3, 'self')", [t, member, id]));
+    const seed = () => redis.mset(permissionsKey(t, member), 'stale', permissionsKey(t, bystander), 'stale');
+
+    await seed();
+    await call('PUT', `/roles/${id}`, admin, { name: 'R', permissions: ['hr.leave.approve'] });
+    expect([await redis.exists(permissionsKey(t, member)), await redis.exists(permissionsKey(t, bystander))]).toEqual([0, 1]);
+
+    await seed();
+    await call('DELETE', `/roles/${id}`, admin);
+    expect(await redis.exists(permissionsKey(t, member))).toBe(0);
+  });
+});

@@ -11,6 +11,8 @@ import { PackController } from './pack/pack.controller';
 import { PermissionController } from './permission/permission.controller';
 import { PermissionService } from './permission/permission.service';
 import { PackService } from './pack/pack.service';
+import { RoleController } from './role/role.controller';
+import { RoleService } from './role/role.service';
 import { SubscriptionController } from './subscription/subscription.controller';
 import { SubscriptionService } from './subscription/subscription.service';
 import { TenantController } from './tenant/tenant.controller';
@@ -23,7 +25,7 @@ function env(name: string): string {
 }
 
 @Module({
-  controllers: [TenantController, CatalogController, PackController, SubscriptionController, PermissionController],
+  controllers: [TenantController, CatalogController, PackController, SubscriptionController, PermissionController, RoleController],
   providers: [
     // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
     { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
@@ -36,6 +38,7 @@ function env(name: string): string {
     PackService,
     SubscriptionService,
     PermissionService,
+    RoleService,
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
   ],
 })
