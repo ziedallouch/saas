@@ -105,6 +105,14 @@ describe('@RequirePermission', () => {
     }
   });
 
+  it('tenant-admin grants no module permission: an admin without hr.payroll.read is denied', async () => {
+    const admin = tenant(['hr.payroll'], 'active', []);
+    admin.tenant!.admin = true;
+    expect(await get('/both', admin)).toEqual({ status: 403, code: 'PERMISSION_DENIED' });
+    admin.tenant!.permissions = ['hr.payroll.read'];
+    expect((await get('/both', admin)).status).toBe(200); // only a role's permission opens it
+  });
+
   it('refuses a malformed permission name at startup', () => {
     expect(() => RequirePermission('hr.employee')).toThrow();
     expect(() => RequirePermission('HR.employee.read')).toThrow();

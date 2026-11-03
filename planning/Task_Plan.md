@@ -179,8 +179,10 @@ any of it onto a live system is significantly harder.
       system roles frozen; members' cached permissions busted. Permissions format-checked only until the
       manifest step; assigning roles to users comes with user management
 - [ ] Seed default system roles per module (`is_system: true`)
-- [ ] Keep `tenant-admin` a **platform** role — it must NOT implicitly grant module
+- [x] Keep `tenant-admin` a **platform** role — it must NOT implicitly grant module
       permissions such as `hr.payroll.read`
+      — `tenant.admin` gates /roles only; AccessGuard reads permissions[] alone (test: admin without
+      `hr.payroll.read` is denied)
 - [x] Build **feature-level entitlement** (not module-level): Redis caches the active
       feature set; routes declare `@RequireFeature` — feature codes end to end: catalog → pack → subscription →
       gateway cache → envelope → guard
