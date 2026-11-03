@@ -141,7 +141,7 @@ any of it onto a live system is significantly harder.
 - [?] Tenant Service: **list/search tenants for platform staff** — RLS shows one tenant at a time (Q12)
 - [ ] Tenant Service: **provisioning orchestration** — Keycloak group + first `tenant-admin`
       user, initial subscription. Needs the Subscription Service and the Phase 2 Keycloak work
-- [ ] Build Catalog Service (Modules, Features, versioning)
+- [x] Build Catalog Service (Modules, Features, versioning) — read side: `GET /catalog`, `GET /admin/catalog/unassigned-features`. Registration is the manifest migration step below; "versioning" = deprecate, never delete (pack versions are the Pack Service)
 - [ ] Build Pack Service (Pack definitions, pricing, module bundling)
 - [ ] Build Subscription Service (tenant↔pack link, upgrade/downgrade, proration logic)
 - [ ] **Implement gateway entitlement resolution**: one Redis read per request, fallback to

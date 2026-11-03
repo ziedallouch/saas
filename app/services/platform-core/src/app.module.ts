@@ -2,6 +2,8 @@ import { Inject, MiddlewareConsumer, Module, NestModule, OnApplicationShutdown }
 import { APP_FILTER } from '@nestjs/core';
 import { erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
 import { Pool } from 'pg';
+import { CatalogController } from './catalog/catalog.controller';
+import { CatalogService } from './catalog/catalog.service';
 import { TenantContextErrorFilter } from './errors';
 import { TenantController } from './tenant/tenant.controller';
 import { TenantService } from './tenant/tenant.service';
@@ -13,12 +15,13 @@ function env(name: string): string {
 }
 
 @Module({
-  controllers: [TenantController],
+  controllers: [TenantController, CatalogController],
   providers: [
     // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
     { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
     { provide: TenantConnectionProvider, useFactory: (p: Pool) => new TenantConnectionProvider(p), inject: [Pool] },
     TenantService,
+    CatalogService,
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
   ],
 })
