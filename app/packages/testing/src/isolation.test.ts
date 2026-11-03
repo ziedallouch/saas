@@ -131,6 +131,14 @@ describe('schema rules, read from catalog metadata', () => {
     expect(rows.map((r) => r.name)).toEqual([]);
   });
 
+  it('rejects a permission outside the module.resource.action convention', async () => {
+    const insert = asTenant(app, A, async () => {
+      const role = (await app.query('SELECT id FROM platform.role LIMIT 1')).rows[0].id;
+      return app.query("INSERT INTO platform.role_permission (tenant_id, role_id, permission) VALUES ($1, $2, 'HR.employee')", [A, role]);
+    });
+    await expect(insert).rejects.toMatchObject({ code: '23514' }); // check violation
+  });
+
   it('tenant_id leads an index and is not part of the primary key', async () => {
     const { rows } = await migrator.query(`
       SELECT t.name FROM (${tenantTables}) t

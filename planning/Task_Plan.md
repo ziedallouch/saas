@@ -126,8 +126,9 @@ any of it onto a live system is significantly harder.
 - [ ] **Design the admin data path deliberately** — platform users have no `tenant_id`, so
       RLS denies by default. Admin queries set tenant context explicitly and log every
       access. This is the most likely future cross-tenant leak; do not let it grow ad hoc
-- [ ] **Lock the permission naming convention** `module.resource.action` — inconsistent
+- [x] **Lock the permission naming convention** `module.resource.action` — inconsistent
       formats registered by modules can never be fully cleaned up afterwards
+      → `PERMISSION_PATTERN` in `@erp/contracts` + the same CHECK on `platform.role_permission`, both tested
 
 ## Phase 4 — Core Platform Services (3–4 weeks)
 - [ ] Build Tenant Service (CRUD, lifecycle states, provisioning orchestration)
