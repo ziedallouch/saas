@@ -1,0 +1,70 @@
+import { randomUUID } from 'node:crypto';
+import type { ErpContext } from '@erp/contracts';
+import { asTenant, connect, urls } from '@erp/testing';
+import { Pool, type Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TenantConnectionProvider, TenantContextError } from './tenant-connection';
+
+// One connection, so every run() reuses the same physical session, as under PgBouncer.
+const pool = new Pool({ connectionString: urls.app, max: 1 });
+const provider = new TenantConnectionProvider(pool);
+let migrator: Client;
+const A = randomUUID();
+const B = randomUUID();
+
+function ctx(tenantId: string, isolationMode: 'shared' | 'dedicated' = 'shared'): ErpContext {
+  return {
+    v: 1, requestId: 'r', issuedAt: 0, expiresAt: 1,
+    subject: { userId: 'u', username: 'u' },
+    tenant: { tenantId, isolationMode, status: 'active', features: [], permissions: [], scopes: {} },
+  };
+}
+
+beforeAll(async () => {
+  migrator = await connect(urls.migrator);
+  for (const t of [A, B]) {
+    await asTenant(migrator, t, () => migrator.query('INSERT INTO platform.tenant (id, name) VALUES ($1, $2)', [t, t]));
+  }
+});
+
+afterAll(async () => {
+  for (const t of [A, B]) {
+    await asTenant(migrator, t, () => migrator.query('DELETE FROM platform.tenant WHERE id = $1', [t]));
+  }
+  await migrator?.end();
+  await pool.end();
+});
+
+const tenantIds = (db: { query: Pool['query'] }) =>
+  db.query('SELECT id FROM platform.tenant').then((r) => r.rows.map((x) => x.id));
+
+describe('TenantConnectionProvider', () => {
+  it('scopes queries to the context tenant', async () => {
+    expect(await provider.run(ctx(A), tenantIds)).toEqual([A]);
+    expect(await provider.run(ctx(B), tenantIds)).toEqual([B]);
+  });
+
+  it('leaves no tenant set on the connection afterwards', async () => {
+    await provider.run(ctx(A), tenantIds);
+    expect(await tenantIds(pool)).toEqual([]);
+  });
+
+  it('rolls back and keeps the pool usable when fn throws', async () => {
+    const boom = provider.run(ctx(A), async (db) => {
+      await db.query("UPDATE platform.tenant SET name = 'changed' WHERE id = $1", [A]);
+      throw new Error('boom');
+    });
+    await expect(boom).rejects.toThrow('boom');
+    const names = await provider.run(ctx(A), (db) => db.query('SELECT name FROM platform.tenant'));
+    expect(names.rows).toEqual([{ name: A }]);
+  });
+
+  it('denies a context without a tenant', async () => {
+    const platform = { ...ctx(A), tenant: undefined, platform: { roles: ['support' as const] } };
+    await expect(provider.run(platform, tenantIds)).rejects.toThrow(TenantContextError);
+  });
+
+  it('refuses the dedicated branch until it is built', async () => {
+    await expect(provider.run(ctx(A, 'dedicated'), tenantIds)).rejects.toThrow(TenantContextError);
+  });
+});

@@ -36,4 +36,4 @@ jobs:
           DATABASE_URL: postgres://erp_migrator@127.0.0.1:55432/erp
       # Includes the cross-tenant isolation suite, which connects as erp_app.
       - run: npm test
-      - run: npx tsc --noEmit -p packages/contracts && npx tsc --noEmit -p packages/testing
+      - run: npx tsc --noEmit -p packages/contracts && npx tsc --noEmit -p packages/testing && npx tsc --noEmit -p packages/nest-platform

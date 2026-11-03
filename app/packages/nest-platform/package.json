@@ -1,0 +1,12 @@
+{
+  "name": "@erp/nest-platform",
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@erp/contracts": "0.1.0",
+    "pg": "8.13.1"
+  },
+  "devDependencies": {
+    "@erp/testing": "0.1.0"
+  }
+}
