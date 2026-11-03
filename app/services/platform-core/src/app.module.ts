@@ -8,6 +8,8 @@ import { CatalogService } from './catalog/catalog.service';
 import { createRedis, EntitlementCache } from './entitlement-cache';
 import { TenantContextErrorFilter } from './errors';
 import { PackController } from './pack/pack.controller';
+import { PermissionController } from './permission/permission.controller';
+import { PermissionService } from './permission/permission.service';
 import { PackService } from './pack/pack.service';
 import { SubscriptionController } from './subscription/subscription.controller';
 import { SubscriptionService } from './subscription/subscription.service';
@@ -21,7 +23,7 @@ function env(name: string): string {
 }
 
 @Module({
-  controllers: [TenantController, CatalogController, PackController, SubscriptionController],
+  controllers: [TenantController, CatalogController, PackController, SubscriptionController, PermissionController],
   providers: [
     // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
     { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
@@ -33,6 +35,7 @@ function env(name: string): string {
     CatalogService,
     PackService,
     SubscriptionService,
+    PermissionService,
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
   ],
 })

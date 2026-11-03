@@ -162,8 +162,11 @@ any of it onto a live system is significantly harder.
       — `jobContext()` in `@erp/gateway`: skips on missing feature, inactive/unknown tenant or unresolvable
       entitlement; otherwise a system-principal envelope with only the job's declared permissions.
       The scheduler itself does not exist yet; it must dispatch only through this
-- [ ] Build the **permission resolution layer**: user → tenant roles → effective permissions,
+- [x] Build the **permission resolution layer**: user → tenant roles → effective permissions,
       cached in Redis alongside entitlements
+      — platform-core `GET /permissions` (union of roles, most permissive scope); gateway
+      `resolveRequest()` reads both keys in one MGET. No bust on role change yet (no role management);
+      departmentId/employeeId wait for HR
 - [ ] Build the **NestJS `@RequirePermission` guard** (declarative, checks permissions never roles)
 - [ ] Implement **scope enforcement in the query layer** (`self`/`department`/`tenant`),
       applied alongside the RLS tenant filter

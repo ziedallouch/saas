@@ -41,6 +41,19 @@ export const Entitlement = z.object({
 export type Entitlement = z.infer<typeof Entitlement>;
 export const entitlementKey = (tenantId: string) => `tenant:${tenantId}:entitlement`;
 
+/**
+ * A user's effective permissions in one tenant (§4.1 step 6), cached next to the
+ * entitlement under its own key: it busts on role change, not on subscription change.
+ */
+export const UserPermissions = z.object({
+  permissions: z.array(Permission),
+  scopes: z.record(Permission, Scope), // most permissive scope per permission, across roles
+  departmentId: z.string().uuid().optional(),
+  employeeId: z.string().uuid().optional(),
+}).strict();
+export type UserPermissions = z.infer<typeof UserPermissions>;
+export const permissionsKey = (tenantId: string, userId: string) => `tenant:${tenantId}:user:${userId}:perms`;
+
 export const CONTEXT_VERSION = 1;
 
 export const ErpContextSchema = z
