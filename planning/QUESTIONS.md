@@ -158,3 +158,17 @@ says the observability stack is "waiting on something to observe".
   durable delivery that Redis without persistence cannot give. That is a trigger, not a date.
 - **Observability:** defer until the first service runs in the cluster. Then start with
   only Prometheus and Grafana, with tight limits, and add Loki/Tempo when the VMs get more RAM.
+
+---
+
+## Q11 — Push to GitHub so CI runs the isolation suite
+
+**Phase 3 · parks "Write automated cross-tenant access tests … Run in CI on every commit".**
+
+The tests exist (`@erp/testing`, `@erp/nest-platform`) and pass locally on PostgreSQL 14.
+`.github/workflows/app.yml` runs them on 17.2 for every push, but it has never run: the
+work was done on the `MSI` workstation, which cannot push (the GitHub SSH key lives in
+WSL on the other machine). Not a decision, an action only the owner can take.
+
+**My recommendation:** push `main` from the WSL workstation, check the `app` workflow
+goes green, then tick this task.

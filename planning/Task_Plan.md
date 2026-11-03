@@ -114,10 +114,12 @@ any of it onto a live system is significantly harder.
 - [x] Add `isolation_mode` to the Tenant model (always `shared` at launch) — `platform.tenant`, migration 0001
 - [x] Enforce schema rules: `tenant_id` directly on every tenant-scoped table (never
       join-derived); surrogate PK + separately indexed `tenant_id` (**not** a composite PK)
-- [ ] **Write automated cross-tenant access tests** — attempt to read another tenant's
-      data and assert failure. Run in CI on every commit.
-- [ ] Build **table enumeration from schema metadata** (never a hardcoded list) — reused by
-      export, hard delete, and future tenant migration
+- [?] **Write automated cross-tenant access tests** — attempt to read another tenant's
+      data and assert failure. Run in CI on every commit. *(Tests written and passing
+      locally; CI has never run — Q11)*
+- [x] Build **table enumeration from schema metadata** (never a hardcoded list) — reused by
+      export, hard delete, and future tenant migration → `tenantTables()` in `@erp/nest-platform`,
+      FK dependency order (reverse it for delete)
 - [x] Create the RBAC schema: `Role (UNIQUE tenant_id, name)`, `RolePermission`, `UserRole (scope)` — migration 0002
 - [ ] Create the catalog schema: `Feature (status)`, `PackFeature`, `FeaturePrerequisite`,
       `PackChangeAudit`
