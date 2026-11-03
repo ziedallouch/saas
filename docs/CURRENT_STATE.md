@@ -1,6 +1,9 @@
 # ERP SaaS — Cluster Build: Current State
 
 **Updated:** 2026-10-18 (bootstrap applied; one change still pending, see §4)
+**Paused 2026-11-03:** the owner moved application work ahead of the cluster build
+(`planning/Task_Plan.md` → "Build order"). Everything below is still as last observed.
+
 **Purpose:** where the non-production cluster build stands, what remains, and the
 things already learned the hard way. Read `AGENT_PROMPT.md` next if you are handing
 this to someone (or something) else to continue.

@@ -2,6 +2,12 @@
 
 Phased breakdown, roughly sequential but with overlap possible between phases 2–4.
 
+**Build order (owner, 2026-11-03): application first, DevOps after.** Work the phases in
+this order: 0 → 3 → 4 → 6 → 7 → 5 → 8, then 1 → 2 → 9. The gateway-side items of
+Phase 2 (token validation, rejecting missing `tenant_id`, the `tenant_id` XOR platform-role
+check) are application code — do them with Phase 4. Everything that deploys to or
+configures the cluster or Keycloak waits. Develop against the local Postgres in `app/dev/`.
+
 ## Decisions locked in
 
 These are settled — do not re-litigate during build:

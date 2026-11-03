@@ -129,7 +129,9 @@ clearly at the keyboard.
 - One agent touches the cluster at a time.
 - Report what actually happened, including what you skipped and could not verify.
 
-## Phase 0 first
+## Order: Phase 0, then application, then DevOps
 
 Most of Phase 0 is `OWNER:` decisions, and Phases 3 and 4 depend on them. Sweep it first
-so the whole batch of questions reaches the owner in one go, then continue into Phase 1.
+so the whole batch of questions reaches the owner in one go. Then follow the **Build order**
+line at the top of `Task_Plan.md` — application phases before infrastructure. Do not pick a
+Phase 1 or cluster-side Phase 2 task while an unblocked application task remains.
