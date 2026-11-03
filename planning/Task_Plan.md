@@ -167,7 +167,9 @@ any of it onto a live system is significantly harder.
       — platform-core `GET /permissions` (union of roles, most permissive scope); gateway
       `resolveRequest()` reads both keys in one MGET. No bust on role change yet (no role management);
       departmentId/employeeId wait for HR
-- [ ] Build the **NestJS `@RequirePermission` guard** (declarative, checks permissions never roles)
+- [x] Build the **NestJS `@RequirePermission` guard** (declarative, checks permissions never roles)
+      — one AccessGuard behind both decorators, fixed order permission → status → feature, so a user
+      without the permission never sees FEATURE_NOT_ENTITLED (Documentation §10). Denials are logged, not yet persisted
 - [ ] Implement **scope enforcement in the query layer** (`self`/`department`/`tenant`),
       applied alongside the RLS tenant filter
 - [ ] Build tenant custom-role management (create/edit roles from the permission list)

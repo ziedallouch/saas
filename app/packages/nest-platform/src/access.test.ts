@@ -5,7 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import type { ErpContext } from '@erp/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { erpContextMiddleware, signContext } from './context';
-import { RequireFeature } from './require-feature';
+import { RequireFeature, RequirePermission } from './access';
 
 const SECRET = 'x'.repeat(32);
 
@@ -13,11 +13,21 @@ const SECRET = 'x'.repeat(32);
 class Probe {
   @Get('gated') @RequireFeature('hr.employee') gated() { return { ok: true }; }
   @Get('unguarded-route') @RequireFeature('hr.employee') noMiddleware() { return { ok: true }; }
+  @Get('perm') @RequirePermission('hr.employee.read') perm() { return { ok: true }; }
+  // Both orders: the guard's check order must not depend on decorator order.
+  @Get('both') @RequireFeature('hr.payroll') @RequirePermission('hr.payroll.read') both() { return { ok: true }; }
+  @Get('both-reversed') @RequirePermission('hr.payroll.read') @RequireFeature('hr.payroll') reversed() { return { ok: true }; }
 }
 
-@Module({ controllers: [Probe] })
+@Controller('class-gated')
+@RequirePermission('hr.leave.approve')
+class ClassGated {
+  @Get() any() { return { ok: true }; }
+}
+
+@Module({ controllers: [Probe, ClassGated] })
 class ProbeModule implements NestModule {
-  configure(c: MiddlewareConsumer) { c.apply(erpContextMiddleware([SECRET])).forRoutes('gated'); }
+  configure(c: MiddlewareConsumer) { c.apply(erpContextMiddleware([SECRET])).forRoutes('gated', 'perm', 'both', 'both-reversed', 'class-gated'); }
 }
 
 let app: INestApplication;
@@ -33,8 +43,8 @@ const now = Date.now();
 const envelope = (rest: Partial<ErpContext>): ErpContext => ({
   v: 1, requestId: 'r', issuedAt: now, expiresAt: now + 30_000, subject: { userId: 'u', username: 'u' }, ...rest,
 });
-const tenant = (features: string[], status: 'active' | 'suspended' = 'active') => envelope({
-  tenant: { tenantId: randomUUID(), isolationMode: 'shared', status, features, permissions: [], scopes: {} },
+const tenant = (features: string[], status: 'active' | 'suspended' = 'active', permissions: string[] = []) => envelope({
+  tenant: { tenantId: randomUUID(), isolationMode: 'shared', status, features, permissions, scopes: {} },
 });
 
 async function get(path: string, ctx?: ErpContext) {
@@ -68,5 +78,35 @@ describe('@RequireFeature', () => {
   it('refuses a malformed feature code at startup', () => {
     expect(() => RequireFeature('HR.Employee')).toThrow();
     expect(() => RequireFeature('hr')).toThrow();
+  });
+});
+
+describe('@RequirePermission', () => {
+  it('lets a user holding the permission through, on a handler or a whole controller', async () => {
+    expect((await get('/perm', tenant([], 'active', ['hr.employee.read']))).status).toBe(200);
+    expect((await get('/class-gated', tenant([], 'active', ['hr.leave.approve']))).status).toBe(200);
+  });
+
+  it('denies a user without it with PERMISSION_DENIED', async () => {
+    expect(await get('/perm', tenant([], 'active', ['hr.employee.write']))).toEqual({ status: 403, code: 'PERMISSION_DENIED' });
+    expect(await get('/class-gated', tenant([]))).toEqual({ status: 403, code: 'PERMISSION_DENIED' });
+  });
+
+  it('denies a platform context, which holds no tenant permissions', async () => {
+    const ctx = envelope({ platform: { roles: ['super-admin'], actingOnTenantId: randomUUID() } });
+    expect(await get('/perm', ctx)).toEqual({ status: 403, code: 'PERMISSION_DENIED' });
+  });
+
+  it('with both: no permission → PERMISSION_DENIED even when not entitled — the user never learns the feature exists', async () => {
+    for (const path of ['/both', '/both-reversed']) {
+      expect(await get(path, tenant([]))).toEqual({ status: 403, code: 'PERMISSION_DENIED' });
+      expect(await get(path, tenant([], 'active', ['hr.payroll.read']))).toEqual({ status: 403, code: 'FEATURE_NOT_ENTITLED' });
+      expect((await get(path, tenant(['hr.payroll'], 'active', ['hr.payroll.read']))).status).toBe(200);
+    }
+  });
+
+  it('refuses a malformed permission name at startup', () => {
+    expect(() => RequirePermission('hr.employee')).toThrow();
+    expect(() => RequirePermission('HR.employee.read')).toThrow();
   });
 });
