@@ -12,6 +12,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 | Path | What |
 |---|---|
 | `packages/contracts` | `@erp/contracts` — context envelope schema, permission format, error codes |
+| `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer; all tenant data access goes through it |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
 | `dev/` | local Postgres: `docker-compose.yml` + the same role setup the CNPG cluster runs |

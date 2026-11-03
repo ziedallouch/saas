@@ -105,11 +105,12 @@ These are settled — do not re-litigate during build:
 Everything here is what makes the hybrid additive later instead of a rewrite. Retrofitting
 any of it onto a live system is significantly harder.
 
-- [ ] **Build the tenant resolution layer** — reads `tenant_id` from request context,
+- [x] **Build the tenant resolution layer** — reads `tenant_id` from request context,
       branches on `Tenant.isolation_mode`, returns connection. Only the `shared` branch is
       implemented; the `dedicated` branch is a stub. All data access goes through this.
+      → `TenantConnectionProvider` in `@erp/nest-platform`
 - [x] **Enable PostgreSQL Row-Level Security** on every tenant-scoped table — enabled + forced; `@erp/testing` checks every `tenant_id` table from catalog metadata
-- [ ] Set `app.tenant_id` session variable on connection checkout
+- [x] Set `app.tenant_id` session variable on connection checkout — `SET LOCAL` per transaction in `TenantConnectionProvider.run`
 - [x] Add `isolation_mode` to the Tenant model (always `shared` at launch) — `platform.tenant`, migration 0001
 - [x] Enforce schema rules: `tenant_id` directly on every tenant-scoped table (never
       join-derived); surrogate PK + separately indexed `tenant_id` (**not** a composite PK)
