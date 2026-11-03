@@ -6,8 +6,12 @@
     "services/*"
   ],
   "scripts": {
+    "db:up": "docker compose -f dev/docker-compose.yml up -d --wait",
+    "db:down": "docker compose -f dev/docker-compose.yml down",
     "test": "vitest run",
-    "migrate": "node scripts/migrate.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "dev": "vite-node scripts/dev-server.ts",
+    "call": "vite-node scripts/call.ts"
   },
   "devDependencies": {
     "@types/pg": "8.11.10",

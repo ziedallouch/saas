@@ -18,15 +18,37 @@ Infrastructure for the cluster this runs on lives at the repo root
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
 | `dev/` | local Postgres: `docker-compose.yml` + the same role setup the CNPG cluster runs |
 
+## Run it locally
+
+Needs Docker Desktop running and Node 18+. From `app/`, in PowerShell:
+
+```powershell
+npm install
+npm run db:up                                                         # Postgres in Docker on 127.0.0.1:55432
+$env:DATABASE_URL = "postgres://erp_migrator@127.0.0.1:55432/erp"; npm run migrate
+npm run dev                                                           # platform-core on http://localhost:3000
+```
+
+There is no UI yet (Angular comes later), and no gateway. Every route needs the
+gateway's signed context, so a browser or plain `curl` gets `403 CONTEXT_INVALID` — that
+is correct. In a second window, `npm run call` signs a dev context and calls the API:
+
+```powershell
+npm run call -- GET /catalog
+npm run call -- POST /admin/tenants '{\"name\":\"Acme\"}'
+npm run call -- GET /admin/tenants/<id> --on <id>          # staff acting on that tenant
+npm run call -- GET /subscription --tenant <id>            # as a user of that tenant
+npm run call -- GET /admin/packs --as support
+```
+
+`npm run db:down` stops the database; the data is lost with the container.
+
 ## Run the tests
 
-The isolation tests need a database. They fail rather than skip when it is missing,
-because a skipped isolation test reads as a passing one.
+The isolation tests need the database above. They fail rather than skip when it is
+missing, because a skipped isolation test reads as a passing one.
 
 ```bash
-docker compose -f dev/docker-compose.yml up -d --wait
-npm install
-DATABASE_URL=postgres://erp_migrator@127.0.0.1:55432/erp npm run migrate
 npm test
 ```
 
