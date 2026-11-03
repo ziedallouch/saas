@@ -157,8 +157,11 @@ any of it onto a live system is significantly harder.
       safety net, not the mechanism)
       — platform-core `EntitlementCache.bust()` after commit on subscribe, pack change and tenant status
       change. A direct DEL for now: no broker yet (Q10); becomes the consumer of the event-publishing task
-- [ ] **Add entitlement check to the job scheduler** — background jobs bypass the gateway,
+- [x] **Add entitlement check to the job scheduler** — background jobs bypass the gateway,
       so a disabled module will otherwise keep running recurring reports/invoices
+      — `jobContext()` in `@erp/gateway`: skips on missing feature, inactive/unknown tenant or unresolvable
+      entitlement; otherwise a system-principal envelope with only the job's declared permissions.
+      The scheduler itself does not exist yet; it must dispatch only through this
 - [ ] Build the **permission resolution layer**: user → tenant roles → effective permissions,
       cached in Redis alongside entitlements
 - [ ] Build the **NestJS `@RequirePermission` guard** (declarative, checks permissions never roles)
