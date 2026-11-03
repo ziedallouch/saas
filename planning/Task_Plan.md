@@ -125,9 +125,11 @@ any of it onto a live system is significantly harder.
       `PackChangeAudit` — migration 0003. **Assumes Q1 = versioned packs**: `pack_feature`
       hangs off `pack_version`, a published version is frozen by trigger; features cannot be
       deleted and the audit is append-only (grants)
-- [ ] **Design the admin data path deliberately** — platform users have no `tenant_id`, so
+- [x] **Design the admin data path deliberately** — platform users have no `tenant_id`, so
       RLS denies by default. Admin queries set tenant context explicitly and log every
       access. This is the most likely future cross-tenant leak; do not let it grow ad hoc
+      → `ctx.platform.actingOnTenantId` through `TenantConnectionProvider`; logged to
+      `platform.admin_access_log` (append-only, migration 0004) before the access, under RLS
 - [x] **Lock the permission naming convention** `module.resource.action` — inconsistent
       formats registered by modules can never be fully cleaned up afterwards
       → `PERMISSION_PATTERN` in `@erp/contracts` + the same CHECK on `platform.role_permission`, both tested

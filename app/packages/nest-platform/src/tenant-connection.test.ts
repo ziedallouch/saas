@@ -64,6 +64,36 @@ describe('TenantConnectionProvider', () => {
     await expect(provider.run(platform, tenantIds)).rejects.toThrow(TenantContextError);
   });
 
+  describe('admin data path', () => {
+    const admin = (actingOnTenantId: string): ErpContext => ({
+      ...ctx(A), tenant: undefined, requestId: randomUUID(), platform: { roles: ['support'], actingOnTenantId },
+    });
+    const logged = async (requestId: string) =>
+      (await migrator.query('SELECT actor_id, roles, target_tenant_id FROM platform.admin_access_log WHERE request_id = $1', [requestId])).rows;
+
+    it('reaches only the target tenant, and logs it', async () => {
+      const c = admin(B);
+      expect(await provider.run(c, tenantIds)).toEqual([B]);
+      expect(await logged(c.requestId)).toEqual([{ actor_id: 'u', roles: ['support'], target_tenant_id: B }]);
+    });
+
+    it('keeps the log when the work fails', async () => {
+      const c = admin(B);
+      await expect(provider.run(c, async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+      expect(await logged(c.requestId)).toHaveLength(1);
+    });
+
+    it('refuses an unknown tenant', async () => {
+      await expect(provider.run(admin(randomUUID()), tenantIds)).rejects.toThrow(TenantContextError);
+    });
+
+    it('the log is append-only and unreadable as erp_app', async () => {
+      for (const sql of ['SELECT * FROM platform.admin_access_log', 'DELETE FROM platform.admin_access_log']) {
+        await expect(pool.query(sql)).rejects.toMatchObject({ code: '42501' });
+      }
+    });
+  });
+
   it('refuses the dedicated branch until it is built', async () => {
     await expect(provider.run(ctx(A, 'dedicated'), tenantIds)).rejects.toThrow(TenantContextError);
   });

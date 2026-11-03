@@ -6,6 +6,10 @@ import type { Pool, PoolClient } from 'pg';
 // isolation_mode and sets app.tenant_id with SET LOCAL, which is the only form that is
 // safe under PgBouncer transaction pooling.
 //
+// It is also the admin data path: a platform user reaches tenant data only through
+// ctx.platform.actingOnTenantId, and every such access is logged before it happens.
+// Never add a way around it (BYPASSRLS, a second pool as the table owner).
+//
 // shortcut: plain class, not yet a Nest @Injectable — wire it into a module when the
 // first Nest service (with ErpContextMiddleware) exists.
 
@@ -16,16 +20,31 @@ export class TenantConnectionProvider {
   constructor(private readonly shared: Pool) {}
 
   async run<T>(ctx: ErpContext, fn: (db: PoolClient) => Promise<T>): Promise<T> {
-    // Fail closed. Platform users carry no tenant; their path is the audited admin path.
-    if (!ctx.tenant) throw new TenantContextError('no tenant in context');
-    if (ctx.tenant.isolationMode === 'dedicated') {
+    // Fail closed: no tenant and no explicit admin target means no tenant data.
+    const tenantId = ctx.tenant?.tenantId ?? ctx.platform?.actingOnTenantId;
+    if (!tenantId) throw new TenantContextError('no tenant in context');
+    if (ctx.tenant?.isolationMode === 'dedicated') {
       throw new TenantContextError('dedicated isolation is not implemented');
     }
 
     const db = await this.shared.connect();
     try {
+      if (ctx.platform) {
+        // Autocommit, outside the work's transaction: the record survives a failed request.
+        await db.query(
+          'INSERT INTO platform.admin_access_log (actor_id, roles, target_tenant_id, request_id) VALUES ($1, $2, $3, $4)',
+          [ctx.subject.userId, ctx.platform.roles, tenantId, ctx.requestId],
+        );
+      }
       await db.query('BEGIN');
-      await db.query("SELECT set_config('app.tenant_id', $1, true)", [ctx.tenant.tenantId]);
+      await db.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      if (ctx.platform) {
+        // The envelope carries no isolation_mode for an admin target; read it under RLS.
+        const { rows } = await db.query('SELECT isolation_mode FROM platform.tenant');
+        if (rows[0]?.isolation_mode !== 'shared') {
+          throw new TenantContextError(`tenant ${tenantId} is unknown or not shared`);
+        }
+      }
       const out = await fn(db);
       await db.query('COMMIT');
       db.release();
