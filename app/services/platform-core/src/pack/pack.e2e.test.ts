@@ -10,13 +10,18 @@ startApp();
 let db: Client;
 const s = randomUUID().slice(0, 8);
 const [employee, leave, old] = [`m${s}.employee`, `m${s}.leave`, `m${s}.old`];
+const [payroll, later] = [`m${s}.payroll`, `m${s}.later`]; // payroll requires employee
+const ids: Record<string, string> = {};
 
 beforeAll(async () => {
   db = await connect(urls.app);
   const m = (await db.query('INSERT INTO platform.module (code, name) VALUES ($1, $1) RETURNING id', [`m${s}`])).rows[0].id;
-  for (const [code, status] of [[employee, 'active'], [leave, 'active'], [old, 'deprecated']]) {
-    await db.query('INSERT INTO platform.feature (module_id, code, name, status) VALUES ($1, $2, $2, $3)', [m, code, status]);
+  for (const [code, status] of [[employee, 'active'], [leave, 'active'], [old, 'deprecated'], [payroll, 'active'], [later, 'active']]) {
+    ids[code] = (await db.query(
+      'INSERT INTO platform.feature (module_id, code, name, status) VALUES ($1, $2, $2, $3) RETURNING id', [m, code, status],
+    )).rows[0].id;
   }
+  await db.query('INSERT INTO platform.feature_prerequisite VALUES ($1, $2)', [ids[payroll], ids[employee]]);
 });
 afterAll(async () => { await db?.end(); });
 
@@ -82,6 +87,27 @@ describe('pack service', () => {
     expect(rows[0]).toMatchObject({ actor_id: 'staff-1', pack_version_id: v, before: null, tenants_affected: 0 });
     expect(rows[1].before.versions[0].features).toEqual([]);
     expect(rows[1].after.versions[0].features).toEqual([employee]);
+  });
+
+  it('rejects a composition missing a prerequisite when it is built, not when a client subscribes', async () => {
+    const v = (await newPack()).versions[0].id;
+    const r = await call('PUT', `/admin/pack-versions/${v}/features`, as('product-admin'), { features: [payroll] });
+    expect(r).toMatchObject({ status: 400, body: { error: { message: `missing prerequisites: ${payroll} requires ${employee}` } } });
+    expect((await call('PUT', `/admin/pack-versions/${v}/features`, as('product-admin'), { features: [payroll, employee] })).status).toBe(200);
+  });
+
+  it('checks again at publish: a prerequisite or deprecation that arrived after composing blocks it', async () => {
+    const v = (await newPack()).versions[0].id;
+    await call('PUT', `/admin/pack-versions/${v}/features`, as('product-admin'), { features: [later] });
+    await call('PUT', `/admin/pack-versions/${v}/price`, as('pricing-admin'), { price: '10.00', currency: 'EUR' });
+    const publish = () => call('POST', `/admin/pack-versions/${v}/publish`, as('product-admin'));
+
+    await db.query('INSERT INTO platform.feature_prerequisite VALUES ($1, $2)', [ids[later], ids[employee]]); // a manifest added it
+    expect((await publish()).body.error.message).toBe(`missing prerequisites: ${later} requires ${employee}`);
+    await db.query('DELETE FROM platform.feature_prerequisite WHERE feature_id = $1', [ids[later]]);
+
+    await db.query("UPDATE platform.feature SET status = 'deprecated' WHERE id = $1", [ids[later]]); // a manifest dropped it
+    expect((await publish()).body.error.message).toBe(`deprecated features cannot be sold: ${later}`);
   });
 
   it('is for platform users only', async () => {

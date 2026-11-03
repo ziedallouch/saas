@@ -87,6 +87,8 @@ export class PackService {
       if (missing.length) throw apiError(400, 'INVALID_REQUEST', `unknown or deprecated features: ${missing.join(', ')}`);
       await db.query('DELETE FROM platform.pack_feature WHERE pack_version_id = $1', [versionId]);
       await db.query('INSERT INTO platform.pack_feature SELECT $1, unnest($2::uuid[])', [versionId, rows.map((r) => r.id)]);
+      const broken = await unmetPrerequisites(db, versionId);
+      if (broken.length) throw apiError(400, 'INVALID_REQUEST', `missing prerequisites: ${broken.join(', ')}`);
       return { packId, versionId };
     });
   }
@@ -108,6 +110,15 @@ export class PackService {
       );
       if (v.price === null) throw apiError(409, 'CONFLICT', 'a version needs a price before it is published');
       if (!v.composed) throw apiError(409, 'CONFLICT', 'a version needs at least one feature before it is published');
+      // Checked again here: the draft may be a copy of an older version, or a manifest may
+      // have changed prerequisites or deprecated a feature since it was composed.
+      const { rows: stale } = await db.query(
+        `SELECT f.code FROM platform.pack_feature pf JOIN platform.feature f ON f.id = pf.feature_id
+         WHERE pf.pack_version_id = $1 AND f.status = 'deprecated' ORDER BY f.code`, [versionId],
+      );
+      if (stale.length) throw apiError(409, 'CONFLICT', `deprecated features cannot be sold: ${stale.map((r) => r.code).join(', ')}`);
+      const broken = await unmetPrerequisites(db, versionId);
+      if (broken.length) throw apiError(409, 'CONFLICT', `missing prerequisites: ${broken.join(', ')}`);
       await db.query('UPDATE platform.pack_version SET published_at = now() WHERE id = $1', [versionId]);
       return { packId, versionId };
     });
@@ -156,4 +167,25 @@ export class PackService {
       throw e;
     }
   }
+}
+
+/**
+ * Documentation §7: pack composition is validated against feature prerequisites at
+ * configuration time, so an invalid pack is rejected when built, not found when a client
+ * subscribes. Direct prerequisites suffice: if every included feature's direct ones are
+ * included, the whole chain is.
+ */
+async function unmetPrerequisites(db: PoolClient, versionId: string): Promise<string[]> {
+  const { rows } = await db.query(
+    `SELECT f.code, r.code AS requires
+     FROM platform.pack_feature pf
+     JOIN platform.feature_prerequisite fp ON fp.feature_id = pf.feature_id
+     JOIN platform.feature f ON f.id = fp.feature_id
+     JOIN platform.feature r ON r.id = fp.requires_feature_id
+     WHERE pf.pack_version_id = $1
+       AND NOT EXISTS (SELECT 1 FROM platform.pack_feature x WHERE x.pack_version_id = $1 AND x.feature_id = fp.requires_feature_id)
+     ORDER BY f.code, r.code`,
+    [versionId],
+  );
+  return rows.map((r) => `${r.code} requires ${r.requires}`);
 }

@@ -191,8 +191,10 @@ any of it onto a live system is significantly harder.
       — `npm run catalog:sync -- <manifest.json>` as erp_migrator, one transaction per manifest; also
       registers permissions (migration 0007), which tenant roles are now checked against. Refuses missing,
       deprecated, still-required and cyclic prerequisites
-- [ ] Build **pack composition validation** against feature prerequisites — reject an
+- [x] Build **pack composition validation** against feature prerequisites — reject an
       invalid pack at configuration time, not at subscription
+      — 400 when a draft's features are set without their prerequisites; checked again at publish (409)
+      together with deprecated features, since a manifest can change either after composing
 - [ ] Build admin-portal **feature-to-pack assignment** — new features entitled to nobody
       until explicitly assigned (a human business decision)
 - [ ] Build **impact preview** before committing a pack change ("this affects 47 tenants")
