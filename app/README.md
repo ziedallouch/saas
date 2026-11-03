@@ -13,7 +13,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 |---|---|
 | `packages/contracts` | `@erp/contracts` — context envelope schema, permission format, error codes |
 | `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer (all tenant data access goes through it); `erpContextMiddleware`, which verifies the gateway's signed envelope |
-| `services/platform-core` | `erp-platform-core` NestJS service — Tenant and Catalog (read-only) modules. Needs `ERP_DATABASE_URL` (as `erp_app`) and `ERP_CTX_SECRETS` |
+| `services/platform-core` | `erp-platform-core` NestJS service — Tenant, Catalog (read-only) and Pack modules. Needs `ERP_DATABASE_URL` (as `erp_app`) and `ERP_CTX_SECRETS` |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
 | `dev/` | local Postgres: `docker-compose.yml` + the same role setup the CNPG cluster runs |

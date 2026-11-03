@@ -142,7 +142,7 @@ any of it onto a live system is significantly harder.
 - [ ] Tenant Service: **provisioning orchestration** — Keycloak group + first `tenant-admin`
       user, initial subscription. Needs the Subscription Service and the Phase 2 Keycloak work
 - [x] Build Catalog Service (Modules, Features, versioning) — read side: `GET /catalog`, `GET /admin/catalog/unassigned-features`. Registration is the manifest migration step below; "versioning" = deprecate, never delete (pack versions are the Pack Service)
-- [ ] Build Pack Service (Pack definitions, pricing, module bundling)
+- [x] Build Pack Service (Pack definitions, pricing, module bundling) — `/admin/packs`, `/admin/pack-versions/:id/{features,price,publish}`: draft → compose (product-admin) → price (pricing-admin) → publish (product-admin, assumed) → frozen; new draft copies the last version
 - [ ] Build Subscription Service (tenant↔pack link, upgrade/downgrade, proration logic)
 - [ ] **Implement gateway entitlement resolution**: one Redis read per request, fallback to
       Subscription Service on miss, forward result as trusted request context
@@ -170,7 +170,7 @@ any of it onto a live system is significantly harder.
 - [ ] Build admin-portal **feature-to-pack assignment** — new features entitled to nobody
       until explicitly assigned (a human business decision)
 - [ ] Build **impact preview** before committing a pack change ("this affects 47 tenants")
-- [ ] Build **`PackChangeAudit`** — who, when, before/after state, tenants affected
+- [x] Build **`PackChangeAudit`** — who, when, before/after state, tenants affected — every Pack Service write, same transaction. `tenants_affected` is 0 by construction under versioned packs (Q1); revisit if Q1 says otherwise
 - [ ] Make **feature removal from a pack a higher-privilege operation** than addition
 - [ ] Build the **unassigned-features view** in the admin portal ("registered but in no pack")
 - [ ] Build `GET /api/me/navigation` — entitlement ∩ permissions. Not-entitled returns

@@ -3,17 +3,11 @@ import type { ErpContext } from '@erp/contracts';
 import { TenantStatus } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { apiError } from '../errors';
+import { apiError, parse } from '../errors';
 import { TenantService } from './tenant.service';
 
 const CreateTenant = z.object({ name: z.string().trim().min(1).max(200) }).strict();
 const SetStatus = z.object({ status: TenantStatus }).strict();
-
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
-  const r = schema.safeParse(body);
-  if (!r.success) throw apiError(400, 'INVALID_REQUEST', r.error.issues.map((i) => i.message).join('; '));
-  return r.data;
-}
 
 /** Admin routes act on exactly the tenant the gateway put in the envelope — never another. */
 function adminFor(id: string): ErpContext {
