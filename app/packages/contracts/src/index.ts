@@ -54,6 +54,32 @@ export const UserPermissions = z.object({
 export type UserPermissions = z.infer<typeof UserPermissions>;
 export const permissionsKey = (tenantId: string, userId: string) => `tenant:${tenantId}:user:${userId}:perms`;
 
+const ModuleCode = z.string().regex(new RegExp(`^${segment}$`));
+
+/**
+ * A module's manifest (Documentation §7b), versioned in its repository and synced into the
+ * catalog at deploy. A module declares only its own features and permissions.
+ */
+export const ModuleManifest = z
+  .object({
+    module: ModuleCode,
+    name: z.string().trim().min(1),
+    features: z.array(z.object({ code: Feature, name: z.string().trim().min(1), requires: z.array(Feature).default([]) }).strict()),
+    permissions: z.array(Permission),
+    navigation: z.array(z.unknown()).optional(), // shape settled with GET /api/me/navigation
+  })
+  .strict()
+  .superRefine((m, ctx) => {
+    const codes = [...m.features.map((f) => f.code), ...m.permissions];
+    for (const c of codes.filter((c) => !c.startsWith(`${m.module}.`))) {
+      ctx.addIssue({ code: 'custom', message: `${c} is not in module ${m.module}` });
+    }
+    for (const c of codes.filter((c, i) => codes.indexOf(c) !== i)) {
+      ctx.addIssue({ code: 'custom', message: `${c} is declared twice` });
+    }
+  });
+export type ModuleManifest = z.infer<typeof ModuleManifest>;
+
 export const CONTEXT_VERSION = 1;
 
 export const ErpContextSchema = z

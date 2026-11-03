@@ -11,7 +11,8 @@
     "test": "vitest run",
     "migrate": "node scripts/migrate.mjs",
     "dev": "vite-node scripts/dev-server.ts",
-    "call": "vite-node scripts/call.ts"
+    "call": "vite-node scripts/call.ts",
+    "catalog:sync": "vite-node scripts/sync-manifests.ts"
   },
   "devDependencies": {
     "@types/pg": "8.11.10",

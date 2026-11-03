@@ -9,9 +9,7 @@ import { apiError } from '../errors';
 // Roles live in the database, never in Keycloak. All access under RLS, so a role id from
 // another tenant is simply not found.
 //
-// shortcut: permissions are checked for format only (the DB CHECK agrees). Checking them
-// against the modules' declared permission list comes with the manifest migration step.
-// Assigning roles to users comes with user management.
+// shortcut: assigning roles to users comes with user management.
 
 export interface Role { id: string; name: string; isSystem: boolean; permissions: string[] }
 
@@ -87,10 +85,16 @@ async function lockCustom(c: PoolClient, id: string): Promise<string[]> {
   return (await c.query('SELECT DISTINCT user_id FROM platform.user_role WHERE role_id = $1', [id])).rows.map((m) => m.user_id);
 }
 
-function setPermissions(c: PoolClient, roleId: string, permissions: string[]) {
+async function setPermissions(c: PoolClient, roleId: string, permissions: string[]) {
+  const wanted = [...new Set(permissions)];
+  // From the declared list only (§10). A permission deprecated later stays in existing
+  // roles — tenant configuration is never stripped — but cannot be newly granted.
+  const known = (await c.query("SELECT code FROM platform.permission WHERE code = ANY($1) AND status = 'active'", [wanted])).rows.map((r) => r.code);
+  const unknown = wanted.filter((p) => !known.includes(p));
+  if (unknown.length) throw apiError(400, 'INVALID_REQUEST', `unknown or deprecated permissions: ${unknown.join(', ')}`);
   return c.query(
     `INSERT INTO platform.role_permission (tenant_id, role_id, permission)
      SELECT current_setting('app.tenant_id')::uuid, $1, p FROM unnest($2::text[]) AS p`,
-    [roleId, [...new Set(permissions)]],
+    [roleId, wanted],
   );
 }

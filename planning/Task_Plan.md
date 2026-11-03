@@ -186,8 +186,11 @@ any of it onto a live system is significantly harder.
 - [x] Build **feature-level entitlement** (not module-level): Redis caches the active
       feature set; routes declare `@RequireFeature` — feature codes end to end: catalog → pack → subscription →
       gateway cache → envelope → guard
-- [ ] Build the **manifest migration step**: syncs module manifests into Catalog, validates
+- [x] Build the **manifest migration step**: syncs module manifests into Catalog, validates
       feature prerequisites at deploy time, marks removed features deprecated (never deletes)
+      — `npm run catalog:sync -- <manifest.json>` as erp_migrator, one transaction per manifest; also
+      registers permissions (migration 0007), which tenant roles are now checked against. Refuses missing,
+      deprecated, still-required and cyclic prerequisites
 - [ ] Build **pack composition validation** against feature prerequisites — reject an
       invalid pack at configuration time, not at subscription
 - [ ] Build admin-portal **feature-to-pack assignment** — new features entitled to nobody
