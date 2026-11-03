@@ -121,8 +121,10 @@ any of it onto a live system is significantly harder.
       export, hard delete, and future tenant migration → `tenantTables()` in `@erp/nest-platform`,
       FK dependency order (reverse it for delete)
 - [x] Create the RBAC schema: `Role (UNIQUE tenant_id, name)`, `RolePermission`, `UserRole (scope)` — migration 0002
-- [ ] Create the catalog schema: `Feature (status)`, `PackFeature`, `FeaturePrerequisite`,
-      `PackChangeAudit`
+- [x] Create the catalog schema: `Feature (status)`, `PackFeature`, `FeaturePrerequisite`,
+      `PackChangeAudit` — migration 0003. **Assumes Q1 = versioned packs**: `pack_feature`
+      hangs off `pack_version`, a published version is frozen by trigger; features cannot be
+      deleted and the audit is append-only (grants)
 - [ ] **Design the admin data path deliberately** — platform users have no `tenant_id`, so
       RLS denies by default. Admin queries set tenant context explicitly and log every
       access. This is the most likely future cross-tenant leak; do not let it grow ad hoc

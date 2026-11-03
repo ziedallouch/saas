@@ -172,3 +172,13 @@ WSL on the other machine). Not a decision, an action only the owner can take.
 
 **My recommendation:** push `main` from the WSL workstation, check the `app` workflow
 goes green, then tick this task.
+
+---
+
+## Q1 follow-up — the catalog schema was built on the recommendation
+
+**2026-11-03.** At the owner's request the catalog (migration `platform/0003_catalog.sql`)
+was built assuming the Q1 recommendation: `pack` → `pack_version` (price, cycle,
+`published_at`) → `pack_feature`; a published version cannot change. If the answer is
+"pack changes reach existing subscribers", drop `pack_version` and hang `pack_feature` off
+`pack` — a small migration now, before anything references it.
