@@ -144,8 +144,11 @@ any of it onto a live system is significantly harder.
 - [x] Build Catalog Service (Modules, Features, versioning) — read side: `GET /catalog`, `GET /admin/catalog/unassigned-features`. Registration is the manifest migration step below; "versioning" = deprecate, never delete (pack versions are the Pack Service)
 - [x] Build Pack Service (Pack definitions, pricing, module bundling) — `/admin/packs`, `/admin/pack-versions/:id/{features,price,publish}`: draft → compose (product-admin) → price (pricing-admin) → publish (product-admin, assumed) → frozen; new draft copies the last version
 - [x] Build Subscription Service (tenant↔pack link, upgrade/downgrade, proration logic) — migration 0006 (RLS), `/subscription`, `/admin/tenants/:id/subscription`. Super-admin only for now; proration policy assumed (Q13)
-- [ ] **Implement gateway entitlement resolution**: one Redis read per request, fallback to
+- [x] **Implement gateway entitlement resolution**: one Redis read per request, fallback to
       Subscription Service on miss, forward result as trusted request context
+      — `services/gateway` `EntitlementResolver` (Redis `tenant:{id}:entitlement`, TTL 45s; Redis down → core;
+      both down → `EntitlementUnavailable`/503), platform-core `GET /entitlement`, `mintTenantContext`.
+      Not yet an HTTP gateway: JWKS validation and routing are the Phase 2 gateway items
 - [ ] **Implement service-level re-check from context** (defense in depth) —
       **absent context = deny**, never assume allowed
 - [ ] **Implement event-driven Redis invalidation** on subscription change (TTL is the

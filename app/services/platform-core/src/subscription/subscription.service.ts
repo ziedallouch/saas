@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ErpContext } from '@erp/contracts';
+import type { Entitlement, ErpContext } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
 import type { PoolClient } from 'pg';
 import { apiError } from '../errors';
@@ -35,6 +35,21 @@ export class SubscriptionService {
   async get(ctx: ErpContext): Promise<Subscription> {
     const row = await this.db.run(ctx, async (c) => (await c.query(SELECT)).rows[0]);
     if (!row) throw apiError(404, 'NOT_FOUND', 'no subscription');
+    return row;
+  }
+
+  /**
+   * What the gateway caches on a Redis miss. Read from the database only: the caller's
+   * envelope is the gateway's bootstrap one, so its features and status mean nothing here.
+   */
+  async entitlement(ctx: ErpContext): Promise<Entitlement> {
+    const row = await this.db.run(ctx, async (c) => (await c.query(`
+      SELECT t.status, t.isolation_mode AS "isolationMode", s.pack_version_id AS "packVersion",
+             ARRAY(SELECT f.code FROM platform.pack_feature pf JOIN platform.feature f ON f.id = pf.feature_id
+                   WHERE pf.pack_version_id = s.pack_version_id ORDER BY f.code) AS features
+      FROM platform.tenant t
+      LEFT JOIN platform.subscription s ON s.tenant_id = t.id AND s.status <> 'canceled'`)).rows[0]);
+    if (!row) throw apiError(404, 'NOT_FOUND', 'tenant not found');
     return row;
   }
 

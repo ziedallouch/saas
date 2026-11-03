@@ -1,0 +1,11 @@
+{
+  "name": "@erp/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "dependencies": {
+    "@erp/contracts": "0.1.0",
+    "@erp/nest-platform": "0.1.0",
+    "ioredis": "5.4.1"
+  }
+}

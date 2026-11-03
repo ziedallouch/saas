@@ -75,6 +75,17 @@ describe('subscription service', () => {
     ]);
   });
 
+  it('resolves the entitlement the gateway caches: the subscribed features, from the database', async () => {
+    const pack = await published('30.00');
+    const t = await newTenant();
+    expect((await call('GET', '/entitlement', tenant(t))).body)
+      .toEqual({ features: [], status: 'active', isolationMode: 'shared', packVersion: null });
+    await sub('POST', t, pack.versionId);
+    expect((await call('GET', '/entitlement', tenant(t))).body)
+      .toEqual({ features: [feature], status: 'active', isolationMode: 'shared', packVersion: pack.versionId });
+    expect((await call('GET', '/entitlement', tenant(randomUUID()))).status).toBe(404);
+  });
+
   it('sells only the latest published version, in the same currency and cycle, to an active tenant', async () => {
     const v1 = await published('30.00');
     const v2 = await published('35.00', 'monthly', 'EUR', v1.packId);

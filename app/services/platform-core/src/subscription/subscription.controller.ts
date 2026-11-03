@@ -16,6 +16,12 @@ export class SubscriptionController {
     return this.subs.get(currentContext());
   }
 
+  /** The gateway's fallback on a Redis miss (Server_Architecture §4.1 step 6). */
+  @Get('entitlement')
+  entitlement() {
+    return this.subs.entitlement(currentContext());
+  }
+
   @Get('admin/tenants/:id/subscription')
   one(@Param('id') id: string) {
     return this.subs.get(adminFor(id));

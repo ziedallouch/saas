@@ -28,6 +28,19 @@ export const PlatformRole = z.enum([
 ]);
 export type PlatformRole = z.infer<typeof PlatformRole>;
 
+/**
+ * A tenant's entitlement, as the gateway caches it (Server_Architecture §4.1 step 6).
+ * Produced by erp-platform-core, read by the gateway; services see it only in the envelope.
+ */
+export const Entitlement = z.object({
+  features: z.array(Feature),
+  status: TenantStatus,
+  isolationMode: IsolationMode,
+  packVersion: z.string().uuid().nullable(), // null: no live subscription, so no features
+}).strict();
+export type Entitlement = z.infer<typeof Entitlement>;
+export const entitlementKey = (tenantId: string) => `tenant:${tenantId}:entitlement`;
+
 export const CONTEXT_VERSION = 1;
 
 export const ErpContextSchema = z

@@ -14,6 +14,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 | `packages/contracts` | `@erp/contracts` — context envelope schema, permission format, error codes |
 | `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer (all tenant data access goes through it); `erpContextMiddleware`, which verifies the gateway's signed envelope |
 | `services/platform-core` | `erp-platform-core` NestJS service — Tenant, Catalog (read-only), Pack and Subscription modules. Needs `ERP_DATABASE_URL` (as `erp_app`) and `ERP_CTX_SECRETS` |
+| `services/gateway` | `@erp/gateway` — entitlement resolution (Redis, platform-core fallback) and tenant envelope minting. No HTTP server yet |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
 | `dev/` | local Postgres: `docker-compose.yml` + the same role setup the CNPG cluster runs |
@@ -24,7 +25,7 @@ Needs Docker Desktop running and Node 18+. From `app/`, in PowerShell:
 
 ```powershell
 npm install
-npm run db:up                                                         # Postgres in Docker on 127.0.0.1:55432
+npm run db:up                                                         # Postgres :55432 and Redis :56379, in Docker
 $env:DATABASE_URL = "postgres://erp_migrator@127.0.0.1:55432/erp"; npm run migrate
 npm run dev                                                           # platform-core on http://localhost:3000
 ```
