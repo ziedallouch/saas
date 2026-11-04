@@ -4,6 +4,17 @@
 **Paused 2026-11-03:** the owner moved application work ahead of the cluster build
 (`planning/Task_Plan.md` → "Build order"). Everything below is still as last observed.
 
+**What the application now needs from the cluster (2026-11-04)** — Phases 3–4 are built in
+`app/` (see `app/README.md`); when cluster work resumes:
+
+- `erp-platform-core` needs `ERP_DATABASE_URL` (as `erp_app`), `ERP_CTX_SECRETS` (sealed) and
+  `ERP_REDIS_URL` — it busts the gateway's entitlement cache.
+- Deploy runs `npm run migrate` (as `erp_migrator`, migrations `platform/0001`–`0010`), then
+  `npm run catalog:sync -- <manifest>` per module.
+- `erp_app` must still have `rolbypassrls = f` — the isolation suite and every RLS table assume it.
+- If Q12/Q14 are answered "second role", add it to `dev/initdb/01-roles.sql` **and** the CNPG
+  `managed.roles` in `gitops/data/erp-postgres.yaml` (they must stay in sync).
+
 **Purpose:** where the non-production cluster build stands, what remains, and the
 things already learned the hard way. Read `AGENT_PROMPT.md` next if you are handing
 this to someone (or something) else to continue.
