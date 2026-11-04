@@ -86,6 +86,29 @@ describe('manifest migration step', () => {
     expect(await fails(manifest(a, [['x', [`${b}.y`]]]))).toBe(`prerequisite cycle through: ${[`${a}.x`, `${b}.y`].sort().join(', ')}`);
   }));
 
+  it('stores the menu in manifest order and replaces it on the next sync', () => rolledBack(async () => {
+    const m = code();
+    const item = (c: string, f: string) => ({ code: c, label: c, route: `/${c}`, feature: `${m}.${f}`, permission: `${m}.${f}.read` });
+    const base = { ...manifest(m, [['employee'], ['leave']], ['employee.read', 'leave.read']) };
+    const items = async () => (await db.query(
+      'SELECT n.code FROM platform.navigation_item n JOIN platform.module mo ON mo.id = n.module_id WHERE mo.code = $1 ORDER BY n.position', [m],
+    )).rows.map((r) => r.code);
+    await syncManifest(db, { ...base, navigation: [item('zeta', 'leave'), item('alpha', 'employee')] });
+    expect(await items()).toEqual(['zeta', 'alpha']);
+    await syncManifest(db, { ...base, navigation: [item('alpha', 'employee')] });
+    expect(await items()).toEqual(['alpha']);
+  }));
+
+  it('a menu item must name a feature and a permission of its own manifest', () => rolledBack(async () => {
+    const m = code();
+    const nav = (feature: string, permission: string) => ({
+      ...manifest(m, [['employee']], ['employee.read']),
+      navigation: [{ code: 'x', label: 'X', route: '/x', feature: `${m}.${feature}`, permission: `${m}.${permission}` }],
+    });
+    expect(await fails(nav('payroll', 'employee.read'))).toBe(`navigation x: ${m}.payroll is not a feature of this manifest`);
+    expect(await fails(nav('employee', 'payroll.read'))).toBe(`navigation x: ${m}.payroll.read is not a permission of this manifest`);
+  }));
+
   it('a module declares only its own codes, each once', () => rolledBack(async () => {
     const [a, b] = [code(), code()];
     expect(await fails({ ...manifest(a, [['x']]), permissions: [`${b}.x.read`] })).toBe(`${b}.x.read is not in module ${a}`);

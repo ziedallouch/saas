@@ -66,10 +66,23 @@ export const ModuleManifest = z
     name: z.string().trim().min(1),
     features: z.array(z.object({ code: Feature, name: z.string().trim().min(1), requires: z.array(Feature).default([]) }).strict()),
     permissions: z.array(Permission),
-    navigation: z.array(z.unknown()).optional(), // shape settled with GET /api/me/navigation
+    // Menu items (Documentation §11): structure comes from the module, never the SPA.
+    navigation: z.array(z.object({
+      code: z.string().regex(new RegExp(`^${segment}$`)),
+      label: z.string().trim().min(1),
+      route: z.string().regex(/^\/[\w\-/:]*$/),
+      feature: Feature, // not entitled → shown locked (upgrade prompt)
+      permission: Permission, // not held → not shown at all
+    }).strict()).default([]),
   })
   .strict()
   .superRefine((m, ctx) => {
+    for (const n of m.navigation) {
+      if (!m.features.some((f) => f.code === n.feature)) ctx.addIssue({ code: 'custom', message: `navigation ${n.code}: ${n.feature} is not a feature of this manifest` });
+      if (!m.permissions.includes(n.permission)) ctx.addIssue({ code: 'custom', message: `navigation ${n.code}: ${n.permission} is not a permission of this manifest` });
+    }
+    const navCodes = m.navigation.map((n) => n.code);
+    for (const c of navCodes.filter((c, i) => navCodes.indexOf(c) !== i)) ctx.addIssue({ code: 'custom', message: `navigation ${c} is declared twice` });
     const codes = [...m.features.map((f) => f.code), ...m.permissions];
     for (const c of codes.filter((c) => !c.startsWith(`${m.module}.`))) {
       ctx.addIssue({ code: 'custom', message: `${c} is not in module ${m.module}` });
@@ -79,6 +92,12 @@ export const ModuleManifest = z
     }
   });
 export type ModuleManifest = z.infer<typeof ModuleManifest>;
+
+/** GET /me/navigation (Documentation §11). An item the user may not use is absent, never locked. */
+export type NavStatus = 'available' | 'locked';
+export interface Navigation {
+  modules: { code: string; label: string; status: NavStatus; items: { code: string; label: string; route: string; status: NavStatus }[] }[];
+}
 
 export const CONTEXT_VERSION = 1;
 

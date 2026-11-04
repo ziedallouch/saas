@@ -60,6 +60,18 @@ export async function syncManifest(db: ClientBase, input: unknown): Promise<Sync
   const f = await sync('feature', m.features);
   const p = await sync('permission', m.permissions.map((code) => ({ code })));
 
+  // The menu has no history: replace it, in manifest order.
+  await db.query('DELETE FROM platform.navigation_item WHERE module_id = $1', [moduleId]);
+  const nav = m.navigation;
+  await db.query(
+    `INSERT INTO platform.navigation_item (module_id, code, label, route, feature_id, permission, position)
+     SELECT $1, n.code, n.label, n.route, f.id, n.permission, n.position
+     FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[]) WITH ORDINALITY
+          AS n(code, label, route, feature, permission, position)
+     JOIN platform.feature f ON f.code = n.feature`,
+    [moduleId, nav.map((n) => n.code), nav.map((n) => n.label), nav.map((n) => n.route), nav.map((n) => n.feature), nav.map((n) => n.permission)],
+  );
+
   // Prerequisites: this module's edges are replaced by the manifest's.
   await db.query(
     `DELETE FROM platform.feature_prerequisite

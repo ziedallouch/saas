@@ -5,6 +5,7 @@ import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { CatalogController } from './catalog/catalog.controller';
 import { CatalogService } from './catalog/catalog.service';
+import { NavigationController, NavigationService } from './catalog/navigation';
 import { createRedis, EntitlementCache } from './entitlement-cache';
 import { TenantContextErrorFilter } from './errors';
 import { PackController } from './pack/pack.controller';
@@ -25,7 +26,7 @@ function env(name: string): string {
 }
 
 @Module({
-  controllers: [TenantController, CatalogController, PackController, SubscriptionController, PermissionController, RoleController],
+  controllers: [TenantController, CatalogController, PackController, SubscriptionController, PermissionController, RoleController, NavigationController],
   providers: [
     // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
     { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
@@ -35,6 +36,7 @@ function env(name: string): string {
     EntitlementCache,
     TenantService,
     CatalogService,
+    NavigationService,
     PackService,
     SubscriptionService,
     PermissionService,

@@ -205,8 +205,10 @@ any of it onto a live system is significantly harder.
       an active feature the latest published version sells needs super-admin (403 otherwise); no second approver
 - [ ] Build the **unassigned-features view** in the admin portal ("registered but in no pack")
       — backend done (`GET /admin/catalog/unassigned-features`); the portal screen is Phase 7
-- [ ] Build `GET /api/me/navigation` — entitlement ∩ permissions. Not-entitled returns
+- [x] Build `GET /api/me/navigation` — entitlement ∩ permissions. Not-entitled returns
       `status: locked` (greyed + upgrade prompt); no-permission omits the item entirely
+      — platform-core `GET /me/navigation` from manifest `navigation` items (migration 0008); permission
+      checked first, so a user without it never sees a locked item
 - [ ] **Audit-log permission-denied events**, not only successes
 - [ ] Wire up event publishing for tenant/subscription lifecycle changes
 - [ ] Implement soft-lock on module downgrade (entitlement layer only — **never touch data**)
