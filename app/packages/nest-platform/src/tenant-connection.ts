@@ -20,14 +20,15 @@ export class TenantConnectionProvider {
   /** shared: a pool that connects as erp_app, never as the schema owner. */
   constructor(private readonly shared: Pool) {}
 
-  async run<T>(ctx: ErpContext, fn: (db: PoolClient) => Promise<T>): Promise<T> {
+  /** snapshot: one consistent, read-only view for the whole of fn (exports, reports). */
+  async run<T>(ctx: ErpContext, fn: (db: PoolClient) => Promise<T>, opts: { snapshot?: boolean } = {}): Promise<T> {
     // Fail closed: no tenant and no explicit admin target means no tenant data.
     const tenantId = ctx.tenant?.tenantId ?? ctx.platform?.actingOnTenantId;
     if (!tenantId) throw new TenantContextError('no tenant in context');
     if (ctx.tenant?.isolationMode === 'dedicated') {
       throw new TenantContextError('dedicated isolation is not implemented');
     }
-    return this.transaction(ctx, tenantId, true, fn);
+    return this.transaction(ctx, tenantId, true, fn, opts.snapshot);
   }
 
   /** The one write that has no tenant yet: a platform user creates it, logged like any admin access. */
@@ -40,7 +41,7 @@ export class TenantConnectionProvider {
     return id;
   }
 
-  private async transaction<T>(ctx: ErpContext, tenantId: string, exists: boolean, fn: (db: PoolClient) => Promise<T>) {
+  private async transaction<T>(ctx: ErpContext, tenantId: string, exists: boolean, fn: (db: PoolClient) => Promise<T>, snapshot = false) {
     const db = await this.shared.connect();
     try {
       if (ctx.platform) {
@@ -50,7 +51,8 @@ export class TenantConnectionProvider {
           [ctx.subject.userId, ctx.platform.roles, tenantId, ctx.requestId],
         );
       }
-      await db.query('BEGIN');
+      // The isolation level must be set at BEGIN: SET TRANSACTION after set_config is refused.
+      await db.query(snapshot ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
       await db.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       if (ctx.platform && exists) {
         // The envelope carries no isolation_mode for an admin target; read it under RLS.

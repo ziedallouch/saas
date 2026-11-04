@@ -51,3 +51,7 @@ export async function call(method: string, path: string, ctx: ErpContext | null,
   const text = await res.text(); // a 204 has no body
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
+
+/** The raw response, for bodies that are not one JSON document (exports). */
+export const fetchRaw = (path: string, ctx: ErpContext) =>
+  fetch(base.replace('[::1]', 'localhost') + path, { headers: signContext(ctx, SECRET) });

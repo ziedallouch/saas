@@ -219,8 +219,11 @@ any of it onto a live system is significantly harder.
       drop, roles kept, menu item locked, re-upgrade instant. Jobs stop via `jobContext()`
 - [x] Implement staged tenant lifecycle: `active → suspended → soft_deleted → hard_delete` — states and
       transitions in the Tenant Service (`status_changed_at` starts the grace period); hard delete is the task below
-- [ ] **Build per-tenant export early** — it is the paid dump feature, the GDPR deletion
+- [x] **Build per-tenant export early** — it is the paid dump feature, the GDPR deletion
       evidence, AND the future dedicated-DB migration script, all in one
+      — `exportTenant()` in `@erp/nest-platform`: tables from `tenantTables()` in FK order, one read-only
+      snapshot under RLS, NDJSON with a counts + SHA-256 trailer. `GET /export` (tenant-admin),
+      `GET /admin/tenants/:id/export` (super-admin). No import side yet; storage is the next task
 - [ ] Auto-trigger export at soft-delete and email the client the link
 - [ ] Implement hard delete: metadata-driven table enumeration, FK dependency order,
       in a transaction, verifying zero remaining rows before commit

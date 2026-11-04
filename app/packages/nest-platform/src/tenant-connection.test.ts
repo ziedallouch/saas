@@ -59,6 +59,13 @@ describe('TenantConnectionProvider', () => {
     expect(names.rows).toEqual([{ name: A }]);
   });
 
+  it('a snapshot run is read-only and still scoped to the tenant', async () => {
+    const seen = await provider.run(ctx(A), async (db) => (await db.query('SELECT id FROM platform.tenant')).rows, { snapshot: true });
+    expect(seen).toEqual([{ id: A }]);
+    await expect(provider.run(ctx(A), (db) => db.query("UPDATE platform.tenant SET name = 'x'"), { snapshot: true }))
+      .rejects.toMatchObject({ code: '25006' }); // read_only_sql_transaction
+  });
+
   it('denies a context without a tenant', async () => {
     const platform = { ...ctx(A), tenant: undefined, platform: { roles: ['support' as const] } };
     await expect(provider.run(platform, tenantIds)).rejects.toThrow(TenantContextError);
