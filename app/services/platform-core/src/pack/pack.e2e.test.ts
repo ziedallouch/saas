@@ -110,6 +110,22 @@ describe('pack service', () => {
     expect((await publish()).body.error.message).toBe(`deprecated features cannot be sold: ${later}`);
   });
 
+  it('removing a feature the pack sells today needs super-admin; adding does not', async () => {
+    const pack = await newPack();
+    const v1 = pack.versions[0].id;
+    await call('PUT', `/admin/pack-versions/${v1}/features`, as('product-admin'), { features: [employee] });
+    await call('PUT', `/admin/pack-versions/${v1}/price`, as('pricing-admin'), { price: '10.00', currency: 'EUR' });
+    await call('POST', `/admin/pack-versions/${v1}/publish`, as('product-admin'));
+    const v2 = (await call('POST', `/admin/packs/${pack.id}/versions`, as('product-admin'))).body.versions[1].id;
+    const set = (role: PlatformRole, features: string[]) => call('PUT', `/admin/pack-versions/${v2}/features`, as(role), { features });
+
+    expect((await set('product-admin', [employee, leave])).status).toBe(200); // adding
+    expect(await set('product-admin', [leave])).toMatchObject({
+      status: 403, body: { error: { code: 'PERMISSION_DENIED', message: `removing ${employee} from the pack requires super-admin` } },
+    });
+    expect((await set('super-admin', [leave])).status).toBe(200);
+  });
+
   it('is for platform users only', async () => {
     expect((await call('GET', '/admin/packs', tenant(randomUUID()))).status).toBe(403);
     expect((await call('GET', '/admin/packs', as('support'))).status).toBe(200);

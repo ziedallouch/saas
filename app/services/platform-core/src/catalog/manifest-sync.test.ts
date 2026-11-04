@@ -82,7 +82,8 @@ describe('manifest migration step', () => {
     expect(await fails(manifest(a, [['x', [`${a}.y`]], ['y', [`${a}.x`]]]))).toBe(`prerequisite cycle through: ${a}.x, ${a}.y`);
     await syncManifest(db, manifest(a, [['x']]));
     await syncManifest(db, manifest(b, [['y', [`${a}.x`]]]));
-    expect(await fails(manifest(a, [['x', [`${b}.y`]]]))).toBe(`prerequisite cycle through: ${a}.x, ${b}.y`);
+    // The message lists codes sorted; a and b are random, so sort the expectation too.
+    expect(await fails(manifest(a, [['x', [`${b}.y`]]]))).toBe(`prerequisite cycle through: ${[`${a}.x`, `${b}.y`].sort().join(', ')}`);
   }));
 
   it('a module declares only its own codes, each once', () => rolledBack(async () => {

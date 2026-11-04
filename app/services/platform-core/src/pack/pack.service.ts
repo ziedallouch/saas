@@ -89,6 +89,19 @@ export class PackService {
       await db.query('INSERT INTO platform.pack_feature SELECT $1, unnest($2::uuid[])', [versionId, rows.map((r) => r.id)]);
       const broken = await unmetPrerequisites(db, versionId);
       if (broken.length) throw apiError(400, 'INVALID_REQUEST', `missing prerequisites: ${broken.join(', ')}`);
+      // §11b: removal is a higher privilege than addition. Versions keep existing subscribers
+      // whole, but dropping a feature the pack sells today changes what new clients get.
+      // Dropping a deprecated one is housekeeping — publishing requires it.
+      const { rows: removed } = await db.query(
+        `SELECT f.code FROM platform.pack_feature pf JOIN platform.feature f ON f.id = pf.feature_id
+         WHERE pf.pack_version_id = (SELECT id FROM platform.pack_version WHERE pack_id = $1 AND published_at IS NOT NULL
+                                     ORDER BY version DESC LIMIT 1)
+           AND f.status = 'active' AND NOT (f.code = ANY($2)) ORDER BY f.code`,
+        [packId, codes],
+      );
+      if (removed.length && !ctx.platform?.roles.includes('super-admin')) {
+        throw apiError(403, 'PERMISSION_DENIED', `removing ${removed.map((r) => r.code).join(', ')} from the pack requires super-admin`);
+      }
       return { packId, versionId };
     });
   }

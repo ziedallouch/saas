@@ -197,10 +197,14 @@ any of it onto a live system is significantly harder.
       together with deprecated features, since a manifest can change either after composing
 - [ ] Build admin-portal **feature-to-pack assignment** — new features entitled to nobody
       until explicitly assigned (a human business decision)
-- [ ] Build **impact preview** before committing a pack change ("this affects 47 tenants")
+      — backend done (manifest registers inert; `PUT /admin/pack-versions/:id/features`); the portal screen is Phase 7
+- [?] Build **impact preview** before committing a pack change ("this affects 47 tenants") — counting
+      subscribers across tenants is blocked by RLS like the tenant list (Q12)
 - [x] Build **`PackChangeAudit`** — who, when, before/after state, tenants affected — every Pack Service write, same transaction. `tenants_affected` is 0 by construction under versioned packs (Q1); revisit if Q1 says otherwise
-- [ ] Make **feature removal from a pack a higher-privilege operation** than addition
+- [x] Make **feature removal from a pack a higher-privilege operation** than addition — a draft dropping
+      an active feature the latest published version sells needs super-admin (403 otherwise); no second approver
 - [ ] Build the **unassigned-features view** in the admin portal ("registered but in no pack")
+      — backend done (`GET /admin/catalog/unassigned-features`); the portal screen is Phase 7
 - [ ] Build `GET /api/me/navigation` — entitlement ∩ permissions. Not-entitled returns
       `status: locked` (greyed + upgrade prompt); no-permission omits the item entirely
 - [ ] **Audit-log permission-denied events**, not only successes

@@ -205,6 +205,12 @@ tenants" structural, not a matter of discipline, and the second role is one more
 `dev/initdb/01-roles.sql` and the CNPG `managed.roles` (an infrastructure change to apply
 later, in the DevOps phase).
 
+**Also blocked by this (2026-11-04):** the pack **impact preview** ("this affects 47 tenants")
+needs to count subscriptions across tenants, which RLS forbids `erp_app` for the same reason.
+With option 1, `erp_platform_read` would also get a count-only view of `platform.subscription`
+(pack version → number of tenants), still nothing tenant-owned. Under versioned packs (Q1) the
+preview mostly reads "0 existing tenants affected", so it is low priority.
+
 ---
 
 ## Q13 — Proration policy on a pack change (assumed, built)
