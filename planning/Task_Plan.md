@@ -209,7 +209,9 @@ any of it onto a live system is significantly harder.
       `status: locked` (greyed + upgrade prompt); no-permission omits the item entirely
       — platform-core `GET /me/navigation` from manifest `navigation` items (migration 0008); permission
       checked first, so a user without it never sees a locked item
-- [ ] **Audit-log permission-denied events**, not only successes
+- [x] **Audit-log permission-denied events**, not only successes — AccessGuard reports each denial to an
+      `ACCESS_AUDIT` sink before answering; platform-core writes `platform.security_event` (migration 0009,
+      RLS, append-only). A failed write logs and still denies
 - [ ] Wire up event publishing for tenant/subscription lifecycle changes
 - [ ] Implement soft-lock on module downgrade (entitlement layer only — **never touch data**)
 - [ ] Implement staged tenant lifecycle: `active → suspended → soft_deleted → hard_delete`

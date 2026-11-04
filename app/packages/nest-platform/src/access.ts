@@ -1,6 +1,6 @@
-import { applyDecorators, type CanActivate, type ExecutionContext, ForbiddenException, Logger, SetMetadata, UseGuards } from '@nestjs/common';
+import { applyDecorators, type CanActivate, type ExecutionContext, ForbiddenException, Inject, Injectable, Logger, Optional, SetMetadata, UseGuards } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { type ApiError, type ErrorCode, FEATURE_PATTERN, PERMISSION_PATTERN } from '@erp/contracts';
+import { type ApiError, type ErpContext, type ErrorCode, FEATURE_PATTERN, PERMISSION_PATTERN } from '@erp/contracts';
 import { currentContext } from './context';
 
 // The service-level checks (Server_Architecture §4.2 steps 2–3): the gateway already
@@ -17,16 +17,29 @@ import { currentContext } from './context';
 // shortcut: a platform user acting on a tenant (actingOnTenantId) is denied here; admin
 // access to module data comes with the first module that needs it.
 
+/**
+ * Where permission denials are recorded (Documentation §10: log denials, not only
+ * successes). A service provides it under ACCESS_AUDIT; without one, denials are only
+ * logged. It is awaited, so the record exists before the 403 leaves.
+ */
+export interface AccessAudit {
+  permissionDenied(ctx: ErpContext, permission: string): Promise<void>;
+}
+export const ACCESS_AUDIT = Symbol('ACCESS_AUDIT');
+
 const FEATURE = 'erp:require-feature';
 const PERMISSION = 'erp:require-permission';
 const reflector = new Reflector(); // stateless: reads decorator metadata, needs no DI
 
 const deny = (code: ErrorCode, message: string) => new ForbiddenException({ error: { code, message } } satisfies ApiError);
 
+@Injectable()
 class AccessGuard implements CanActivate {
   private readonly log = new Logger('Access');
 
-  canActivate(context: ExecutionContext): boolean {
+  constructor(@Optional() @Inject(ACCESS_AUDIT) private readonly audit?: AccessAudit) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
     const feature = reflector.getAllAndOverride<string | undefined>(FEATURE, targets);
     const permission = reflector.getAllAndOverride<string | undefined>(PERMISSION, targets);
@@ -42,10 +55,11 @@ class AccessGuard implements CanActivate {
       throw deny(permission ? 'PERMISSION_DENIED' : 'FEATURE_NOT_ENTITLED', 'requires a tenant context');
     }
     if (permission && !tenant.permissions.includes(permission)) {
-      // shortcut: logged, not yet persisted — "Audit-log permission-denied events" adds the store.
       this.log.warn(JSON.stringify({
         event: 'permission_denied', requestId: ctx.requestId, tenantId: tenant.tenantId, userId: ctx.subject.userId, permission,
       }));
+      // A failed audit write must not turn a deny into a 500, nor into an allow.
+      await this.audit?.permissionDenied(ctx, permission).catch((e: Error) => this.log.error(`denial not recorded: ${e.message}`));
       throw deny('PERMISSION_DENIED', `requires ${permission}`); // checks the permission, never a role
     }
     if (feature) {

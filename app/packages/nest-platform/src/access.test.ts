@@ -5,7 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import type { ErpContext } from '@erp/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { erpContextMiddleware, signContext } from './context';
-import { RequireFeature, RequirePermission } from './access';
+import { ACCESS_AUDIT, type AccessAudit, RequireFeature, RequirePermission } from './access';
 
 const SECRET = 'x'.repeat(32);
 
@@ -25,7 +25,17 @@ class ClassGated {
   @Get() any() { return { ok: true }; }
 }
 
-@Module({ controllers: [Probe, ClassGated] })
+// Records what the guard reports; `failing` makes the sink throw, as a database outage would.
+const denials: string[] = [];
+let failing = false;
+const audit: AccessAudit = {
+  async permissionDenied(ctx, permission) {
+    if (failing) throw new Error('db down');
+    denials.push(`${ctx.subject.userId}:${permission}`);
+  },
+};
+
+@Module({ controllers: [Probe, ClassGated], providers: [{ provide: ACCESS_AUDIT, useValue: audit }] })
 class ProbeModule implements NestModule {
   configure(c: MiddlewareConsumer) { c.apply(erpContextMiddleware([SECRET])).forRoutes('gated', 'perm', 'both', 'both-reversed', 'class-gated'); }
 }
@@ -116,5 +126,25 @@ describe('@RequirePermission', () => {
   it('refuses a malformed permission name at startup', () => {
     expect(() => RequirePermission('hr.employee')).toThrow();
     expect(() => RequirePermission('HR.employee.read')).toThrow();
+  });
+});
+
+describe('denial audit', () => {
+  it('records each permission denial before answering, and nothing for an allowed or feature-denied request', async () => {
+    denials.length = 0;
+    await get('/perm', tenant([], 'active', ['hr.employee.read']));
+    await get('/both', tenant([], 'active', ['hr.payroll.read'])); // FEATURE_NOT_ENTITLED: not a permission denial
+    expect(denials).toEqual([]);
+    await get('/perm', tenant([]));
+    expect(denials).toEqual(['u:hr.employee.read']);
+  });
+
+  it('a failing audit sink still denies — never a 500, never an allow', async () => {
+    failing = true;
+    try {
+      expect(await get('/perm', tenant([]))).toEqual({ status: 403, code: 'PERMISSION_DENIED' });
+    } finally {
+      failing = false;
+    }
   });
 });

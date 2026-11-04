@@ -1,6 +1,6 @@
 import { Inject, MiddlewareConsumer, Module, NestModule, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
-import { erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
+import { ACCESS_AUDIT, erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { CatalogController } from './catalog/catalog.controller';
@@ -8,6 +8,7 @@ import { CatalogService } from './catalog/catalog.service';
 import { NavigationController, NavigationService } from './catalog/navigation';
 import { createRedis, EntitlementCache } from './entitlement-cache';
 import { TenantContextErrorFilter } from './errors';
+import { securityAudit } from './security-audit';
 import { PackController } from './pack/pack.controller';
 import { PermissionController } from './permission/permission.controller';
 import { PermissionService } from './permission/permission.service';
@@ -31,6 +32,8 @@ function env(name: string): string {
     // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
     { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
     { provide: TenantConnectionProvider, useFactory: (p: Pool) => new TenantConnectionProvider(p), inject: [Pool] },
+    // Where @RequirePermission records denials (Documentation §10).
+    { provide: ACCESS_AUDIT, useFactory: securityAudit, inject: [TenantConnectionProvider] },
     // The gateway's entitlement cache; platform-core only ever deletes from it.
     { provide: Redis, useFactory: () => createRedis(env('ERP_REDIS_URL')) },
     EntitlementCache,
