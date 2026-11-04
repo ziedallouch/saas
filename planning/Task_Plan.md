@@ -212,9 +212,13 @@ any of it onto a live system is significantly harder.
 - [x] **Audit-log permission-denied events**, not only successes — AccessGuard reports each denial to an
       `ACCESS_AUDIT` sink before answering; platform-core writes `platform.security_event` (migration 0009,
       RLS, append-only). A failed write logs and still denies
-- [ ] Wire up event publishing for tenant/subscription lifecycle changes
-- [ ] Implement soft-lock on module downgrade (entitlement layer only — **never touch data**)
-- [ ] Implement staged tenant lifecycle: `active → suspended → soft_deleted → hard_delete`
+- [?] Wire up event publishing for tenant/subscription lifecycle changes — needs a broker (Q10) and a
+      role that can drain an outbox across tenants (Q12); see Q14
+- [x] Implement soft-lock on module downgrade (entitlement layer only — **never touch data**) — true by
+      construction (guards read the entitlement; nothing deletes); pinned by `soft-lock.e2e.test.ts`: features
+      drop, roles kept, menu item locked, re-upgrade instant. Jobs stop via `jobContext()`
+- [x] Implement staged tenant lifecycle: `active → suspended → soft_deleted → hard_delete` — states and
+      transitions in the Tenant Service (`status_changed_at` starts the grace period); hard delete is the task below
 - [ ] **Build per-tenant export early** — it is the paid dump feature, the GDPR deletion
       evidence, AND the future dedicated-DB migration script, all in one
 - [ ] Auto-trigger export at soft-delete and email the client the link

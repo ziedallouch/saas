@@ -235,3 +235,33 @@ Also not decided, so refused for now (409): changing **billing cycle** (monthly 
 or **currency** mid-subscription. Both need a rule for resetting the period.
 
 Your answer: ...
+
+---
+
+## Q14 — Event publishing needs a broker (Q10) and a cross-tenant worker role (Q12)
+
+**2026-11-04 · Phase 4 · parks "Wire up event publishing for tenant/subscription lifecycle changes".**
+
+Reliable lifecycle events (`subscription.changed`, `tenant.suspended`, …) need a
+**transactional outbox**: the event row is written in the same transaction as the change,
+and a relay publishes it to the broker afterwards, so a crash cannot lose one. Billing will
+depend on these, so "publish after commit, best effort" is not enough.
+
+Two things block it:
+
+1. **Which broker** — Q10. My recommendation there stands: Redis Streams on the existing
+   Redis until a consumer needs durable delivery.
+2. **Who reads the outbox.** It holds every tenant's events. Under RLS, `erp_app` sees one
+   tenant at a time, so the relay cannot drain it — the same wall as Q12's tenant list. The
+   shortcuts leak: a `SECURITY DEFINER` drain function would let any tenant request read or
+   consume other tenants' events.
+
+**My recommendation:** answer Q12 with option 1, and give the same second role
+(`erp_platform_read`, or a sibling `erp_platform_worker`) `SELECT` and `UPDATE published_at`
+on the outbox only. The tenant request path never holds it. Then the outbox + relay is a day's
+work, and the direct Redis cache bust becomes its first consumer.
+
+Until then nothing is lost: subscription and status changes already bust the gateway cache
+directly after commit, with the TTL as the safety net.
+
+Your answer: ...
