@@ -225,8 +225,12 @@ any of it onto a live system is significantly harder.
       snapshot under RLS, NDJSON with a counts + SHA-256 trailer. `GET /export` (tenant-admin),
       `GET /admin/tenants/:id/export` (super-admin). No import side yet; storage is the next task
 - [ ] Auto-trigger export at soft-delete and email the client the link
-- [ ] Implement hard delete: metadata-driven table enumeration, FK dependency order,
+- [x] Implement hard delete: metadata-driven table enumeration, FK dependency order,
       in a transaction, verifying zero remaining rows before commit
+      — `hardDeleteTenant()` + `npm run tenant:hard-delete` (ops, as erp_migrator): soft-deleted only, 30-day
+      grace unless --explicit-request, export to file first. Tables commented `erp:retain` go to
+      `platform.retained_record` first (migration 0010; only `subscription_change`, assumed until Q8).
+      Keycloak group/users not deleted yet (Phase 2)
 
 ## Phase 5 — Billing & Payments (2–3 weeks)
 - [ ] Integrate payment provider SDK (e.g. Stripe Billing)

@@ -4,3 +4,4 @@ export * from './context';
 export * from './access';
 export * from './scope';
 export * from './tenant-export';
+export * from './tenant-hard-delete';

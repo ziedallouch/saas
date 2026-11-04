@@ -28,6 +28,7 @@ npm install
 npm run db:up                                                         # Postgres :55432 and Redis :56379, in Docker
 $env:DATABASE_URL = "postgres://erp_migrator@127.0.0.1:55432/erp"; npm run migrate
 npm run catalog:sync -- <module>/manifest.json                        # deploy step: features + permissions into the catalog
+npm run tenant:hard-delete -- <tenantId> --export-to <file>           # ops, irreversible: export, then delete (see the script)
 npm run dev                                                           # platform-core on http://localhost:3000
 ```
 

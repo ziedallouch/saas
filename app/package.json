@@ -12,7 +12,8 @@
     "migrate": "node scripts/migrate.mjs",
     "dev": "vite-node scripts/dev-server.ts",
     "call": "vite-node scripts/call.ts",
-    "catalog:sync": "vite-node scripts/sync-manifests.ts"
+    "catalog:sync": "vite-node scripts/sync-manifests.ts",
+    "tenant:hard-delete": "vite-node scripts/hard-delete-tenant.ts"
   },
   "devDependencies": {
     "@types/pg": "8.11.10",

@@ -127,6 +127,12 @@ legal obligation while personal data elsewhere is erased — which means your ha
 needs a per-table rule, not one switch. Worth designing for even before the legal answer
 arrives.
 
+**Built on that note (2026-11-04):** hard delete honours a per-table rule. A table commented
+`erp:retain` has its rows copied to `platform.retained_record` (no app access) before the tenant
+is deleted. Assumed until you answer: only `subscription_change` (the prorations charged or
+credited) is retained, with no expiry — the retention period is exactly what this question asks.
+Changing the set is one `COMMENT ON TABLE` per table in a migration.
+
 ---
 
 ## Q9 — Environments: what does "namespaces per environment" mean on this cluster?
