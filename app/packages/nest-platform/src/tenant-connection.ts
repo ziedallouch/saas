@@ -35,9 +35,20 @@ export class TenantConnectionProvider {
   async createTenant(ctx: ErpContext, name: string): Promise<string> {
     if (!ctx.platform) throw new TenantContextError('only platform users create tenants');
     const id = randomUUID();
-    await this.transaction(ctx, id, false, (db) =>
-      db.query('INSERT INTO platform.tenant (id, name) VALUES ($1, $2)', [id, name]),
-    );
+    await this.transaction(ctx, id, false, async (db) => {
+      await db.query('INSERT INTO platform.tenant (id, name) VALUES ($1, $2)', [id, name]);
+      // Every module's default roles (Documentation §10), entitled or not: the pack gates
+      // features, not roles — the same reason soft-lock keeps roles.
+      await db.query(
+        `INSERT INTO platform.role (tenant_id, name, is_system)
+         SELECT $1, name, true FROM platform.system_role ORDER BY module_id, position`, [id],
+      );
+      await db.query(
+        `INSERT INTO platform.role_permission (tenant_id, role_id, permission)
+         SELECT r.tenant_id, r.id, unnest(s.permissions)
+         FROM platform.role r JOIN platform.system_role s ON s.name = r.name`,
+      );
+    });
     return id;
   }
 

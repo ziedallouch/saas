@@ -4,6 +4,7 @@ import { asTenant, connect, urls } from '@erp/testing';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, envelope, platform, REDIS_URL, startApp } from '../e2e-harness';
+import { syncManifest } from '../catalog/manifest-sync';
 import { createRedis } from '../entitlement-cache';
 
 startApp();
@@ -23,6 +24,8 @@ afterAll(async () => { await db?.end(); redis?.disconnect(); });
 async function newTenant() {
   return (await call('POST', '/admin/tenants', platform(['super-admin']), { name: 'T' })).body.id as string;
 }
+// New tenants also get every module's system roles; these tests are about custom ones.
+const custom = (r: { body: { isSystem: boolean }[] }) => r.body.filter((x) => !x.isSystem);
 const user = (tenantId: string, admin: boolean, permissions: string[] = []) => envelope({
   tenant: { tenantId, isolationMode: 'shared', status: 'active', features: [], permissions, scopes: {}, admin },
 });
@@ -37,10 +40,10 @@ describe('tenant custom roles', () => {
     const id = made.body.id;
     const edited = await call('PUT', `/roles/${id}`, admin, { name: 'Approver', permissions: [`${M}.leave.approve`] });
     expect(edited.body).toMatchObject({ id, name: 'Approver', permissions: [`${M}.leave.approve`] });
-    expect((await call('GET', '/roles', admin)).body).toEqual([edited.body]);
+    expect(custom(await call('GET', '/roles', admin))).toEqual([edited.body]);
 
     expect((await call('DELETE', `/roles/${id}`, admin)).status).toBe(204);
-    expect((await call('GET', '/roles', admin)).body).toEqual([]);
+    expect(custom(await call('GET', '/roles', admin))).toEqual([]);
   });
 
   it('only a tenant-admin — not a user holding permissions, not platform staff', async () => {
@@ -87,5 +90,33 @@ describe('tenant custom roles', () => {
     await seed();
     await call('DELETE', `/roles/${id}`, admin);
     expect(await redis.exists(permissionsKey(t, member))).toBe(0);
+  });
+});
+
+describe('system roles', () => {
+  it('a new tenant gets every module\'s default roles, frozen, with their permissions', async () => {
+    const S = `m${randomUUID().slice(0, 8)}`;
+    const c = await connect(urls.migrator);
+    try {
+      await c.query('BEGIN');
+      await syncManifest(c, {
+        module: S, name: 'HR', features: [{ code: `${S}.leave`, name: 'Leave' }],
+        permissions: [`${S}.leave.read`, `${S}.leave.approve`],
+        roles: [
+          { name: `${S} Employee`, permissions: [`${S}.leave.read`] },
+          { name: `${S} Manager`, permissions: [`${S}.leave.read`, `${S}.leave.approve`] },
+        ],
+      });
+      await c.query('COMMIT');
+    } finally { await c.end(); }
+
+    const t = await newTenant();
+    const admin = user(t, true);
+    const mine = (await call('GET', '/roles', admin)).body.filter((r: { name: string }) => r.name.startsWith(S));
+    expect(mine).toEqual([
+      expect.objectContaining({ name: `${S} Employee`, isSystem: true, permissions: [`${S}.leave.read`] }),
+      expect.objectContaining({ name: `${S} Manager`, isSystem: true, permissions: [`${S}.leave.approve`, `${S}.leave.read`] }),
+    ]);
+    expect((await call('PUT', `/roles/${mine[0].id}`, admin, { name: 'Mine', permissions: [] })).status).toBe(409);
   });
 });

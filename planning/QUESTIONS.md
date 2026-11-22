@@ -271,3 +271,21 @@ Until then nothing is lost: subscription and status changes already bust the gat
 directly after commit, with the TTL as the safety net.
 
 Your answer: ...
+
+---
+
+## Q12 follow-up — a module's default roles reach new tenants only
+
+**2026-11-22 · Phase 4 · no task parked; noting a consequence of Q12.**
+
+Module manifests now declare default roles (`roles: [{ name, permissions }]`). `catalog:sync`
+stores them as templates and each **new** tenant gets a copy (`is_system = true`) when it is
+created. A role added or changed in a later deploy does **not** reach tenants that already
+exist: copying it to them means walking every tenant, which is the same cross-tenant read Q12
+is about.
+
+Nothing needs doing before the first real tenant. Once Q12 is answered with a second role,
+`catalog:sync` can re-seed every tenant in the same step (create missing system roles, replace
+their permissions, bust members' cached permissions).
+
+Your answer: ...

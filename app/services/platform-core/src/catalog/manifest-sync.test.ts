@@ -114,4 +114,22 @@ describe('manifest migration step', () => {
     expect(await fails({ ...manifest(a, [['x']]), permissions: [`${b}.x.read`] })).toBe(`${b}.x.read is not in module ${a}`);
     expect(await fails(manifest(a, [['x'], ['x']]))).toBe(`${a}.x is declared twice`);
   }));
+
+  it('stores default role templates, replaces them on the next sync, and checks them', () => rolledBack(async () => {
+    const [a, b] = [code(), code()];
+    const withRoles = (m: string, roles: { name: string; permissions: string[] }[]) => ({ ...manifest(m, [['x']], ['x.read', 'x.write']), roles });
+    const templates = async (m: string) => (await db.query(
+      `SELECT s.name, s.permissions FROM platform.system_role s JOIN platform.module m ON m.id = s.module_id
+       WHERE m.code = $1 ORDER BY s.position`, [m],
+    )).rows;
+
+    await syncManifest(db, withRoles(a, [{ name: `${a} Clerk`, permissions: [`${a}.x.write`, `${a}.x.read`] }]));
+    expect(await templates(a)).toEqual([{ name: `${a} Clerk`, permissions: [`${a}.x.read`, `${a}.x.write`] }]);
+    await syncManifest(db, withRoles(a, [{ name: `${a} Viewer`, permissions: [`${a}.x.read`] }]));
+    expect(await templates(a)).toEqual([{ name: `${a} Viewer`, permissions: [`${a}.x.read`] }]);
+
+    expect(await fails(withRoles(b, [{ name: 'R', permissions: [`${b}.x.delete`] }]))).toBe(`role R: ${b}.x.delete is not a permission of this manifest`);
+    expect(await fails(withRoles(b, [{ name: 'R', permissions: [`${b}.x.read`] }, { name: 'R', permissions: [`${b}.x.read`] }]))).toBe('role R is declared twice');
+    expect(await fails(withRoles(b, [{ name: `${a} Viewer`, permissions: [`${b}.x.read`] }]))).toBe(`role names already declared: ${a} Viewer (${a})`);
+  }));
 });

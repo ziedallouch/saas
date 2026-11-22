@@ -50,7 +50,7 @@ describe('module downgrade is a soft-lock', () => {
 
     await sub(starter); // downgrade
     expect(await features()).toEqual([employee]);
-    expect((await call('GET', '/roles', admin)).body).toEqual([role]); // configuration kept, not stripped
+    expect((await call('GET', '/roles', admin)).body.filter((r: { isSystem: boolean }) => !r.isSystem)).toEqual([role]); // configuration kept, not stripped
     const clerk = envelope({ tenant: { tenantId: t, isolationMode: 'shared', status: 'active', features: [employee], permissions: [`${m}.payroll.read`], scopes: {} } });
     const menu = (await call('GET', '/me/navigation', clerk)).body.modules.find((x: { code: string }) => x.code === m);
     expect(menu.items).toEqual([expect.objectContaining({ code: 'payroll', status: 'locked' })]); // upsell, not gone

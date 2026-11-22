@@ -74,9 +74,21 @@ export const ModuleManifest = z
       feature: Feature, // not entitled → shown locked (upgrade prompt)
       permission: Permission, // not held → not shown at all
     }).strict()).default([]),
+    // Default roles (Documentation §10): copied into every new tenant as is_system roles.
+    roles: z.array(z.object({
+      name: z.string().trim().min(1),
+      permissions: z.array(Permission).min(1),
+    }).strict()).default([]),
   })
   .strict()
   .superRefine((m, ctx) => {
+    for (const r of m.roles) {
+      for (const p of r.permissions.filter((p) => !m.permissions.includes(p))) {
+        ctx.addIssue({ code: 'custom', message: `role ${r.name}: ${p} is not a permission of this manifest` });
+      }
+    }
+    const roleNames = m.roles.map((r) => r.name);
+    for (const n of roleNames.filter((n, i) => roleNames.indexOf(n) !== i)) ctx.addIssue({ code: 'custom', message: `role ${n} is declared twice` });
     for (const n of m.navigation) {
       if (!m.features.some((f) => f.code === n.feature)) ctx.addIssue({ code: 'custom', message: `navigation ${n.code}: ${n.feature} is not a feature of this manifest` });
       if (!m.permissions.includes(n.permission)) ctx.addIssue({ code: 'custom', message: `navigation ${n.code}: ${n.permission} is not a permission of this manifest` });

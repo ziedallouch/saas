@@ -52,7 +52,11 @@ describe('per-tenant export', () => {
     // Only this tenant's rows — the other tenant was seeded identically.
     for (const { table, row } of rest) expect(table === 'platform.tenant' ? row.id : row.tenant_id).toBe(t);
     expect(trailer).toMatchObject({ type: 'trailer', rows: rest.length });
-    expect(trailer.counts).toMatchObject({ 'platform.tenant': 1, 'platform.role': 1, 'platform.role_permission': 1, 'platform.user_role': 1 });
+    // New tenants also hold every module's system roles; count what this tenant really has.
+    const count = (table: string) => asTenant(db, t, async () => Number((await db.query(`SELECT count(*) FROM ${table}`)).rows[0].count));
+    expect(trailer.counts).toMatchObject({
+      'platform.tenant': 1, 'platform.role': await count('platform.role'), 'platform.role_permission': await count('platform.role_permission'), 'platform.user_role': 1,
+    });
 
     // The hash covers every line before the trailer: evidence the file was not altered.
     const body = r.text.slice(0, r.text.lastIndexOf('{"type":"trailer"'));

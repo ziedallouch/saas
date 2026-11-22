@@ -182,7 +182,10 @@ any of it onto a live system is significantly harder.
       — `/roles` (list/create/edit/delete), tenant-admin only via the new envelope flag `tenant.admin`;
       system roles frozen; members' cached permissions busted. Permissions format-checked only until the
       manifest step; assigning roles to users comes with user management
-- [ ] Seed default system roles per module (`is_system: true`)
+- [x] Seed default system roles per module (`is_system: true`)
+      — manifest `roles: [{ name, permissions }]` → `platform.system_role` templates (migration 0011, names
+      global, checked at sync); `createTenant` copies them all into the new tenant. Existing tenants are not
+      re-seeded on a later sync until Q12 (see "Q12 follow-up")
 - [x] Keep `tenant-admin` a **platform** role — it must NOT implicitly grant module
       permissions such as `hr.payroll.read`
       — `tenant.admin` gates /roles only; AccessGuard reads permissions[] alone (test: admin without

@@ -9,7 +9,7 @@
 
 - `erp-platform-core` needs `ERP_DATABASE_URL` (as `erp_app`), `ERP_CTX_SECRETS` (sealed) and
   `ERP_REDIS_URL` — it busts the gateway's entitlement cache.
-- Deploy runs `npm run migrate` (as `erp_migrator`, migrations `platform/0001`–`0010`), then
+- Deploy runs `npm run migrate` (as `erp_migrator`, migrations `platform/0001`–`0011`), then
   `npm run catalog:sync -- <manifest>` per module.
 - `erp_app` must still have `rolbypassrls = f` — the isolation suite and every RLS table assume it.
 - If Q12/Q14 are answered "second role", add it to `dev/initdb/01-roles.sql` **and** the CNPG

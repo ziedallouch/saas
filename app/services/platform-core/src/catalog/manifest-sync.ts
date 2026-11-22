@@ -72,6 +72,21 @@ export async function syncManifest(db: ClientBase, input: unknown): Promise<Sync
     [moduleId, nav.map((n) => n.code), nav.map((n) => n.label), nav.map((n) => n.route), nav.map((n) => n.feature), nav.map((n) => n.permission)],
   );
 
+  // Default role templates: replaced like the menu. Tenants already created keep their copies
+  // (shortcut: no propagation to existing tenants — nothing may list them yet, Q12).
+  const taken = (await db.query(
+    `SELECT s.name, m.code FROM platform.system_role s JOIN platform.module m ON m.id = s.module_id
+     WHERE s.module_id <> $1 AND s.name = ANY($2)`, [moduleId, m.roles.map((r) => r.name)],
+  )).rows;
+  if (taken.length) throw new ManifestError(`role names already declared: ${taken.map((t) => `${t.name} (${t.code})`).join(', ')}`);
+  await db.query('DELETE FROM platform.system_role WHERE module_id = $1', [moduleId]);
+  for (const [i, r] of m.roles.entries()) {
+    await db.query(
+      'INSERT INTO platform.system_role (name, module_id, permissions, position) VALUES ($1, $2, $3, $4)',
+      [r.name, moduleId, [...new Set(r.permissions)].sort(), i],
+    );
+  }
+
   // Prerequisites: this module's edges are replaced by the manifest's.
   await db.query(
     `DELETE FROM platform.feature_prerequisite
