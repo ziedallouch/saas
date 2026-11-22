@@ -289,3 +289,31 @@ Nothing needs doing before the first real tenant. Once Q12 is answered with a se
 their permissions, bust members' cached permissions).
 
 Your answer: ...
+
+---
+
+## Q15 — Where do soft-delete exports live, and what sends the email?
+
+**2026-11-22 · Phase 4 · parks "Auto-trigger export at soft-delete and email the client the link".**
+
+The export itself is built (`exportTenant()`, `GET /export`). What this task adds, storing it
+and emailing a link, needs three things nobody has decided:
+
+1. **Storage.** The file has to outlive the request and the 30-day grace period. Options:
+   - **S3-compatible object storage** with a time-limited signed link. On this cluster that
+     means MinIO, about 256–512 MB on a node that has ~800 MB headroom, plus a backup story.
+     An external bucket costs nothing on the nodes.
+   - **A Postgres table** (`bytea`): no new component, but tenant dumps inflate the database
+     and its backups.
+2. **Email.** No mail provider is chosen and no Notification Service exists. The address
+   is in Keycloak only (the tenant-admin user), so sending also needs a Keycloak admin
+   lookup, which waits for the Phase 2 work.
+3. **The link's lifetime.** It must last at least until hard delete (30 days), or be
+   re-issuable by support.
+
+**My recommendation:** an external S3-compatible bucket (no memory on the nodes), signed
+links valid 30 days, and any transactional-email provider over SMTP. With those three named,
+it is a day's work: generate on the `suspended → soft_deleted` transition, outside the
+request, then email once Keycloak is up.
+
+Your answer: ...

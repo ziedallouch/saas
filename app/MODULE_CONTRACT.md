@@ -1,0 +1,129 @@
+# Module plugin contract
+
+What an ERP module (HR first) must provide to plug into the platform, and what it gets for free.
+Design: `planning/ERP_SaaS_Documentation.md` §7b, §10, §11. Every rule below is enforced by
+code or a test that already exists; the file named for each is the reference.
+
+A module called `hr` is used as the example. Codes use the locked convention:
+features `module.feature`, permissions `module.resource.action`, lower-case snake segments.
+
+## 1. Manifest — what the module declares
+
+`services/hr/manifest.json`, synced into the catalog at every deploy, after migrations:
+
+```bash
+DATABASE_URL=postgres://erp_migrator@…/erp npm run catalog:sync -- services/hr/manifest.json
+```
+
+```json
+{
+  "module": "hr",
+  "name": "Human resources",
+  "features": [
+    { "code": "hr.employee", "name": "Employees" },
+    { "code": "hr.leave", "name": "Leave", "requires": ["hr.employee"] }
+  ],
+  "permissions": ["hr.employee.read", "hr.leave.read", "hr.leave.write", "hr.leave.approve"],
+  "roles": [
+    { "name": "HR Manager", "permissions": ["hr.employee.read", "hr.leave.read", "hr.leave.approve"] }
+  ],
+  "navigation": [
+    { "code": "leave", "label": "Leave", "route": "/hr/leave", "feature": "hr.leave", "permission": "hr.leave.read" }
+  ]
+}
+```
+
+| Key | Meaning | Rules checked at sync (`ModuleManifest` in `@erp/contracts`, `manifest-sync.ts`) |
+|---|---|---|
+| `features` | The unit sold in packs | Own module prefix only; `requires` must exist, be active and form no cycle. A **new feature is entitled to nobody** until an admin adds it to a pack |
+| `permissions` | What roles are built from | Own module prefix only. Removed from the manifest = deprecated, never deleted |
+| `roles` | Default roles | Only this manifest's permissions. Names are **global** (every tenant copies every module's roles into one namespace), so prefix them: "HR Manager", not "Manager". Copied into each **new** tenant as `is_system` roles, which tenants cannot edit or delete. Existing tenants do not receive later changes yet (QUESTIONS.md, Q12 follow-up) |
+| `navigation` | Menu items | Must name a feature and a permission of this manifest. Not entitled → shown locked; permission not held → not shown |
+
+A manifest that fails any rule changes nothing and fails the deploy.
+
+## 2. Schema and migrations
+
+- The module's tables live in its own schema (`hr`). A **new** schema must be added in two
+  places that must stay in sync: `app/dev/initdb/01-roles.sql` and the `postInitApplicationSQL`
+  of `gitops/data/erp-postgres.yaml` (`CREATE SCHEMA … AUTHORIZATION erp_migrator`, `USAGE` and
+  default DML privileges for `erp_app`). `hr` is already there.
+- Migrations: `app/migrations/hr/NNNN_name.sql`, applied in name order by `npm run migrate`
+  as `erp_migrator`, with a history table per schema (`scripts/migrate.mjs`).
+- Every **tenant-scoped table**:
+  - has `tenant_id uuid NOT NULL` **directly** (never derived through a join);
+  - has a surrogate primary key, and an index that **starts with** `tenant_id`; `tenant_id`
+    is not part of the primary key;
+  - has RLS **enabled and forced**, with the platform's policy:
+    ```sql
+    ALTER TABLE hr.x ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE hr.x FORCE ROW LEVEL SECURITY;
+    CREATE POLICY tenant_isolation ON hr.x
+      USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+      WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+    ```
+  - references another tenant table through a **composite** FK `(tenant_id, x_id)` →
+    `UNIQUE (tenant_id, id)`, so a row can never point at another tenant's row
+    (`platform/0002_rbac.sql` is the pattern).
+- The isolation suite (`packages/testing/src/isolation.test.ts`) finds every table with a
+  `tenant_id` column and fails CI if RLS is not forced or the index rule is broken. Nothing to
+  register.
+
+## 3. Data access
+
+- All tenant data goes through `TenantConnectionProvider.run(ctx, db => …)` from
+  `@erp/nest-platform`. It sets `app.tenant_id` with `SET LOCAL` per transaction (PgBouncer
+  runs in transaction mode, so a plain `SET` would leak between tenants). Never open a
+  connection of your own.
+- Row scope (`self` / `department` / `tenant`, per permission) is added to queries with
+  `scopeFilter(ctx, 'hr.leave.read', target)`, on top of RLS. It fails closed (`FALSE`) when the
+  permission is not held.
+
+## 4. Routes
+
+Every controller sits behind `erpContextMiddleware` (signed gateway envelope; failure = 403).
+Each route declares both checks, which read only the envelope:
+
+```ts
+@RequireFeature('hr.leave')          // not entitled → 403 FEATURE_NOT_ENTITLED (portal: upgrade prompt)
+@RequirePermission('hr.leave.read')  // not held     → 403 PERMISSION_DENIED, recorded as a security event
+```
+
+The permission is checked first: a user without it gets `PERMISSION_DENIED` and never learns
+whether the tenant has the feature. A malformed code fails at startup, not at request time (`packages/nest-platform/src/access.ts`).
+`tenant-admin` grants no module permission: check permissions, never roles.
+
+## 5. Export, hard delete, retention
+
+Nothing to write. Any table with `tenant_id` is included automatically, in FK order, by the
+per-tenant export (`exportTenant`) and by hard delete (`hardDeleteTenant`, reversed order).
+A table whose rows must outlive the tenant (statutory retention, Q8) is marked:
+
+```sql
+COMMENT ON TABLE hr.x IS 'erp:retain';
+```
+
+Limit: the export writes values as node-postgres returns them; a `bytea` column needs work
+first (`tenant-export.ts`).
+
+## 6. Scheduled jobs
+
+A job declares the feature it belongs to and the permissions it needs, and is dispatched only
+with the context `jobContext()` (`@erp/gateway`) returns:
+
+```ts
+const spec = { name: 'hr.leave.accrual', feature: 'hr.leave', permissions: ['hr.leave.write'] };
+const d = await jobContext(resolver, spec, tenantId);
+if (d.run) await runJob(d.ctx); else log(d.reason); // no retry this tick
+```
+
+A tenant whose pack no longer includes the feature (soft-lock), or that is suspended, gets
+`run: false` on the next tick. The job then goes through the same guards and RLS as an HTTP
+request.
+
+## Not in the contract yet
+
+- **Relationship-based checks** (approval chains, self-access from the org structure): built
+  with HR, not expressible as roles.
+- **Lifecycle events** a module can subscribe to: wait for a broker (Q10, Q14).
+- **Dedicated-database tenants**: `TenantConnectionProvider` has only the shared branch.

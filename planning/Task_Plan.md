@@ -231,7 +231,7 @@ any of it onto a live system is significantly harder.
       — `exportTenant()` in `@erp/nest-platform`: tables from `tenantTables()` in FK order, one read-only
       snapshot under RLS, NDJSON with a counts + SHA-256 trailer. `GET /export` (tenant-admin),
       `GET /admin/tenants/:id/export` (super-admin). No import side yet; storage is the next task
-- [ ] Auto-trigger export at soft-delete and email the client the link
+- [?] Auto-trigger export at soft-delete and email the client the link *(storage, email provider and link lifetime undecided — Q15)*
 - [x] Implement hard delete: metadata-driven table enumeration, FK dependency order,
       in a transaction, verifying zero remaining rows before commit
       — `hardDeleteTenant()` + `npm run tenant:hard-delete` (ops, as erp_migrator): soft-deleted only, 30-day
@@ -248,10 +248,13 @@ any of it onto a live system is significantly harder.
 - [ ] (Optional) Usage-based/metered billing support
 
 ## Phase 6 — ERP Modules: HR first (parallel, ongoing)
-- [ ] **Define the module plugin contract BEFORE writing HR** — feature/permission
+- [x] **Define the module plugin contract BEFORE writing HR** — feature/permission
       registration (using the locked naming convention), default system role declaration,
       navigation item declaration with required permissions, route entitlement declaration,
       export hooks, scheduled-job module ownership, migration plug-in points
+      — `app/MODULE_CONTRACT.md`: manifest (features, permissions, roles, navigation), schema + RLS rules,
+      data access, route guards, export/retention (automatic), jobs via `jobContext()`. Example manifest checked
+      against the schema
 - [ ] Build **HR module** against that contract: employee records, org structure,
       leave management, time & attendance
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access
