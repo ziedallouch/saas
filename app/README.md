@@ -14,7 +14,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 | `packages/contracts` | `@erp/contracts` — context envelope schema, permission format, error codes |
 | `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer (all tenant data access goes through it); `erpContextMiddleware`, which verifies the gateway's signed envelope; `@RequireFeature` / `@RequirePermission`, the service-side re-checks from the envelope; `scopeFilter()`, the self/department/tenant predicate added to queries alongside RLS; `exportTenant()`, the per-tenant NDJSON dump |
 | `services/platform-core` | `erp-platform-core` NestJS service — Tenant, Catalog (read-only), Pack, Subscription, Permission and Role modules. Needs `ERP_DATABASE_URL` (as `erp_app`), `ERP_CTX_SECRETS` and `ERP_REDIS_URL` (busts the gateway's entitlement cache) |
-| `services/gateway` | `@erp/gateway` — entitlement and permission resolution (one Redis read, platform-core fallback), tenant envelope minting, and `jobContext()` — the entitlement check every background job must pass. No HTTP server yet |
+| `services/gateway` | `@erp/gateway` — entitlement and permission resolution (one Redis read, platform-core fallback), tenant envelope minting, `TokenVerifier` (Keycloak access tokens against cached JWKS, with the `tenant_id` XOR platform-role check), and `jobContext()` — the entitlement check every background job must pass. No HTTP server yet |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
 | `dev/` | local Postgres: `docker-compose.yml` + the same role setup the CNPG cluster runs |

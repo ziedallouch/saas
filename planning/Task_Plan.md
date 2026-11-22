@@ -87,16 +87,20 @@ These are settled — do not re-litigate during build:
 - [ ] Configure token claims: **`tenant_id` and platform roles ONLY** — no `active_modules`,
       no `pack_id`, no tenant-defined roles, no permission lists
 - [ ] Set `tenant_id` as a **group attribute**, not per-user (per-user attributes drift)
-- [ ] **Reject tokens with missing/empty `tenant_id` at the gateway** (fail closed)
+- [x] **Reject tokens with missing/empty `tenant_id` at the gateway** (fail closed) — `TokenVerifier`
+      in `@erp/gateway`; also rejects a `tenant_id` that is not one uuid
 - [ ] Define **platform roles**: `super-admin`, `product-admin`, `pricing-admin`, `support`,
       `support-write` — feature-assignment separate from price-setting
 - [ ] Enforce the invariant: **a user never holds both `tenant_id` and a platform role**,
-      at provisioning AND validated at the gateway
+      at provisioning AND validated at the gateway *(gateway half done: `TokenVerifier` → 401,
+      flagged `security` for the audit log; the provisioning half waits for Keycloak)*
 - [ ] Separate Keycloak **groups for staff** with MFA enforced at group level
 - [ ] Separate **OAuth clients** for admin portal vs tenant portal — distinct redirect URIs,
       shorter session timeout on admin
-- [ ] Implement token validation middleware in API Gateway, verifying against
-      **locally cached JWKS public keys** (no per-request call to Keycloak)
+- [x] Implement token validation middleware in API Gateway, verifying against
+      **locally cached JWKS public keys** (no per-request call to Keycloak) — `TokenVerifier`:
+      RS256 pinned, iss/aud/exp/nbf/typ, unknown `kid` refreshes at most once a minute. Tested
+      with locally generated keys only — no real Keycloak token yet, and no HTTP gateway to mount it in
 - [ ] Automate tenant group + first `tenant-admin` user provisioning on signup
 - [ ] (Optional) Set up LDAP/AD federation for enterprise tenants
 
