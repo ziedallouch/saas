@@ -41,6 +41,9 @@ makes re-upgrade instant, which is the commercial argument that matters. A third
 multiplies every entitlement check and every navigation rule by 1.5 for a benefit you have
 not yet had a client ask for. If you disagree, model it now — not later.
 
+**Answer (owner, 2026-11-22): recommendation taken: two states, no read-only.** A
+downgraded module is soft-locked: data kept, screens locked, re-upgrade instant.
+
 ---
 
 ## Q3 — Which module is second?
@@ -68,6 +71,16 @@ buy or not buy, and a `@RequireFeature` boundary in the code.
 Worth knowing before you answer: splitting is cheap now and expensive later (a feature that
 ships bundled cannot be unbundled without re-pricing existing subscriptions), but every
 split adds a boundary to test.
+
+**Answer (owner, 2026-11-22): recommendation taken: three features, payroll deferred.**
+
+| Feature | Covers | Requires |
+|---|---|---|
+| `hr.employee` | staff directory, contracts, departments and reporting lines | — |
+| `hr.leave` | leave requests, approvals, balances | `hr.employee` |
+| `hr.attendance` | time and attendance tracking | `hr.employee` |
+
+Org structure is inside `hr.employee`: leave approval needs each person's manager.
 
 ---
 

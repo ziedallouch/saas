@@ -45,8 +45,8 @@ These are settled — do not re-litigate during build:
 - [x] ~~Finalize tenancy model~~ → **shared DB + `tenant_id`, hybrid-ready**
 - [x] ~~Define first module~~ → **HR first, second module immediately after**
 - [?] **Decide which module is second** — it determines what the plugin contract must generalise over
-- [?] **OWNER: confirm HR feature granularity** — is `employee` / `leave` / `attendance` /
-      `payroll` the right set of separately sellable units?
+- [x] ~~**OWNER: confirm HR feature granularity**~~ → **`hr.employee` (incl. org structure),
+      `hr.leave` and `hr.attendance`, both requiring `hr.employee`; payroll deferred** (Q4)
 - [?] **OWNER: who assigns features to packs, and who sets prices?** Recurring decisions,
       separate permissions — someone must own each
 - [?] **OWNER: do pack changes reach existing subscriptions or only new ones?**
@@ -58,8 +58,8 @@ These are settled — do not re-litigate during build:
 - [x] ~~Confirm API style~~ → **REST over HTTP/JSON** for internal service-to-service calls
 - [?] Choose payment provider (e.g. Stripe) and confirm regional compliance needs
 - [x] ~~Draft high-level architecture diagram~~ → see `architecture.mermaid`
-- [?] **Decide: is read-only a third entitlement state?** (downgraded clients view but
-      cannot create). Model as a third state now, or not at all — avoid bolting on later.
+- [x] ~~**Decide: is read-only a third entitlement state?**~~ → **no: two states, entitled or
+      soft-locked** (Q2)
 - [?] **Confirm statutory retention rules** for financial records (Tunisian + EU) with a
       qualified lawyer; this shapes the hard-delete design
 
@@ -255,9 +255,9 @@ any of it onto a live system is significantly harder.
       — `app/MODULE_CONTRACT.md`: manifest (features, permissions, roles, navigation), schema + RLS rules,
       data access, route guards, export/retention (automatic), jobs via `jobContext()`. Example manifest checked
       against the schema
-- [?] Build **HR module** against that contract: employee records, org structure,
-      leave management, time & attendance *(its features are the answer to Q4; Q2 decides whether a downgraded
-      client keeps read-only access)*
+- [ ] Build **HR module** against that contract: employee records, org structure,
+      leave management, time & attendance — features `hr.employee`, `hr.leave`, `hr.attendance` (Q4);
+      no read-only state (Q2)
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access
       exceptions derived from org structure, NOT expressible as roles
 - [ ] **Payroll deferred** — most locale-specific, largest scope risk for MVP
