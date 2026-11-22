@@ -1,0 +1,303 @@
+{
+  "realm": "erp",
+  "enabled": true,
+  "displayName": "ERP (local dev)",
+  "sslRequired": "external",
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "super-admin",
+        "description": "Platform staff: everything, including creating tenants"
+      },
+      {
+        "name": "product-admin",
+        "description": "Platform staff: composes and publishes packs"
+      },
+      {
+        "name": "pricing-admin",
+        "description": "Platform staff: sets pack prices"
+      },
+      {
+        "name": "support",
+        "description": "Platform staff: read-only support access"
+      },
+      {
+        "name": "support-write",
+        "description": "Platform staff: support with write access"
+      },
+      {
+        "name": "tenant-admin",
+        "description": "Administers one tenant account. Grants no module permission"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "staff",
+      "path": "/staff"
+    },
+    {
+      "name": "tenants",
+      "path": "/tenants",
+      "subGroups": [
+        {
+          "name": "acme",
+          "path": "/tenants/acme",
+          "attributes": {
+            "tenant_id": [
+              "${KC_DEV_TENANT_ID}"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "erp-admin-portal",
+      "name": "Admin portal",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*",
+        "client.session.idle.timeout": "900"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "roles",
+        "basic",
+        "web-origins"
+      ],
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "erp-gateway audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "erp-gateway",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "erp-tenant-portal",
+      "name": "Tenant portal",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4201/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4201"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4201/*"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "roles",
+        "basic",
+        "web-origins"
+      ],
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "erp-gateway audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "erp-gateway",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "erp-dev-cli",
+      "name": "Local scripts and tests only: password grant. Never in a deployed realm",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": [
+        "profile",
+        "roles",
+        "basic",
+        "web-origins"
+      ],
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "erp-gateway audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "erp-gateway",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "superadmin",
+      "enabled": true,
+      "email": "superadmin@erp.local",
+      "emailVerified": true,
+      "firstName": "Super",
+      "lastName": "Admin",
+      "realmRoles": [
+        "super-admin"
+      ],
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "product",
+      "enabled": true,
+      "email": "product@erp.local",
+      "emailVerified": true,
+      "firstName": "Product",
+      "lastName": "Admin",
+      "realmRoles": [
+        "product-admin"
+      ],
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "pricing",
+      "enabled": true,
+      "email": "pricing@erp.local",
+      "emailVerified": true,
+      "firstName": "Pricing",
+      "lastName": "Admin",
+      "realmRoles": [
+        "pricing-admin"
+      ],
+      "groups": [
+        "/staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "acme-admin",
+      "enabled": true,
+      "email": "admin@acme.local",
+      "emailVerified": true,
+      "firstName": "Acme",
+      "lastName": "Admin",
+      "realmRoles": [
+        "tenant-admin"
+      ],
+      "groups": [
+        "/tenants/acme"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "acme-user",
+      "enabled": true,
+      "email": "user@acme.local",
+      "emailVerified": true,
+      "firstName": "Acme",
+      "lastName": "User",
+      "groups": [
+        "/tenants/acme"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

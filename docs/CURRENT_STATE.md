@@ -348,3 +348,10 @@ the cluster and `dev/docker-compose.yml` use. Docker Desktop there cannot pull i
 host reaches Docker Hub, but the daemon's internal proxy (`http.docker.internal:3128`)
 times out. RLS, `FORCE` and `current_setting` behave the same in 14 and 17. CI on 17.2
 is still the real check.
+
+**Update 2026-11-22:** Docker on `MSI` pulls images now. Postgres 17.2 and Redis run from
+`app/dev/docker-compose.yml`, so the suite runs on 17.2 locally. Keycloak 26.0.7 (the version
+the cluster pins) runs there too, opt-in with `npm run auth:up` and realm `erp` imported from
+`app/dev/keycloak/erp-realm.json`. It is `start-dev` with its built-in database, for local work
+only; nothing was deployed to the cluster. The cluster's Keycloak (`gitops/apps/keycloak.yaml`)
+does not import that realm yet.

@@ -17,7 +17,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 | `services/gateway` | `@erp/gateway` — entitlement and permission resolution (one Redis read, platform-core fallback), tenant envelope minting, `TokenVerifier` (Keycloak access tokens against cached JWKS, with the `tenant_id` XOR platform-role check), and `jobContext()` — the entitlement check every background job must pass. No HTTP server yet |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
-| `dev/` | local Postgres: `docker-compose.yml` + the same role setup the CNPG cluster runs |
+| `dev/` | local Postgres and Redis (`docker-compose.yml`) + the same role setup the CNPG cluster runs; Keycloak with the `erp` realm (`keycloak/erp-realm.json`), opt-in |
 
 ## Run it locally
 
@@ -45,6 +45,28 @@ npm run call -- GET /admin/packs --as support
 ```
 
 `npm run db:down` stops the database; the data is lost with the container.
+
+### Keycloak (optional)
+
+Real logins for the portals. Copy `dev/.env.example` to `dev/.env` and fill in the admin
+password, the test users' password, and `KC_DEV_TENANT_ID` (the id of the tenant the
+`/tenants/acme` group stands for, e.g. the one `POST /admin/tenants` returned). Then:
+
+```powershell
+npm run auth:up        # Keycloak on http://localhost:58080, realm `erp` from dev/keycloak/erp-realm.json
+```
+
+| | |
+|---|---|
+| Admin console | http://localhost:58080/admin, user `admin` |
+| Test users | `superadmin`, `product`, `pricing` (staff, group `/staff`); `acme-admin` (`tenant-admin`), `acme-user` (group `/tenants/acme`) |
+| Clients | `erp-admin-portal` (:4200) and `erp-tenant-portal` (:4201), public with PKCE; `erp-dev-cli`, password grant for local scripts only |
+| Token | `iss` `http://localhost:58080/realms/erp`, `aud` `erp-gateway`, `tenant_id` from the group attribute, realm roles |
+
+The realm is imported on the container's first start only. After changing the realm file or
+`KC_DEV_TENANT_ID`, recreate the container: `docker compose -f dev/docker-compose.yml --profile auth rm -sf keycloak`, then `npm run auth:up`.
+From Node 18, call it on `127.0.0.1:58080`, not `localhost` (which resolves to IPv6 `::1`,
+where nothing listens); the token's `iss` stays `localhost`.
 
 ## Run the tests
 

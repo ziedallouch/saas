@@ -82,21 +82,29 @@ These are settled — do not re-litigate during build:
 
 - [ ] Deploy Keycloak (HA) with dedicated PostgreSQL backing store
 - [x] ~~Design realm strategy~~ → **single shared realm, tenant = Keycloak group**
-- [ ] Configure clients: SPA (public, PKCE), backend services (confidential)
-- [ ] Define roles: global (super-admin, support) and tenant-level roles
-- [ ] Configure token claims: **`tenant_id` and platform roles ONLY** — no `active_modules`,
-      no `pack_id`, no tenant-defined roles, no permission lists
-- [ ] Set `tenant_id` as a **group attribute**, not per-user (per-user attributes drift)
+- [ ] Configure clients: SPA (public, PKCE), backend services (confidential) *(SPA clients done in the
+      dev realm `app/dev/keycloak/erp-realm.json`; no confidential backend client yet — nothing calls
+      Keycloak service-to-service)*
+- [x] Define roles: global (super-admin, support) and tenant-level roles — realm roles in the dev realm;
+      `tenant-admin` is the only tenant-level Keycloak role, module roles stay in Postgres
+- [x] Configure token claims: **`tenant_id` and platform roles ONLY** — no `active_modules`,
+      no `pack_id`, no tenant-defined roles, no permission lists — dev realm: `tenant_id` + `aud erp-gateway`
+      mappers per client, realm roles; real tokens verified by `TokenVerifier` (local Docker Keycloak 26.0.7)
+- [x] Set `tenant_id` as a **group attribute**, not per-user (per-user attributes drift) — group
+      `/tenants/acme`, user-attribute mapper resolving group attributes; verified in real tokens.
+      *shortcut: a user in two tenant groups gets one of the two values silently — provisioning must prevent it*
 - [x] **Reject tokens with missing/empty `tenant_id` at the gateway** (fail closed) — `TokenVerifier`
       in `@erp/gateway`; also rejects a `tenant_id` that is not one uuid
-- [ ] Define **platform roles**: `super-admin`, `product-admin`, `pricing-admin`, `support`,
-      `support-write` — feature-assignment separate from price-setting
+- [x] Define **platform roles**: `super-admin`, `product-admin`, `pricing-admin`, `support`,
+      `support-write` — feature-assignment separate from price-setting — realm roles in the dev realm,
+      same names as `PlatformRole` in `@erp/contracts`
 - [ ] Enforce the invariant: **a user never holds both `tenant_id` and a platform role**,
       at provisioning AND validated at the gateway *(gateway half done: `TokenVerifier` → 401,
       flagged `security` for the audit log; the provisioning half waits for Keycloak)*
-- [ ] Separate Keycloak **groups for staff** with MFA enforced at group level
-- [ ] Separate **OAuth clients** for admin portal vs tenant portal — distinct redirect URIs,
-      shorter session timeout on admin
+- [ ] Separate Keycloak **groups for staff** with MFA enforced at group level *(group `/staff` exists in
+      the dev realm; MFA not configured)*
+- [x] Separate **OAuth clients** for admin portal vs tenant portal — distinct redirect URIs,
+      shorter session timeout on admin — `erp-admin-portal` (:4200, 15-min idle) and `erp-tenant-portal` (:4201)
 - [x] Implement token validation middleware in API Gateway, verifying against
       **locally cached JWKS public keys** (no per-request call to Keycloak) — `TokenVerifier`:
       RS256 pinned, iss/aud/exp/nbf/typ, unknown `kid` refreshes at most once a minute. Tested

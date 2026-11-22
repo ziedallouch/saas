@@ -22,3 +22,29 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       retries: 30
+  # Identity provider (Phase 2), realm `erp` imported from ./keycloak on first start.
+  # Opt-in: `npm run auth:up`. Its passwords come from dev/.env (never committed;
+  # copy dev/.env.example). Same image the cluster pins (gitops/apps/keycloak.yaml).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    profiles: ["auth"]
+    # start-dev: HTTP, built-in dev database, no TLS. Local only, never deployed like this.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-}
+      KC_DEV_USER_PASSWORD: ${KC_DEV_USER_PASSWORD:-}
+      KC_DEV_TENANT_ID: ${KC_DEV_TENANT_ID:-}
+      KC_HEALTH_ENABLED: "true"
+      # Tokens carry iss = http://localhost:58080/realms/erp, whoever calls.
+      KC_HOSTNAME: http://localhost:58080
+    ports:
+      - "127.0.0.1:58080:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image has no curl; bash can open the management port itself.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      start_period: 30s
+      retries: 30

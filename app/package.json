@@ -13,7 +13,8 @@
     "dev": "vite-node scripts/dev-server.ts",
     "call": "vite-node scripts/call.ts",
     "catalog:sync": "vite-node scripts/sync-manifests.ts",
-    "tenant:hard-delete": "vite-node scripts/hard-delete-tenant.ts"
+    "tenant:hard-delete": "vite-node scripts/hard-delete-tenant.ts",
+    "auth:up": "node -e \"if(!require('fs').existsSync('dev/.env')){console.error('copy dev/.env.example to dev/.env and fill it in');process.exit(1)}\" && docker compose -f dev/docker-compose.yml --profile auth up -d --wait keycloak"
   },
   "devDependencies": {
     "@types/pg": "8.11.10",
