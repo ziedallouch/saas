@@ -255,8 +255,9 @@ any of it onto a live system is significantly harder.
       — `app/MODULE_CONTRACT.md`: manifest (features, permissions, roles, navigation), schema + RLS rules,
       data access, route guards, export/retention (automatic), jobs via `jobContext()`. Example manifest checked
       against the schema
-- [ ] Build **HR module** against that contract: employee records, org structure,
-      leave management, time & attendance
+- [?] Build **HR module** against that contract: employee records, org structure,
+      leave management, time & attendance *(its features are the answer to Q4; Q2 decides whether a downgraded
+      client keeps read-only access)*
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access
       exceptions derived from org structure, NOT expressible as roles
 - [ ] **Payroll deferred** — most locale-specific, largest scope risk for MVP
