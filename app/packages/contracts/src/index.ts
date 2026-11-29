@@ -165,6 +165,7 @@ export const ErrorCode = z.enum([
   'INVALID_REQUEST',
   'NOT_FOUND',
   'CONFLICT', // e.g. a lifecycle transition not allowed from the current state
+  'UNAVAILABLE', // a dependency (e.g. the identity provider) failed; safe to retry
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

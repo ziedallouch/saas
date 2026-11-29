@@ -355,3 +355,11 @@ the cluster pins) runs there too, opt-in with `npm run auth:up` and realm `erp` 
 `app/dev/keycloak/erp-realm.json`. It is `start-dev` with its built-in database, for local work
 only; nothing was deployed to the cluster. The cluster's Keycloak (`gitops/apps/keycloak.yaml`)
 does not import that realm yet.
+
+**Update 2026-11-29:** tenant provisioning (`POST /admin/tenants/provision`) creates the tenant, its
+subscription, and in Keycloak the group `/tenants/<tenant id>` (`tenant_id` attribute) plus the first
+`tenant-admin`, through the new confidential client `erp-platform-core` in the dev realm. Checked by hand
+against the local Keycloak 26.0.7: group attribute, required actions, role, idempotent retry, refusal of a
+user from another tenant or a staff email, 503 on a wrong secret. The automated test uses a fake admin API.
+Not done: the new admin gets no password until Keycloak can send its action email (SMTP, Q15); hard delete
+does not remove the Keycloak group or users yet.

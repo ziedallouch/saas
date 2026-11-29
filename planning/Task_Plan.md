@@ -82,9 +82,9 @@ These are settled — do not re-litigate during build:
 
 - [ ] Deploy Keycloak (HA) with dedicated PostgreSQL backing store
 - [x] ~~Design realm strategy~~ → **single shared realm, tenant = Keycloak group**
-- [ ] Configure clients: SPA (public, PKCE), backend services (confidential) *(SPA clients done in the
-      dev realm `app/dev/keycloak/erp-realm.json`; no confidential backend client yet — nothing calls
-      Keycloak service-to-service)*
+- [x] Configure clients: SPA (public, PKCE), backend services (confidential) — dev realm
+      `app/dev/keycloak/erp-realm.json`: the two portals, and `erp-platform-core` (service account,
+      manage-users + view-realm) for tenant provisioning. Cluster Keycloak does not import the realm yet
 - [x] Define roles: global (super-admin, support) and tenant-level roles — realm roles in the dev realm;
       `tenant-admin` is the only tenant-level Keycloak role, module roles stay in Postgres
 - [x] Configure token claims: **`tenant_id` and platform roles ONLY** — no `active_modules`,
@@ -98,9 +98,10 @@ These are settled — do not re-litigate during build:
 - [x] Define **platform roles**: `super-admin`, `product-admin`, `pricing-admin`, `support`,
       `support-write` — feature-assignment separate from price-setting — realm roles in the dev realm,
       same names as `PlatformRole` in `@erp/contracts`
-- [ ] Enforce the invariant: **a user never holds both `tenant_id` and a platform role**,
-      at provisioning AND validated at the gateway *(gateway half done: `TokenVerifier` → 401,
-      flagged `security` for the audit log; the provisioning half waits for Keycloak)*
+- [x] Enforce the invariant: **a user never holds both `tenant_id` and a platform role**,
+      at provisioning AND validated at the gateway — gateway: `TokenVerifier` → 401, flagged `security`;
+      provisioning: `KeycloakAdmin` refuses an existing user in another group or holding a platform role.
+      *shortcut: the service account's manage-users could still grant any role — fine-grained admin permissions before go-live*
 - [ ] Separate Keycloak **groups for staff** with MFA enforced at group level *(group `/staff` exists in
       the dev realm; MFA not configured)*
 - [x] Separate **OAuth clients** for admin portal vs tenant portal — distinct redirect URIs,
@@ -109,7 +110,8 @@ These are settled — do not re-litigate during build:
       **locally cached JWKS public keys** (no per-request call to Keycloak) — `TokenVerifier`:
       RS256 pinned, iss/aud/exp/nbf/typ, unknown `kid` refreshes at most once a minute. Tested
       with locally generated keys only — no real Keycloak token yet, and no HTTP gateway to mount it in
-- [ ] Automate tenant group + first `tenant-admin` user provisioning on signup
+- [x] Automate tenant group + first `tenant-admin` user provisioning on signup — backend half: the provisioning
+      orchestration in Phase 4. The signup screen that calls it is Phase 7
 - [ ] (Optional) Set up LDAP/AD federation for enterprise tenants
 
 ## Phase 3 — Data Layer Foundations (2 weeks) — **DO BEFORE Phase 4**
@@ -151,8 +153,11 @@ any of it onto a live system is significantly harder.
       service: create (super-admin), read own / admin target, staged status transitions
       with role checks. Signed-envelope middleware in `@erp/nest-platform`
 - [?] Tenant Service: **list/search tenants for platform staff** — RLS shows one tenant at a time (Q12)
-- [ ] Tenant Service: **provisioning orchestration** — Keycloak group + first `tenant-admin`
-      user, initial subscription. Needs the Subscription Service and the Phase 2 Keycloak work
+- [x] Tenant Service: **provisioning orchestration** — Keycloak group + first `tenant-admin`
+      user, initial subscription — `POST /admin/tenants/provision` (super-admin): tenant → subscription →
+      group `/tenants/<id>` + tenant-admin via the confidential client `erp-platform-core`. No shared transaction:
+      a failed step names the tenant; retry with `/admin/tenants/:id/subscription` or `/admin-user` (idempotent).
+      Verified against the local Keycloak. The user gets no password: Keycloak's action email needs SMTP (Q15)
 - [x] Build Catalog Service (Modules, Features, versioning) — read side: `GET /catalog`, `GET /admin/catalog/unassigned-features`. Registration is the manifest migration step below; "versioning" = deprecate, never delete (pack versions are the Pack Service)
 - [x] Build Pack Service (Pack definitions, pricing, module bundling) — `/admin/packs`, `/admin/pack-versions/:id/{features,price,publish}`: draft → compose (product-admin) → price (pricing-admin) → publish (product-admin, assumed) → frozen; new draft copies the last version
 - [x] Build Subscription Service (tenant↔pack link, upgrade/downgrade, proration logic) — migration 0006 (RLS), `/subscription`, `/admin/tenants/:id/subscription`. Super-admin only for now; proration policy assumed (Q13)

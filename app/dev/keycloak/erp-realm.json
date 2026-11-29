@@ -194,9 +194,29 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "erp-platform-core",
+      "name": "platform-core service account: creates tenant groups and first tenant-admins",
+      "publicClient": false,
+      "secret": "${KC_PLATFORM_CORE_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
     }
   ],
   "users": [
+    {
+      "username": "service-account-erp-platform-core",
+      "enabled": true,
+      "serviceAccountClientId": "erp-platform-core",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    },
     {
       "username": "superadmin",
       "enabled": true,

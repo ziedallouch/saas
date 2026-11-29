@@ -35,6 +35,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-}
       KC_DEV_USER_PASSWORD: ${KC_DEV_USER_PASSWORD:-}
       KC_DEV_TENANT_ID: ${KC_DEV_TENANT_ID:-}
+      KC_PLATFORM_CORE_SECRET: ${KC_PLATFORM_CORE_SECRET:-}
       KC_HEALTH_ENABLED: "true"
       # Tokens carry iss = http://localhost:58080/realms/erp, whoever calls.
       KC_HOSTNAME: http://localhost:58080

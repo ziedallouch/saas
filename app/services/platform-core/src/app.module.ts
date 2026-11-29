@@ -19,6 +19,8 @@ import { RoleService } from './role/role.service';
 import { SubscriptionController } from './subscription/subscription.controller';
 import { SubscriptionService } from './subscription/subscription.service';
 import { TenantController } from './tenant/tenant.controller';
+import { KeycloakAdmin } from './tenant/keycloak-admin';
+import { ProvisioningService } from './tenant/provisioning.service';
 import { TenantService } from './tenant/tenant.service';
 
 function env(name: string): string {
@@ -38,7 +40,17 @@ function env(name: string): string {
     // The gateway's entitlement cache; platform-core only ever deletes from it.
     { provide: Redis, useFactory: () => createRedis(env('ERP_REDIS_URL')) },
     EntitlementCache,
+    // Optional: only tenant provisioning talks to Keycloak. ERP_KEYCLOAK_SECRET is the
+    // confidential client's secret (dev: KC_PLATFORM_CORE_SECRET in dev/.env).
+    {
+      provide: KeycloakAdmin,
+      useFactory: () => process.env.ERP_KEYCLOAK_URL
+        ? new KeycloakAdmin(process.env.ERP_KEYCLOAK_URL, process.env.ERP_KEYCLOAK_REALM ?? 'erp',
+            process.env.ERP_KEYCLOAK_CLIENT_ID ?? 'erp-platform-core', env('ERP_KEYCLOAK_SECRET'))
+        : null,
+    },
     TenantService,
+    ProvisioningService,
     CatalogService,
     NavigationService,
     PackService,
