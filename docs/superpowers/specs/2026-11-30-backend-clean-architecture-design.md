@@ -126,6 +126,7 @@ boundary, not to add code.
 | tenancy → access | default roles copied into a new tenant (today inside `TenantConnectionProvider.createTenant`) |
 | access → catalog | system role templates, the registered permissions, navigation items |
 | commerce → catalog | active features and their prerequisites, for pack composition and publishing |
+| commerce → tenancy | the tenant's status and isolation mode, on the open transaction: subscribing needs an active tenant, and the entitlement carries both *(added while planning, 2026-11-30)* |
 | tenancy, commerce, access → shared | entitlement cache bust |
 
 - **Atomic tenant creation stays atomic (my call):** tenant creation and role seeding run in one
