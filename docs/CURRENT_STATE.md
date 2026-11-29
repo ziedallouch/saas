@@ -397,3 +397,11 @@ price, period dates, and every catalog feature by module — included ones check
 never hidden. Included features come from `GET /entitlement`, since `GET /subscription` does not list them.
 Checked in the browser as acme-admin on "Acme (dev)". The local catalog is full of test-fixture modules
 (`m…`/`v…` codes, left by the integration tests), so the list is long locally; a clean DB shows only real modules.
+
+**Update 2026-11-29 (New tenant screen):** the subscription app has `/new-tenant` (name, pack, admin email →
+`POST /admin/tenants/provision`), linking to Tenant subscription with `?id=`. `npm run dev` now reads
+`KC_PLATFORM_CORE_SECRET` from `app/dev/.env`, so local provisioning works (it answered 503 before). Checked in the
+browser as superadmin: "Globex (dev)" created on pack `p012f57f8_7` with admin `admin@globex.test`. That admin has
+no password (Keycloak requires verify-email + update-password and local Keycloak sends no mail): set one in the
+Keycloak admin console to sign in as them. The partial-failure path (e.g. email already used by another tenant)
+was not exercised in the browser; the backend e2e test covers it.

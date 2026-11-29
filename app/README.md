@@ -62,7 +62,7 @@ npm run auth:up        # Keycloak on http://localhost:58080, realm `erp` from de
 | Admin console | http://localhost:58080/admin, user `admin` |
 | Test users | `superadmin`, `product`, `pricing` (staff, group `/staff`); `acme-admin` (`tenant-admin`), `acme-user` (group `/tenants/acme`) |
 | Clients | `erp-admin-portal` (:4200) and `erp-tenant-portal` (:4201), public with PKCE; `erp-dev-cli`, password grant for local scripts only |
-| Provisioning | `erp-platform-core`, confidential, service account. Run platform-core with `ERP_KEYCLOAK_URL=http://127.0.0.1:58080` and `ERP_KEYCLOAK_SECRET` = `KC_PLATFORM_CORE_SECRET`, then `npm run call -- POST /admin/tenants/provision '{\"name\":\"Globex\",\"packVersionId\":\"<id>\",\"adminEmail\":\"a@globex.test\"}'` |
+| Provisioning | `erp-platform-core`, confidential, service account. `npm run dev` sets `ERP_KEYCLOAK_URL=http://127.0.0.1:58080` and `ERP_KEYCLOAK_SECRET` from `KC_PLATFORM_CORE_SECRET` in `dev/.env`. Use the staff portal's New tenant page, or `npm run call -- POST /admin/tenants/provision '{\"name\":\"Globex\",\"packVersionId\":\"<id>\",\"adminEmail\":\"a@globex.test\"}'` |
 | Token | `iss` `http://localhost:58080/realms/erp`, `aud` `erp-gateway`, `tenant_id` from the group attribute, realm roles |
 
 The realm is imported on the container's first start only. After changing the realm file or
