@@ -405,3 +405,12 @@ browser as superadmin: "Globex (dev)" created on pack `p012f57f8_7` with admin `
 no password (Keycloak requires verify-email + update-password and local Keycloak sends no mail): set one in the
 Keycloak admin console to sign in as them. The partial-failure path (e.g. email already used by another tenant)
 was not exercised in the browser; the backend e2e test covers it.
+
+**Update 2026-11-29 (Packs screen):** the subscription app has `/packs`: the unassigned-features list (active,
+in no published pack) and, per pack, its latest version's features as checkboxes by module. Draft → save
+features (`PUT /admin/pack-versions/:id/features`) and publish; published → "New draft". Editing for super-admin
+and product-admin; the API's 400/403/409 messages are shown as-is. No create-pack or price controls yet (price is
+`pricing-admin`, part of "Admin Portal: … pricing"). Checked in the browser as superadmin on a throwaway pack
+`zui_check`: payroll without employee → 400 shown; valid save; publish without price → 409 shown; publish after
+pricing via `npm run call` → features leave the unassigned list; New draft copies the features. `zui_check` v1
+(9.00 EUR, published) and its v2 draft are left in the local DB.

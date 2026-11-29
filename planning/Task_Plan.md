@@ -218,16 +218,18 @@ any of it onto a live system is significantly harder.
       invalid pack at configuration time, not at subscription
       — 400 when a draft's features are set without their prerequisites; checked again at publish (409)
       together with deprecated features, since a manifest can change either after composing
-- [ ] Build admin-portal **feature-to-pack assignment** — new features entitled to nobody
+- [x] Build admin-portal **feature-to-pack assignment** — new features entitled to nobody
       until explicitly assigned (a human business decision)
       — backend done (manifest registers inert; `PUT /admin/pack-versions/:id/features`); the portal screen is Phase 7
+      — `/packs` in the subscription app: draft → tick features → save → publish; published → New draft
 - [?] Build **impact preview** before committing a pack change ("this affects 47 tenants") — counting
       subscribers across tenants is blocked by RLS like the tenant list (Q12)
 - [x] Build **`PackChangeAudit`** — who, when, before/after state, tenants affected — every Pack Service write, same transaction. `tenants_affected` is 0 by construction under versioned packs (Q1); revisit if Q1 says otherwise
 - [x] Make **feature removal from a pack a higher-privilege operation** than addition — a draft dropping
       an active feature the latest published version sells needs super-admin (403 otherwise); no second approver
-- [ ] Build the **unassigned-features view** in the admin portal ("registered but in no pack")
+- [x] Build the **unassigned-features view** in the admin portal ("registered but in no pack")
       — backend done (`GET /admin/catalog/unassigned-features`); the portal screen is Phase 7
+      — top of `/packs`; refreshed after each pack write
 - [x] Build `GET /api/me/navigation` — entitlement ∩ permissions. Not-entitled returns
       `status: locked` (greyed + upgrade prompt); no-permission omits the item entirely
       — platform-core `GET /me/navigation` from manifest `navigation` items (migration 0008); permission
