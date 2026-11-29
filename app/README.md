@@ -17,6 +17,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 | `services/gateway` | `@erp/gateway` — entitlement and permission resolution (one Redis read, platform-core fallback), tenant envelope minting, `TokenVerifier` (Keycloak access tokens against cached JWKS, with the `tenant_id` XOR platform-role check), and `jobContext()` — the entitlement check every background job must pass. No HTTP server yet |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
+| `portals/` | Angular 21 + PrimeNG workspace on the **Freya** template (reference copy in `freya/` at the repo root, gitignored). `projects/subscription` = staff portal (:4200), `projects/main` = tenant portal and the ERP (:4201); Freya's layout and theme in `shared/`, used by both through the `@/` alias. Its own `package.json`, not an npm workspace of `app/` |
 | `dev/` | local Postgres and Redis (`docker-compose.yml`) + the same role setup the CNPG cluster runs; Keycloak with the `erp` realm (`keycloak/erp-realm.json`), opt-in |
 
 ## Run it locally
@@ -68,6 +69,21 @@ The realm is imported on the container's first start only. After changing the re
 `KC_DEV_TENANT_ID`, recreate the container: `docker compose -f dev/docker-compose.yml --profile auth rm -sf keycloak`, then `npm run auth:up`.
 From Node 18, call it on `127.0.0.1:58080`, not `localhost` (which resolves to IPv6 `::1`,
 where nothing listens); the token's `iss` stays `localhost`.
+
+### Portals (Angular)
+
+Needs **Node 20.19+** (Angular 21); the services still run on Node 18. With nvm-windows:
+`nvm install 22.23.5 64`, then `nvm use 22.23.5` from an **admin** shell.
+
+```powershell
+cd portals
+npm install
+npm run start:subscription   # http://localhost:4200, staff
+npm run start:main           # http://localhost:4201, tenant users
+npm run build                # both
+```
+
+No login and no API calls yet: both wait for the HTTP gateway and SSO tasks.
 
 ## Run the tests
 

@@ -363,3 +363,8 @@ against the local Keycloak 26.0.7: group attribute, required actions, role, idem
 user from another tenant or a staff email, 503 on a wrong secret. The automated test uses a fake admin API.
 Not done: the new admin gets no password until Keycloak can send its action email (SMTP, Q15); hard delete
 does not remove the Keycloak group or users yet.
+
+**Update 2026-11-29 (front):** `app/portals/` — Angular 21 + PrimeNG on the Freya template, two apps:
+`subscription` (staff, :4200) and `main` (tenant users and the ERP, :4201), sharing Freya's layout in
+`shared/`. Both build and render locally with Node 22.23.5 (nvm). Shells only: no login, no API calls
+until the HTTP gateway and SSO tasks. Angular 21 needs Node 20.19+, the services still run on 18.

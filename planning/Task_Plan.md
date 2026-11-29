@@ -8,6 +8,9 @@ Phase 2 (token validation, rejecting missing `tenant_id`, the `tenant_id` XOR pl
 check) are application code — do them with Phase 4. Everything that deploys to or
 configures the cluster or Keycloak waits. Develop against the local Postgres in `app/dev/`.
 
+**Next (owner, 2026-11-29): the subscription front first.** Work the "Subscription front"
+block at the top of Phase 7 before Phase 6 (HR), then resume the order above.
+
 ## Decisions locked in
 
 These are settled — do not re-litigate during build:
@@ -280,9 +283,35 @@ any of it onto a live system is significantly harder.
 - [ ] Ensure every module's data access goes through the tenant resolution layer
 
 ## Phase 7 — Portals (Frontend) (3–4 weeks)
+
+**Subscription front — do these first, in order** (owner, 2026-11-29). Backend is done:
+`GET /subscription`, `GET /catalog`, `GET /admin/packs`, `GET|POST|PUT /admin/tenants/:id/subscription`.
+
+Two apps (owner, 2026-11-29), both on the PrimeNG **Freya** template (`freya/` at the repo root,
+gitignored, is the untouched reference — copy from it, never import it):
+- **subscription app** = the admin portal: staff only (platform roles), client `erp-admin-portal`, :4200
+- **main app** = the tenant portal and the ERP itself: tenant users (`tenant_id`), client
+  `erp-tenant-portal`, :4201 — "My subscription", users, roles, billing history and the modules
+
+- [x] **Angular workspace** in `app/portals/`: projects `subscription` and `main`, Freya's layout and
+      theme in `shared/` used by both (path alias, no library build). Demo pages and images not copied.
+      Own `package.json` — not an npm workspace of `app/` (Angular needs a newer TypeScript)
+      — both apps build (`npm run build`) and render in the browser; menu per app via `APP_MENU`. Needs Node 20.19+
+- [ ] **HTTP gateway** in `services/gateway` — every platform-core route needs the signed context,
+      so a browser gets `403 CONTEXT_INVALID` today. Mount `TokenVerifier` → `resolveRequest()` →
+      sign the envelope → proxy to platform-core. CORS for :4200 and :4201 only.
+      Verify with a real token from the local Keycloak (`npm run auth:up`)
+- [ ] **SSO login** in both apps — Authorization Code + PKCE against the dev realm clients
+      `erp-admin-portal` / `erp-tenant-portal`; bearer token on every gateway call; 401 → re-login
+- [ ] **Subscription app: Tenant subscription** — open a tenant by id (no tenant list until Q12), show its
+      subscription, assign one (POST) or change pack (PUT) from the published versions of `GET /admin/packs`.
+      Show the API's 403/409 messages as-is. Super-admin only, matching the backend
+- [ ] **Main app: My subscription** — current pack + version, status, start date, included
+      features (`GET /subscription` + `GET /catalog` for names). Read-only: there is no self-service
+      change endpoint (super-admin only, Q13). Locked features shown greyed, never hidden
+
 - [ ] Tenant Portal: signup, subscription management, user management, billing history
 - [ ] Admin Portal: manage tenants, packs, modules, pricing, support tools
-- [ ] SSO login flow integrated with Keycloak (Authorization Code + PKCE)
 
 ## Phase 8 — Testing & Hardening (2 weeks)
 - [ ] End-to-end tests for signup → provisioning → subscription → billing flows

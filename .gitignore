@@ -22,3 +22,7 @@ sealed-secrets-key.yaml
 
 # Scratch scripts for this build session
 .tmp/
+
+# PrimeNG Freya demo, kept locally as the reference to copy layout/theme from (43 MB of demo images)
+freya/
+.claude/launch.json
