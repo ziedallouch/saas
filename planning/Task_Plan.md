@@ -315,9 +315,10 @@ gitignored, is the untouched reference — copy from it, never import it):
       subscription, assign one (POST) or change pack (PUT) from the published versions of `GET /admin/packs`.
       Show the API's 403/409 messages as-is. Super-admin only, matching the backend
       — `/tenant-subscription` in the subscription app; other staff roles see it read-only
-- [ ] **Main app: My subscription** — current pack + version, status, start date, included
+- [x] **Main app: My subscription** — current pack + version, status, start date, included
       features (`GET /subscription` + `GET /catalog` for names). Read-only: there is no self-service
       change endpoint (super-admin only, Q13). Locked features shown greyed, never hidden
+      — `/my-subscription` in the main app; included features come from `GET /entitlement` (`/subscription` does not list them)
 
 - [ ] Tenant Portal: signup, subscription management, user management, billing history
 - [ ] Admin Portal: manage tenants, packs, modules, pricing, support tools

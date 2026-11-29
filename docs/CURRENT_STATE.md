@@ -391,3 +391,9 @@ tenant by id, see its subscription, assign (POST) or change pack (PUT) from the 
 pack. Checked in the browser as superadmin: assign → 201, a monthly→yearly change shows the API's 409 message,
 a valid change shows the proration. The local dev tenant "Acme (dev)" is now on test pack `p012f57f8_7` (left
 by an earlier test run). No portal unit-test runner is set up yet; the screen is checked in the browser only.
+
+**Update 2026-11-29 (My subscription screen):** the main app has `/my-subscription`: pack + version, status,
+price, period dates, and every catalog feature by module — included ones checked, the rest greyed with a lock,
+never hidden. Included features come from `GET /entitlement`, since `GET /subscription` does not list them.
+Checked in the browser as acme-admin on "Acme (dev)". The local catalog is full of test-fixture modules
+(`m…`/`v…` codes, left by the integration tests), so the list is long locally; a clean DB shows only real modules.
