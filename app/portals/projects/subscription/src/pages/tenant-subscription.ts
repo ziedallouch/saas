@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -17,7 +18,7 @@ interface Subscription {
     proration?: string;
 }
 interface PackVersion { id: string; version: number; price: string | null; currency: string | null; billingCycle: string; publishedAt: string | null; features: string[] }
-interface Pack { code: string; name: string; versions: PackVersion[] }
+export interface Pack { code: string; name: string; versions: PackVersion[] }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,6 +91,15 @@ export class TenantSubscription {
     notice = signal('');
     busy = signal(false);
     validId = () => UUID.test(this.id.trim());
+
+    constructor() {
+        // New tenant links here with ?id=.
+        const id = inject(ActivatedRoute).snapshot.queryParamMap.get('id');
+        if (id) {
+            this.id = id;
+            if (this.validId()) this.open();
+        }
+    }
 
     private headers = computed(() => new HttpHeaders({ 'x-erp-acting-on': this.tenant()?.id ?? '' }));
 

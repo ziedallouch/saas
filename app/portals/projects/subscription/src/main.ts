@@ -11,6 +11,7 @@ bootstrapPortal({
             component: AppLayout,
             children: [
                 { path: '', data: { breadcrumb: 'Home' }, loadComponent: () => import('./pages/home').then((c) => c.Home) },
+                { path: 'new-tenant', data: { breadcrumb: 'New tenant' }, loadComponent: () => import('./pages/new-tenant').then((c) => c.NewTenant) },
                 { path: 'tenant-subscription', data: { breadcrumb: 'Tenant subscription' }, loadComponent: () => import('./pages/tenant-subscription').then((c) => c.TenantSubscription) }
             ]
         }
@@ -22,6 +23,7 @@ bootstrapPortal({
             path: '/',
             items: [
                 { label: 'Home', icon: 'pi pi-fw pi-home', routerLink: ['/'] },
+                { label: 'New tenant', icon: 'pi pi-fw pi-plus', routerLink: ['/new-tenant'] },
                 { label: 'Tenant subscription', icon: 'pi pi-fw pi-id-card', routerLink: ['/tenant-subscription'] }
             ]
         }
