@@ -14,7 +14,7 @@ Infrastructure for the cluster this runs on lives at the repo root
 | `packages/contracts` | `@erp/contracts` — context envelope schema, permission format, error codes |
 | `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer (all tenant data access goes through it); `erpContextMiddleware`, which verifies the gateway's signed envelope; `@RequireFeature` / `@RequirePermission`, the service-side re-checks from the envelope; `scopeFilter()`, the self/department/tenant predicate added to queries alongside RLS; `exportTenant()`, the per-tenant NDJSON dump |
 | `services/platform-core` | `erp-platform-core` NestJS service — Tenant, Catalog (read-only), Pack, Subscription, Permission and Role modules. Needs `ERP_DATABASE_URL` (as `erp_app`), `ERP_CTX_SECRETS` and `ERP_REDIS_URL` (busts the gateway's entitlement cache). Tenant provisioning also needs `ERP_KEYCLOAK_URL` and `ERP_KEYCLOAK_SECRET`; without them it answers 503 and the rest runs |
-| `services/gateway` | `@erp/gateway` — entitlement and permission resolution (one Redis read, platform-core fallback), tenant envelope minting, `TokenVerifier` (Keycloak access tokens against cached JWKS, with the `tenant_id` XOR platform-role check), and `jobContext()` — the entitlement check every background job must pass. No HTTP server yet |
+| `services/gateway` | `@erp/gateway` — entitlement and permission resolution (one Redis read, platform-core fallback), tenant envelope minting, `TokenVerifier` (Keycloak access tokens against cached JWKS, with the `tenant_id` XOR platform-role check), and `jobContext()` — the entitlement check every background job must pass. HTTP server in `src/server.ts` (`npm run gateway`, :8081): bearer token → signed envelope → platform-core; staff choose a tenant with the `x-erp-acting-on` header |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
 | `portals/` | Angular 21 + PrimeNG workspace on the **Freya** template (reference copy in `freya/` at the repo root, gitignored). `projects/subscription` = staff portal (:4200), `projects/main` = tenant portal and the ERP (:4201); Freya's layout and theme in `shared/`, used by both through the `@/` alias. Its own `package.json`, not an npm workspace of `app/` |
@@ -33,9 +33,9 @@ npm run tenant:hard-delete -- <tenantId> --export-to <file>           # ops, irr
 npm run dev                                                           # platform-core on http://localhost:3000
 ```
 
-There is no UI yet (Angular comes later), and no gateway. Every route needs the
-gateway's signed context, so a browser or plain `curl` gets `403 CONTEXT_INVALID` — that
-is correct. In a second window, `npm run call` signs a dev context and calls the API:
+Every route needs the gateway's signed context, so a browser or plain `curl` straight to
+:3000 gets `403 CONTEXT_INVALID` — that is correct; go through the gateway (below). Without
+Keycloak, `npm run call` in a second window signs a dev context and calls the API directly:
 
 ```powershell
 npm run call -- GET /catalog
@@ -70,6 +70,22 @@ The realm is imported on the container's first start only. After changing the re
 From Node 18, call it on `127.0.0.1:58080`, not `localhost` (which resolves to IPv6 `::1`,
 where nothing listens); the token's `iss` stays `localhost`.
 
+### Gateway
+
+With platform-core (`npm run dev`), Redis and Keycloak running, in another window:
+
+```powershell
+npm run gateway        # http://localhost:8081 -> platform-core :3000, CORS for :4200 and :4201
+```
+
+Call it with `Authorization: Bearer <Keycloak access token>`. Staff acting on a tenant add
+`x-erp-acting-on: <tenantId>`; the header is ignored for tenant users. Client `x-erp-ctx*`
+headers are never forwarded. A tenant user whose `tenant_id` has no row in `platform.tenant`
+gets `403 unknown tenant` — after `npm run db:down`, recreate the tenant `KC_DEV_TENANT_ID` points to.
+Env (dev defaults in `scripts/gateway.ts`): `ERP_PLATFORM_CORE_URL`, `ERP_CTX_SECRETS`, `ERP_REDIS_URL`,
+`ERP_OIDC_ISSUER`, `ERP_OIDC_JWKS_URL`, optional `ERP_OIDC_AUDIENCE` (`erp-gateway`), `ERP_CORS_ORIGINS`
+and `ERP_GATEWAY_PORT` (8081 — 8080 is taken by another service on the dev box).
+
 ### Portals (Angular)
 
 Needs **Node 20.19+** (Angular 21); the services still run on Node 18. With nvm-windows:
@@ -83,7 +99,12 @@ npm run start:main           # http://localhost:4201, tenant users
 npm run build                # both
 ```
 
-No login and no API calls yet: both wait for the HTTP gateway and SSO tasks.
+Both need Keycloak (`npm run auth:up`), platform-core (`npm run dev`) and the gateway (`npm run gateway`) running.
+Opening an app redirects to Keycloak (Authorization Code + PKCE, `keycloak-js` 26.0.7, tokens in memory only).
+The subscription app takes staff accounts (`superadmin`, `product`, `pricing`), the main app tenant users
+(`acme-admin`, `acme-user`); the wrong kind gets an "Access denied" page. Calls to the gateway carry the bearer
+token (refreshed under 30s left); a 401 sends the user back to the login. Endpoints are hard-coded for localhost
+in `shared/auth/auth.ts`.
 
 ## Run the tests
 

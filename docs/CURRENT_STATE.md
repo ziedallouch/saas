@@ -368,3 +368,20 @@ does not remove the Keycloak group or users yet.
 `subscription` (staff, :4200) and `main` (tenant users and the ERP, :4201), sharing Freya's layout in
 `shared/`. Both build and render locally with Node 22.23.5 (nvm). Shells only: no login, no API calls
 until the HTTP gateway and SSO tasks. Angular 21 needs Node 20.19+, the services still run on 18.
+
+**Update 2026-11-29 (gateway):** `services/gateway` now has an HTTP server (`src/server.ts`, Node `http`
++ `fetch`, no new dependency): bearer token → `TokenVerifier` → tenant: `resolveRequest` + envelope /
+platform: `{ platform: { roles, actingOnTenantId } }` from the `x-erp-acting-on` header (uuid, staff only,
+ignored for tenant tokens) → signed envelope → platform-core. Only `content-type` and `accept` are
+forwarded from the client, so a forged `x-erp-ctx` never reaches upstream. CORS for :4200/:4201.
+`npm run gateway` (dev defaults) listens on **:8081** — Apache `httpd` holds 8080 on the dev box.
+Verified with real Keycloak tokens: superadmin `GET /catalog` 200; acme-admin `GET /subscription` 403
+"unknown tenant" until the `KC_DEV_TENANT_ID` row existed in the local DB, then 404 "no subscription"
+(reached platform-core under its own tenant). Not done: no rate limiting, no audit log of rejected tokens
+beyond a console line, no deployment manifest.
+
+**Update 2026-11-29 (SSO):** both portals log in through Keycloak (Authorization Code + PKCE, keycloak-js
+26.0.7) and call the API through the gateway with the bearer token. Checked in the browser against the local
+stack: superadmin → subscription app, acme-admin → main app, both `GET /catalog` 200 via :8081; a tenant user
+is refused by the staff app; logout ends the Keycloak session. Keycloak and gateway URLs are hard-coded to
+localhost in `app/portals/shared/auth/auth.ts` until the portals are deployed.

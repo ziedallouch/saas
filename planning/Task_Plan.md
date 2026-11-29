@@ -297,12 +297,20 @@ gitignored, is the untouched reference — copy from it, never import it):
       theme in `shared/` used by both (path alias, no library build). Demo pages and images not copied.
       Own `package.json` — not an npm workspace of `app/` (Angular needs a newer TypeScript)
       — both apps build (`npm run build`) and render in the browser; menu per app via `APP_MENU`. Needs Node 20.19+
-- [ ] **HTTP gateway** in `services/gateway` — every platform-core route needs the signed context,
+- [x] **HTTP gateway** in `services/gateway` — every platform-core route needs the signed context,
       so a browser gets `403 CONTEXT_INVALID` today. Mount `TokenVerifier` → `resolveRequest()` →
       sign the envelope → proxy to platform-core. CORS for :4200 and :4201 only.
       Verify with a real token from the local Keycloak (`npm run auth:up`)
-- [ ] **SSO login** in both apps — Authorization Code + PKCE against the dev realm clients
+      — `src/server.ts` + `src/main.ts`, `npm run gateway` on :8081 (8080 is taken locally). Staff pick a
+      tenant with `x-erp-acting-on` (uuid; ignored for tenant tokens); client envelope headers never forwarded;
+      401 / 403 unknown tenant / 503. Verified with real tokens (superadmin `/catalog` 200, acme-admin
+      `/subscription` reaching platform-core). Not done: rate limiting, cluster deployment manifest
+- [x] **SSO login** in both apps — Authorization Code + PKCE against the dev realm clients
       `erp-admin-portal` / `erp-tenant-portal`; bearer token on every gateway call; 401 → re-login
+      — `shared/auth/auth.ts` (keycloak-js 26.0.7, tokens in memory, refresh under 30s, 401 → login), staff/tenant
+      check per app ("Access denied" otherwise), logout, home page calls `GET /catalog` through the gateway.
+      Checked in the browser: superadmin in subscription and acme-admin in main reach the API (200); acme-admin
+      refused by subscription; logout clears the session. 401 → re-login not exercised (needs an expired session)
 - [ ] **Subscription app: Tenant subscription** — open a tenant by id (no tenant list until Q12), show its
       subscription, assign one (POST) or change pack (PUT) from the published versions of `GET /admin/packs`.
       Show the API's 403/409 messages as-is. Super-admin only, matching the backend

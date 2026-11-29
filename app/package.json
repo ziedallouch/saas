@@ -11,6 +11,7 @@
     "test": "vitest run",
     "migrate": "node scripts/migrate.mjs",
     "dev": "vite-node scripts/dev-server.ts",
+    "gateway": "vite-node scripts/gateway.ts",
     "call": "vite-node scripts/call.ts",
     "catalog:sync": "vite-node scripts/sync-manifests.ts",
     "tenant:hard-delete": "vite-node scripts/hard-delete-tenant.ts",

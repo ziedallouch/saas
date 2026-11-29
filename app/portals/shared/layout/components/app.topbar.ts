@@ -5,8 +5,9 @@ import { StyleClassModule } from 'primeng/styleclass';
 import { LayoutService } from '@/layout/service/layout.service';
 import { ButtonModule } from 'primeng/button';
 import { AppSidebar } from './app.sidebar';
+import { currentUser, logout } from '@/auth/auth';
 
-// Freya's topbar without the demo search, avatar image and right panel. Logout is wired by the SSO task.
+// Freya's topbar without the demo search, avatar image and right panel.
 @Component({
     selector: '[app-topbar]',
     standalone: true,
@@ -28,7 +29,8 @@ import { AppSidebar } from './app.sidebar';
                     </a>
                     <ul [class]="'topbar-menu active-topbar-menu !p-6 w-60 z-1000 !hidden'">
                         <li role="menuitem" class="!m-0">
-                            <a (click)="onTopbarItemClick()" class="cursor-pointer flex items-center hover:text-primary-500 duration-200">
+                            <span class="block mb-4 text-muted-color">{{ user.name }}</span>
+                            <a (click)="logout()" class="cursor-pointer flex items-center hover:text-primary-500 duration-200">
                                 <i class="pi pi-fw pi-sign-out mr-2"></i>
                                 <span>Logout</span>
                             </a>
@@ -62,7 +64,7 @@ export class AppTopbar {
         this.layoutService.toggleConfigSidebar();
     }
 
-    onTopbarItemClick() {
-        document.body.click();
-    }
+    user = currentUser();
+
+    logout = logout;
 }
