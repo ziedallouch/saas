@@ -385,3 +385,9 @@ beyond a console line, no deployment manifest.
 stack: superadmin → subscription app, acme-admin → main app, both `GET /catalog` 200 via :8081; a tenant user
 is refused by the staff app; logout ends the Keycloak session. Keycloak and gateway URLs are hard-coded to
 localhost in `app/portals/shared/auth/auth.ts` until the portals are deployed.
+
+**Update 2026-11-29 (Tenant subscription screen):** the subscription app has `/tenant-subscription`: open a
+tenant by id, see its subscription, assign (POST) or change pack (PUT) from the latest published version of each
+pack. Checked in the browser as superadmin: assign → 201, a monthly→yearly change shows the API's 409 message,
+a valid change shows the proration. The local dev tenant "Acme (dev)" is now on test pack `p012f57f8_7` (left
+by an earlier test run). No portal unit-test runner is set up yet; the screen is checked in the browser only.

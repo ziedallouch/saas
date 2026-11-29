@@ -311,9 +311,10 @@ gitignored, is the untouched reference — copy from it, never import it):
       check per app ("Access denied" otherwise), logout, home page calls `GET /catalog` through the gateway.
       Checked in the browser: superadmin in subscription and acme-admin in main reach the API (200); acme-admin
       refused by subscription; logout clears the session. 401 → re-login not exercised (needs an expired session)
-- [ ] **Subscription app: Tenant subscription** — open a tenant by id (no tenant list until Q12), show its
+- [x] **Subscription app: Tenant subscription** — open a tenant by id (no tenant list until Q12), show its
       subscription, assign one (POST) or change pack (PUT) from the published versions of `GET /admin/packs`.
       Show the API's 403/409 messages as-is. Super-admin only, matching the backend
+      — `/tenant-subscription` in the subscription app; other staff roles see it read-only
 - [ ] **Main app: My subscription** — current pack + version, status, start date, included
       features (`GET /subscription` + `GET /catalog` for names). Read-only: there is no self-service
       change endpoint (super-admin only, Q13). Locked features shown greyed, never hidden
