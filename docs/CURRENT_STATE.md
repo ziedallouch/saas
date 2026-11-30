@@ -472,3 +472,10 @@ the real DB: cross-tenant, overlap, balance, manager approval, own request, conc
 `src/hr/leave.e2e.test.ts` (guards and JSON shapes). Suite: 272 tests, all passing. Not done: half days, public holidays
 and work patterns, carry-over between years, accrual, approval chains beyond the direct manager (or a delegate while the
 manager is away), notifications, pagination; "today" for cancelling approved leave is UTC, not the tenant's time zone.
+Review fixes: impossible dates (`2025-02-30`) are a 400 (the `Day` validator round-trips; `Date.parse` rolls them over),
+and an employee whose record is `left` still cannot decide their own request. Portal: `pages/hr/leave.ts` in the main
+app (route `/hr/leave`, menu item from the manifest): balance cards for the caller's own record, requests table with
+Mine / To decide / All, request dialog (another employee when the caller can see them), approve/reject with a note,
+cancel, and a Leave types dialog for `hr.leave.approve`. Checked in the browser as acme-admin: request for Amira,
+5 working days, approved with a note. Local dev data: acme has types "Annual leave" (25 days) and "Sick leave" (no
+balance); acme-user holds HR Employee at self scope.

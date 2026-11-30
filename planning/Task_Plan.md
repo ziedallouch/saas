@@ -283,7 +283,10 @@ any of it onto a live system is significantly harder.
         `departmentId` so self/department scopes work; writes stay inside the caller's write scope.
         Not done: documents (export cannot carry bytea), scope denials on writes not in `security_event`,
         — portal: Employees and Departments pages in the main app (Freya CRUD); module menu from the manifests via `GET /me/navigation`
-  - [ ] `hr.leave`: leave requests, approvals, balances
+  - [x] `hr.leave`: leave requests, approvals, balances
+        — migration `hr/0002_leave.sql`; leave types with an annual allowance, Mon–Fri day count, overlap and balance
+        refused under a per-employee lock; the direct manager decides without a permission, else `hr.leave.approve`
+        over the employee; never one's own. Portal: Leave page. Not done: half days, holidays, carry-over, multi-level chains
   - [ ] `hr.attendance`: time and attendance tracking
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access
       exceptions derived from org structure, NOT expressible as roles
