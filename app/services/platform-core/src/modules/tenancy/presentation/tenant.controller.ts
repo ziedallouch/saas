@@ -2,22 +2,24 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nest
 import { TenantStatus } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { adminFor } from '../shared/admin-for';
-import { parse } from '../shared/errors';
-import { ProvisioningService } from './provisioning.service';
-import { TenantService } from './tenant.service';
+import { adminFor } from '../../../shared/admin-for';
+import { parse } from '../../../shared/errors';
+import { CREATE_TENANT, type CreateTenant } from '../application/create-tenant';
+import { PROVISIONING, type Provisioning } from '../application/provisioning';
+import { TENANTS, type Tenants } from '../application/tenants';
 
-const CreateTenant = z.object({ name: z.string().trim().min(1).max(200) }).strict();
+const CreateTenantBody = z.object({ name: z.string().trim().min(1).max(200) }).strict();
 const SetStatus = z.object({ status: TenantStatus }).strict();
 const Email = z.string().trim().toLowerCase().email().max(254);
 const AdminUser = z.object({ email: Email }).strict();
-const Provision = CreateTenant.extend({ packVersionId: z.string().uuid(), adminEmail: Email }).strict();
+const Provision = CreateTenantBody.extend({ packVersionId: z.string().uuid(), adminEmail: Email }).strict();
 
 @Controller()
 export class TenantController {
   constructor(
-    @Inject(TenantService) private readonly tenants: TenantService,
-    @Inject(ProvisioningService) private readonly provisioning: ProvisioningService,
+    @Inject(TENANTS) private readonly tenants: Tenants,
+    @Inject(CREATE_TENANT) private readonly createTenant: CreateTenant,
+    @Inject(PROVISIONING) private readonly provisioning: Provisioning,
   ) {}
 
   @Get('tenant')
@@ -28,7 +30,7 @@ export class TenantController {
   @Post('admin/tenants')
   @HttpCode(201)
   create(@Body() body: unknown) {
-    return this.tenants.create(currentContext(), parse(CreateTenant, body).name);
+    return this.createTenant(currentContext(), parse(CreateTenantBody, body).name);
   }
 
   /** Signup: tenant + initial subscription + Keycloak group and first tenant-admin. */

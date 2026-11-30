@@ -1,0 +1,55 @@
+import type { CommerceApi, ErpContext, SubscriptionView } from '@erp/contracts';
+import { apiError, AppError } from '../../../shared/errors';
+import { requirePlatformRole } from '../../../shared/platform-role';
+import type { CreateTenant } from './create-tenant';
+import type { IdentityProvider, TenantAdminRef } from './identity-provider';
+import type { Tenant } from './tenant.repository';
+import type { Tenants } from './tenants';
+
+export interface Provisioning {
+  provision(ctx: ErpContext, name: string, packVersionId: string, adminEmail: string):
+    Promise<{ tenant: Tenant; subscription: SubscriptionView; admin: TenantAdminRef }>;
+  provisionAdmin(ctx: ErpContext, email: string): Promise<TenantAdminRef>;
+}
+export const PROVISIONING = Symbol('PROVISIONING');
+
+/** idp is null when Keycloak is not configured: provisioning then answers 503, the rest works. */
+export function provisioning(createTenant: CreateTenant, tenants: Tenants, commerce: CommerceApi, idp: IdentityProvider | null): Provisioning {
+  const requireIdp = (): IdentityProvider => {
+    if (!idp) throw apiError(503, 'UNAVAILABLE', 'identity provider not configured (ERP_KEYCLOAK_URL)');
+    return idp;
+  };
+
+  return {
+    /**
+     * Signup orchestration: tenant (with its default roles) → initial subscription → Keycloak
+     * group + first tenant-admin. Three steps, no shared transaction: a failed step names the
+     * tenant already created, and is retried with POST /admin/tenants/:id/subscription or
+     * /admin-user — neither does anything twice.
+     */
+    async provision(ctx, name, packVersionId, adminEmail) {
+      requirePlatformRole(ctx, ['super-admin']);
+      const idp = requireIdp();
+      const tenant = await createTenant(ctx, name);
+      const target = { ...ctx, platform: { ...ctx.platform!, actingOnTenantId: tenant.id } };
+      const step = async <T>(what: string, fn: () => Promise<T>) => {
+        try { return await fn(); } catch (e) {
+          if (!(e instanceof AppError)) throw e;
+          throw apiError(e.status, e.code, `tenant ${tenant.id} created; ${what} failed: ${e.message}`);
+        }
+      };
+      const subscription = await step('subscription', () => commerce.subscribe(target, packVersionId));
+      const admin = await step('tenant-admin user', () => idp.provisionTenantAdmin(tenant.id, adminEmail));
+      return { tenant, subscription, admin };
+    },
+
+    /** The tenant's Keycloak group and its first tenant-admin; idempotent. */
+    async provisionAdmin(ctx, email) {
+      requirePlatformRole(ctx, ['super-admin']);
+      const idp = requireIdp();
+      const t = await tenants.get(ctx);
+      if (t.status !== 'active') throw apiError(409, 'CONFLICT', `tenant is ${t.status}`);
+      return idp.provisionTenantAdmin(t.id, email);
+    },
+  };
+}

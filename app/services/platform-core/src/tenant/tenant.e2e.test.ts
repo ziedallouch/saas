@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PlatformRole } from '@erp/contracts';
+import { asTenant, connect, urls } from '@erp/testing';
 import { describe, expect, it } from 'vitest';
 import { call, platform, startApp, tenant } from '../e2e-harness';
 
@@ -65,5 +66,27 @@ describe('tenant service', () => {
   it('a tenant user cannot change its own status', async () => {
     const id = await newTenant();
     expect((await call('PUT', `/admin/tenants/${id}/status`, tenant(id), { status: 'suspended' })).status).toBe(403);
+  });
+
+  it('two concurrent status changes: exactly one wins', async () => {
+    const id = await newTenant();
+    const r = await Promise.all([setStatus(id, 'suspended'), setStatus(id, 'suspended')]);
+    expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
+  });
+
+  it('a new tenant holds every system role with its permissions', async () => {
+    const id = await newTenant();
+    const m = await connect(urls.migrator);
+    try {
+      const want = (await m.query('SELECT name, ARRAY(SELECT unnest(permissions) ORDER BY 1) AS permissions FROM platform.system_role ORDER BY name')).rows;
+      const got = await asTenant(m, id, async () => (await m.query(`
+        SELECT r.name, coalesce(array_agg(rp.permission ORDER BY rp.permission) FILTER (WHERE rp.id IS NOT NULL), '{}') AS permissions
+        FROM platform.role r LEFT JOIN platform.role_permission rp ON rp.role_id = r.id
+        WHERE r.is_system GROUP BY r.name ORDER BY r.name`)).rows);
+      expect(want.length).toBeGreaterThan(0);
+      expect(got).toEqual(want);
+    } finally {
+      await m.end();
+    }
   });
 });

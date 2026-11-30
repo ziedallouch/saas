@@ -6,16 +6,12 @@ import { Pool } from 'pg';
 import { AccessModule } from './modules/access/access.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CommerceModule } from './modules/commerce/commerce.module';
+import { TenancyModule } from './modules/tenancy/tenancy.module';
 import { CACHE_BUSTER } from './shared/cache-buster';
 import { createRedis, EntitlementCache } from './shared/entitlement-cache';
 import { AppErrorFilter, TenantContextErrorFilter } from './shared/infrastructure/error-filters';
 import { TenantTxAdapter } from './shared/infrastructure/tenant-tx.adapter';
 import { TENANT_TX } from './shared/tenant-tx';
-import { ExportController } from './export/export.controller';
-import { TenantController } from './tenant/tenant.controller';
-import { KeycloakAdmin } from './tenant/keycloak-admin';
-import { ProvisioningService } from './tenant/provisioning.service';
-import { TenantService } from './tenant/tenant.service';
 
 function env(name: string): string {
   const v = process.env[name];
@@ -50,20 +46,8 @@ class DatabaseModule {}
 class CacheModule {}
 
 @Module({
-  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule, CommerceModule],
-  controllers: [TenantController, ExportController],
+  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule, CommerceModule, TenancyModule],
   providers: [
-    // Optional: only tenant provisioning talks to Keycloak. ERP_KEYCLOAK_SECRET is the
-    // confidential client's secret (dev: KC_PLATFORM_CORE_SECRET in dev/.env).
-    {
-      provide: KeycloakAdmin,
-      useFactory: () => process.env.ERP_KEYCLOAK_URL
-        ? new KeycloakAdmin(process.env.ERP_KEYCLOAK_URL, process.env.ERP_KEYCLOAK_REALM ?? 'erp',
-            process.env.ERP_KEYCLOAK_CLIENT_ID ?? 'erp-platform-core', env('ERP_KEYCLOAK_SECRET'))
-        : null,
-    },
-    TenantService,
-    ProvisioningService,
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
     { provide: APP_FILTER, useClass: AppErrorFilter },
   ],

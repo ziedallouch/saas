@@ -1,5 +1,6 @@
 import { PlatformRole } from '@erp/contracts';
-import { apiError, AppError } from '../shared/errors';
+import { apiError, AppError } from '../../../shared/errors';
+import type { IdentityProvider, TenantAdminRef } from '../application/identity-provider';
 
 // Keycloak is a pure IdP (Task_Plan decisions): platform-core only creates the tenant's group
 // and its first tenant-admin there. Nothing commercial is ever written to Keycloak.
@@ -9,9 +10,7 @@ import { apiError, AppError } from '../shared/errors';
 // shortcut: manage-users can grant any realm role, platform roles included; restrict the
 // service account with fine-grained admin permissions before a shared realm goes live.
 
-export interface TenantAdminRef { userId: string; username: string; created: boolean }
-
-export class KeycloakAdmin {
+export class KeycloakAdmin implements IdentityProvider {
   constructor(
     private readonly url: string, // e.g. http://127.0.0.1:58080
     private readonly realm: string,

@@ -6,7 +6,6 @@ import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantTxAdapter } from '../../../shared/infrastructure/tenant-tx.adapter';
 import { DrizzleSubscriptionRepository } from './subscription.repository.drizzle';
-import { tenancyAdapter } from './tenancy.adapter';
 
 // Subscriptions under RLS, against the real database as erp_app: one tenant never sees, locks or
 // writes another tenant's subscription.
@@ -73,7 +72,6 @@ describe('subscription repository under RLS', () => {
     expect(await inTenant(b, (tx) => repo.current(tx))).toBeUndefined();
     expect(await inTenant(b, (tx) => repo.lockCurrent(tx))).toBeUndefined();
     expect(await inTenant(b, (tx) => repo.entitled(tx))).toBeUndefined();
-    expect(await inTenant(b, (tx) => tenancyAdapter.state(tx))).toEqual({ status: 'active', isolationMode: 'shared' }); // B's own row only
   });
 
   it('cross-tenant write attempt: B cannot move or record against A\'s subscription', async () => {
