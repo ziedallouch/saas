@@ -8,7 +8,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { CommerceModule } from './modules/commerce/commerce.module';
 import { TenancyModule } from './modules/tenancy/tenancy.module';
 import { CACHE_BUSTER } from './shared/cache-buster';
-import { createRedis, EntitlementCache } from './shared/entitlement-cache';
+import { createRedis, EntitlementCache } from './shared/infrastructure/entitlement-cache';
 import { AppErrorFilter, TenantContextErrorFilter } from './shared/infrastructure/error-filters';
 import { TenantTxAdapter } from './shared/infrastructure/tenant-tx.adapter';
 import { TENANT_TX } from './shared/tenant-tx';

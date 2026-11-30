@@ -4,7 +4,7 @@ import { connect, urls } from '@erp/testing';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, platform, REDIS_URL, startApp } from './e2e-harness';
-import { createRedis, EntitlementCache } from './shared/entitlement-cache';
+import { createRedis, EntitlementCache } from './shared/infrastructure/entitlement-cache';
 
 startApp();
 

@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nest
 import { TenantStatus } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { adminFor } from '../../../shared/admin-for';
+import { adminFor } from '../../../shared/presentation/admin-for';
 import { parse } from '../../../shared/errors';
 import { CREATE_TENANT, type CreateTenant } from '../application/create-tenant';
 import { PROVISIONING, type Provisioning } from '../application/provisioning';

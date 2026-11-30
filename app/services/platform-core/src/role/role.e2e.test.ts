@@ -5,7 +5,7 @@ import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, envelope, platform, REDIS_URL, startApp } from '../e2e-harness';
 import { syncManifestOn as syncManifest } from '../modules/catalog/infrastructure/catalog.repository.drizzle';
-import { createRedis } from '../shared/entitlement-cache';
+import { createRedis } from '../shared/infrastructure/entitlement-cache';
 
 startApp();
 

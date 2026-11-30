@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { entitlementKey, type ErpContext, permissionsKey } from '@erp/contracts';
 import Redis from 'ioredis';
-import type { CacheBuster } from './cache-buster';
+import type { CacheBuster } from '../cache-buster';
 
 // Busts the gateway's cached entitlement when something in it changes: subscription, or
 // tenant status (Task_Plan decisions: event-driven bust, TTL is the safety net).

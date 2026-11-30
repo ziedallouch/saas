@@ -1,6 +1,6 @@
 import type { ErpContext } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
-import { apiError } from './errors';
+import { apiError } from '../errors';
 
 /** The context of an admin route on one tenant: platform staff acting on exactly the tenant in the path. */
 export function adminFor(id: string): ErpContext {
