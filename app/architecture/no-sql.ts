@@ -6,7 +6,8 @@ import ts from 'typescript';
 // Spec §8.2: raw SQL lives only where §7 allows it; everything else goes through Drizzle.
 
 const APP = fileURLToPath(new URL('..', import.meta.url));
-const SQL = /\b(SELECT|INSERT INTO|UPDATE \w+(\.\w+)? SET|DELETE FROM)\b/;
+// Case-insensitive, but each form needs its SQL partner word, so English prose ("select a pack") passes.
+const SQL = /\b(select\b[\s\S]*?\bfrom|insert\s+into|update\s+\w+(\.\w+)?\s+set|delete\s+from)\b/i;
 
 /** Spec §7: where raw SQL is allowed for good. Paths are relative to app/. */
 export const ALLOW = [
@@ -17,7 +18,9 @@ export const ALLOW = [
   'migrations/**',
   'scripts/migrate.mjs',
   'architecture/fixtures/**',
-  'packages/nest-platform/src/scope.ts', // the recursive department walk is a sql template
+  'packages/nest-platform/src/scope.ts', // allowlisted whole: the recursive department walk is a sql template
+  'scripts/hard-delete-tenant.ts', // an operator script as erp_migrator, outside the app: deletes across every tenant table
+  'scripts/sync-manifests.ts', // the deploy step as erp_migrator: only BEGIN/COMMIT/ROLLBACK around the Drizzle sync
 ];
 
 /** Code that still has raw SQL today. Each module task deletes its entries; this ends empty. */
@@ -32,7 +35,7 @@ const globRe = (g: string) => {
   return new RegExp(`^${re}$`);
 };
 
-function* tsFiles(dir: string): Generator<string> {
+export function* tsFiles(dir: string): Generator<string> {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.name === 'node_modules' || e.name === 'dist') continue;
     const p = join(dir, e.name);
@@ -54,7 +57,8 @@ export function scanForSql(roots: string[], allow: string[]): { file: string; li
       const visit = (n: ts.Node): void => {
         const isQuery = ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'query';
         const literal = ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) ? n.text
-          : ts.isTemplateExpression(n) ? [n.head.text, ...n.templateSpans.map((s) => s.literal.text)].join(' ')
+          // A substitution reads as an identifier, so `UPDATE ${t} SET` is still caught.
+          : ts.isTemplateExpression(n) ? [n.head.text, ...n.templateSpans.map((s) => s.literal.text)].join('x0')
             : undefined;
         if (isQuery || (literal !== undefined && SQL.test(literal))) {
           const line = src.getLineAndCharacterOfPosition(n.getStart(src)).line;

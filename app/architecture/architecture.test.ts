@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { cruise as depcruise } from 'dependency-cruiser';
 import extractDepcruiseOptions from 'dependency-cruiser/config-utl/extract-depcruise-options';
 import { describe, expect, it } from 'vitest';
-import { ALLOW, LEGACY, scanForSql } from './no-sql';
+import { ALLOW, LEGACY, scanForSql, tsFiles } from './no-sql';
 
 // Spec §8. Each rule also runs against a fixture that breaks it, so a rule that silently
 // matches nothing fails here instead of passing forever.
@@ -21,34 +21,55 @@ async function cruise(paths: string[]) {
   return output.summary.violations.map((v) => ({ rule: v.rule.name, from: v.from, to: v.to }));
 }
 
-// Spec §4: the only module allowed to define each platform table.
+// Spec §4: the only module allowed to define each table in schema `platform`.
 const OWNERS: Record<string, string[]> = {
   tenancy: ['tenant', 'admin_access_log', 'retained_record'],
   catalog: ['module', 'feature', 'feature_prerequisite', 'permission', 'navigation_item', 'system_role'],
   commerce: ['pack', 'pack_version', 'pack_feature', 'pack_change_audit', 'subscription', 'subscription_change'],
   access: ['role', 'role_permission', 'user_role', 'security_event'],
 };
+/** Any other schema belongs whole to one module: a new module adds `<m>: '<m>'` here (MODULE_CONTRACT §0). */
+const SCHEMA_OWNERS: Record<string, string> = {};
 
-function tableOwnershipViolations(base = APP): string[] {
+// `x.table('t'` with x = pgSchema('s'), `pgSchema('s').table('t'`, or `pgTable('t'` (schema public).
+const TABLE = /(?:(\w+)|pgSchema\(\s*['"](\w+)['"]\s*\))\.table\(\s*['"]([a-z_]+)['"]|pgTable\(\s*['"]([a-z_]+)['"]/g;
+
+function tableOwnershipViolations(base = APP, schemaOwners = SCHEMA_OWNERS): string[] {
   const dir = join(base, 'services/platform-core/src/modules');
   if (!existsSync(dir)) return [];
   const definedBy = new Map<string, string>();
   const out: string[] = [];
   for (const mod of readdirSync(dir)) {
-    const file = join(dir, mod, 'infrastructure/schema.ts');
-    if (!existsSync(file)) continue;
-    for (const [, table] of readFileSync(file, 'utf8').matchAll(/\.table\('([a-z_]+)'/g)) {
-      if (definedBy.has(table)) out.push(`${table}: defined by ${definedBy.get(table)} and ${mod}`);
-      else definedBy.set(table, mod);
-      if (!OWNERS[mod]?.includes(table)) out.push(`${table}: defined by ${mod}, which does not own it`);
+    for (const file of tsFiles(join(dir, mod))) {
+      if (file.endsWith('.test.ts')) continue;
+      const src = readFileSync(file, 'utf8');
+      const schemas = new Map([...src.matchAll(/(\w+)\s*=\s*pgSchema\(\s*['"](\w+)['"]\s*\)/g)].map(([, v, s]) => [v, s]));
+      for (const [, receiver, inline, table, publicTable] of src.matchAll(TABLE)) {
+        const schema = publicTable ? 'public' : inline ?? schemas.get(receiver) ?? `<${receiver}>`;
+        const key = `${schema}.${table ?? publicTable}`;
+        if (definedBy.has(key)) out.push(`${key}: defined by ${definedBy.get(key)} and ${mod}`);
+        else definedBy.set(key, mod);
+        const owned = schema === 'platform' ? OWNERS[mod]?.includes(table) : schemaOwners[schema] === mod;
+        if (!owned) out.push(`${key}: defined by ${mod}, which does not own it`);
+      }
     }
   }
   return out;
 }
 
-const FIXTURES: Record<string, string> = Object.fromEntries(
-  [...DEP_RULES, 'no-sql', 'table-ownership'].map((rule) => [rule, `architecture/fixtures/${rule}`]),
-);
+/** [rule, fixture folder, text one violation must contain: pins the branch the fixture exists for]. */
+const FIXTURES: [string, string, string][] = [
+  ...DEP_RULES.map((rule): [string, string, string] => [rule, rule, '']),
+  ['application-inward', 'application-inward-presentation', 'shared/presentation/'],
+  ['no-sql', 'no-sql', 'SELECT id'],
+  ['no-sql', 'no-sql-lowercase', 'select * from'],
+  ['no-sql', 'no-sql-substitution', 'UPDATE ${'],
+  ['table-ownership', 'table-ownership', 'platform.tenant: defined by access, which does not own it'],
+  ['table-ownership', 'table-ownership-duplicate', 'platform.role: defined by access and access'],
+  ['table-ownership', 'table-ownership-double-quote', 'platform.tenant: defined by access, which does not own it'],
+  ['table-ownership', 'table-ownership-pgtable', 'public.employee: defined by hr, which does not own it'],
+  ['table-ownership', 'table-ownership-schema', 'hr.role: defined by hr, which does not own it'],
+];
 
 async function violations(rule: string, fixture: string): Promise<unknown[]> {
   if (!existsSync(join(APP, fixture))) throw new Error(`missing fixture ${fixture}`);
@@ -59,8 +80,14 @@ async function violations(rule: string, fixture: string): Promise<unknown[]> {
 
 describe('architecture', () => {
   it('dependency rules hold', async () => expect(await cruise(['services', 'packages'])).toEqual([]));
-  it('no raw SQL outside the allowlist', () => expect(scanForSql(['services', 'packages'], [...ALLOW, ...LEGACY])).toEqual([]));
+  it('no raw SQL outside the allowlist', () => expect(scanForSql(['services', 'packages', 'scripts'], [...ALLOW, ...LEGACY])).toEqual([]));
   it('the legacy list is empty', () => expect(LEGACY).toEqual([]));
-  it('each platform table is defined once, by its owner', () => expect(tableOwnershipViolations()).toEqual([]));
-  it.each(Object.keys(FIXTURES))('rule %s fires on its fixture', async (rule) => expect(await violations(rule, FIXTURES[rule])).not.toEqual([]));
+  it('each table is defined once, by its owner', () => expect(tableOwnershipViolations()).toEqual([]));
+  it('a table in a module\'s own schema is not taken for the platform table of the same name', () =>
+    expect(tableOwnershipViolations(join(APP, 'architecture/fixtures/table-ownership-schema'), { hr: 'hr' })).toEqual([]));
+  it.each(FIXTURES)('rule %s fires on fixture %s', async (rule, dir, mark) => {
+    const found = await violations(rule, `architecture/fixtures/${dir}`);
+    expect(found).not.toEqual([]);
+    expect(JSON.stringify(found)).toContain(JSON.stringify(mark).slice(1, -1));
+  });
 });
