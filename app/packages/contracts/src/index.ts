@@ -172,3 +172,6 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 export interface ApiError {
   error: { code: ErrorCode; message: string; requestId?: string };
 }
+
+// Module interfaces (spec §6): what one platform-core module may ask of another.
+export * from './modules';

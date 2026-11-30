@@ -31,6 +31,15 @@ export class TenantConnectionProvider {
     return this.transaction(ctx, tenantId, true, fn, opts.snapshot);
   }
 
+  /**
+   * The one transaction for a tenant that does not exist yet: a platform user creates it,
+   * logged like any admin access, with no "tenant exists" check. fn inserts the tenant row.
+   */
+  async runForNewTenant<T>(ctx: ErpContext, tenantId: string, fn: (db: PoolClient) => Promise<T>): Promise<T> {
+    if (!ctx.platform) throw new TenantContextError('only platform users create tenants');
+    return this.transaction(ctx, tenantId, false, fn);
+  }
+
   /** The one write that has no tenant yet: a platform user creates it, logged like any admin access. */
   async createTenant(ctx: ErpContext, name: string): Promise<string> {
     if (!ctx.platform) throw new TenantContextError('only platform users create tenants');

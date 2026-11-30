@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Entitlement, ErpContext } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
 import type { PoolClient } from 'pg';
-import { EntitlementCache } from '../entitlement-cache';
-import { apiError } from '../errors';
-import { requirePlatformRole } from '../tenant/tenant.service';
+import { EntitlementCache } from '../shared/entitlement-cache';
+import { apiError } from '../shared/errors';
+import { requirePlatformRole } from '../shared/platform-role';
 import { prorate } from './prorate';
 
 // Subscriptions are tenant data: every read and write goes through TenantConnectionProvider,

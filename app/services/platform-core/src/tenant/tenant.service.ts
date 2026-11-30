@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ErpContext, PlatformRole, TenantStatus as Status } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
-import { EntitlementCache } from '../entitlement-cache';
-import { apiError } from '../errors';
+import { EntitlementCache } from '../shared/entitlement-cache';
+import { apiError } from '../shared/errors';
+import { requirePlatformRole } from '../shared/platform-role';
 
 export interface Tenant {
   id: string;
@@ -29,12 +30,6 @@ const TRANSITIONS: Record<Status, Status[]> = {
 // soft-delete is super-admin only.
 const rolesFor = (from: Status, to: Status): PlatformRole[] =>
   from === 'soft_deleted' || to === 'soft_deleted' ? ['super-admin'] : ['super-admin', 'support-write'];
-
-export function requirePlatformRole(ctx: ErpContext, roles: PlatformRole[]) {
-  if (!ctx.platform?.roles.some((r) => roles.includes(r))) {
-    throw apiError(403, 'PERMISSION_DENIED', `requires one of: ${roles.join(', ')}`);
-  }
-}
 
 @Injectable()
 export class TenantService {

@@ -3,9 +3,9 @@ import { Controller, Get, Inject, Logger, Param, Res } from '@nestjs/common';
 import type { ErpContext } from '@erp/contracts';
 import { currentContext, exportTenant, TenantConnectionProvider } from '@erp/nest-platform';
 import type { Response } from 'express';
-import { apiError } from '../errors';
+import { apiError } from '../shared/errors';
 import { adminFor } from '../tenant/tenant.controller';
-import { requirePlatformRole } from '../tenant/tenant.service';
+import { requirePlatformRole } from '../shared/platform-role';
 
 // Streams the per-tenant export (exportTenant). Storage and the emailed link at soft-delete
 // are the next task; this is the download.

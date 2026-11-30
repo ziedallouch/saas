@@ -101,6 +101,27 @@ describe('TenantConnectionProvider', () => {
     });
   });
 
+  describe('runForNewTenant', () => {
+    const platform = (): ErpContext => ({ ...ctx(A), tenant: undefined, requestId: randomUUID(), platform: { roles: ['super-admin'] } });
+
+    it('runs a platform user on the new tenant only, and logs it', async () => {
+      const c = platform();
+      const id = randomUUID();
+      const seen = await provider.runForNewTenant(c, id, async (db) => {
+        await db.query('INSERT INTO platform.tenant (id, name) VALUES ($1, $2)', [id, 'new']);
+        return tenantIds(db);
+      });
+      expect(seen).toEqual([id]); // A and B stay invisible
+      const log = await migrator.query('SELECT target_tenant_id FROM platform.admin_access_log WHERE request_id = $1', [c.requestId]);
+      expect(log.rows).toEqual([{ target_tenant_id: id }]);
+      await asTenant(migrator, id, () => migrator.query('DELETE FROM platform.tenant WHERE id = $1', [id]));
+    });
+
+    it('refuses a tenant user', async () => {
+      await expect(provider.runForNewTenant(ctx(A), randomUUID(), tenantIds)).rejects.toThrow('only platform users create tenants');
+    });
+  });
+
   it('refuses the dedicated branch until it is built', async () => {
     await expect(provider.run(ctx(A, 'dedicated'), tenantIds)).rejects.toThrow(TenantContextError);
   });

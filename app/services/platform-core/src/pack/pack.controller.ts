@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nest
 import { Feature } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { parse } from '../errors';
+import { parse } from '../shared/errors';
 import { PackService } from './pack.service';
 
 const Id = z.string().uuid();

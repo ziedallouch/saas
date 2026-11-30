@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { PlatformRole } from '@erp/contracts';
-import { apiError } from '../errors';
+import { apiError } from '../shared/errors';
 
 // Keycloak is a pure IdP (Task_Plan decisions): platform-core only creates the tenant's group
 // and its first tenant-admin there. Nothing commercial is ever written to Keycloak.

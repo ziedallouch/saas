@@ -2,8 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ErpContext } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
 import type { PoolClient } from 'pg';
-import { EntitlementCache } from '../entitlement-cache';
-import { apiError } from '../errors';
+import { EntitlementCache } from '../shared/entitlement-cache';
+import { apiError } from '../shared/errors';
 
 // Tenant custom roles (Documentation §10): a tenant-admin composes roles from permissions.
 // Roles live in the database, never in Keycloak. All access under RLS, so a role id from

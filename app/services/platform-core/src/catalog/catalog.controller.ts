@@ -1,6 +1,6 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { currentContext } from '@erp/nest-platform';
-import { apiError } from '../errors';
+import { apiError } from '../shared/errors';
 import { CatalogService } from './catalog.service';
 
 @Controller()

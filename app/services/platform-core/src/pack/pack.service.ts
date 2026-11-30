@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ErpContext, PlatformRole } from '@erp/contracts';
 import { Pool, type PoolClient } from 'pg';
-import { apiError } from '../errors';
-import { requirePlatformRole } from '../tenant/tenant.service';
+import { apiError } from '../shared/errors';
+import { requirePlatformRole } from '../shared/platform-role';
 
 // Packs are global (migration platform/0003), read from the erp_app pool like the catalog.
 // Versioned per the Q1 assumption: edits happen on a draft, publishing freezes it, and a

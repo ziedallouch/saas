@@ -1,9 +1,10 @@
 import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
 import type { ErpContext, ErrorCode } from '@erp/contracts';
-import { apiError } from '../errors';
+import { apiError } from '../shared/errors';
 import { type Subscription, SubscriptionService } from '../subscription/subscription.service';
 import { KeycloakAdmin, type TenantAdminRef } from './keycloak-admin';
-import { requirePlatformRole, type Tenant, TenantService } from './tenant.service';
+import { requirePlatformRole } from '../shared/platform-role';
+import { type Tenant, TenantService } from './tenant.service';
 
 @Injectable()
 export class ProvisioningService {

@@ -2,7 +2,7 @@ import { Controller, Get, Inject, Injectable } from '@nestjs/common';
 import type { ErpContext, Navigation, NavStatus } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { Pool } from 'pg';
-import { apiError } from '../errors';
+import { apiError } from '../shared/errors';
 
 // GET /me/navigation (Documentation §11; the gateway serves it as /api/me/navigation):
 // the menu composed server-side from entitlement ∩ permissions, read from the envelope.

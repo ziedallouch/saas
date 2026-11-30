@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } fro
 import { Permission } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { parse } from '../errors';
+import { parse } from '../shared/errors';
 import { RoleService } from './role.service';
 
 const Id = z.string().uuid();

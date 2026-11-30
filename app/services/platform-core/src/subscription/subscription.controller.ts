@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { parse } from '../errors';
+import { parse } from '../shared/errors';
 import { adminFor } from '../tenant/tenant.controller';
 import { SubscriptionService } from './subscription.service';
 

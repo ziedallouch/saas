@@ -3,7 +3,7 @@ import type { ErpContext } from '@erp/contracts';
 import { TenantStatus } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { apiError, parse } from '../errors';
+import { apiError, parse } from '../shared/errors';
 import { ProvisioningService } from './provisioning.service';
 import { TenantService } from './tenant.service';
 
