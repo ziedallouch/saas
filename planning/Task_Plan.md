@@ -276,9 +276,15 @@ any of it onto a live system is significantly harder.
 - [x] Restructure the backend: capability modules, Clean Architecture, Drizzle, architecture tests
       — tenancy / catalog / commerce / access under `services/platform-core/src/modules`; spec
       `docs/superpowers/specs/2026-11-30-backend-clean-architecture-design.md`
-- [ ] Build **HR module** against that contract: employee records, org structure,
-      leave management, time & attendance — features `hr.employee`, `hr.leave`, `hr.attendance` (Q4);
-      no read-only state (Q2)
+- Build **HR module** against that contract, one feature per slice — features `hr.employee`,
+  `hr.leave`, `hr.attendance` (Q4); no read-only state (Q2)
+  - [x] `hr.employee`: departments (tree), employees (reporting lines), contracts, `/hr/me`, manifest
+        — `modules/hr`, migration `hr/0001_employee.sql`; a `PeopleDirectory` port fills `employeeId` /
+        `departmentId` so self/department scopes work; writes stay inside the caller's write scope.
+        Not done: documents (export cannot carry bytea), scope denials on writes not in `security_event`,
+        manifest not synced into the shared dev catalog
+  - [ ] `hr.leave`: leave requests, approvals, balances
+  - [ ] `hr.attendance`: time and attendance tracking
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access
       exceptions derived from org structure, NOT expressible as roles
 - [ ] **Payroll deferred** — most locale-specific, largest scope risk for MVP
