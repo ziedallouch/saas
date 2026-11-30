@@ -1,0 +1,37 @@
+{
+  "module": "hr",
+  "name": "Human resources",
+  "features": [
+    { "code": "hr.employee", "name": "Employees" },
+    { "code": "hr.leave", "name": "Leave", "requires": ["hr.employee"] },
+    { "code": "hr.attendance", "name": "Attendance", "requires": ["hr.employee"] }
+  ],
+  "permissions": [
+    "hr.employee.read",
+    "hr.employee.write",
+    "hr.department.read",
+    "hr.department.write",
+    "hr.leave.read",
+    "hr.leave.write",
+    "hr.leave.approve",
+    "hr.attendance.read",
+    "hr.attendance.write"
+  ],
+  "roles": [
+    {
+      "name": "HR Manager",
+      "permissions": [
+        "hr.employee.read", "hr.employee.write", "hr.department.read", "hr.department.write",
+        "hr.leave.read", "hr.leave.write", "hr.leave.approve", "hr.attendance.read", "hr.attendance.write"
+      ]
+    },
+    {
+      "name": "HR Employee",
+      "permissions": ["hr.employee.read", "hr.leave.read", "hr.leave.write", "hr.attendance.read", "hr.attendance.write"]
+    }
+  ],
+  "navigation": [
+    { "code": "employees", "label": "Employees", "route": "/hr/employees", "feature": "hr.employee", "permission": "hr.employee.read" },
+    { "code": "departments", "label": "Departments", "route": "/hr/departments", "feature": "hr.employee", "permission": "hr.department.read" }
+  ]
+}

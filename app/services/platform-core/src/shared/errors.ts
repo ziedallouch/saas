@@ -11,7 +11,7 @@ export class AppError extends Error {
 export const apiError = (status: number, code: ErrorCode, message: string) => new AppError(status, code, message);
 
 /** Validates untrusted input (body, path) — 400 INVALID_REQUEST with zod's messages. */
-export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
+export function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const r = schema.safeParse(input);
   if (!r.success) throw apiError(400, 'INVALID_REQUEST', r.error.issues.map((i) => i.message).join('; '));
   return r.data;

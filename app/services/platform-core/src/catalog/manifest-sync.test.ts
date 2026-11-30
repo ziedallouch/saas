@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { connect, urls } from '@erp/testing';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -132,5 +133,16 @@ describe('manifest migration step', () => {
     expect(await fails(withRoles(b, [{ name: 'R', permissions: [`${b}.x.delete`] }]))).toBe(`role R: ${b}.x.delete is not a permission of this manifest`);
     expect(await fails(withRoles(b, [{ name: 'R', permissions: [`${b}.x.read`] }, { name: 'R', permissions: [`${b}.x.read`] }]))).toBe('role R is declared twice');
     expect(await fails(withRoles(b, [{ name: `${a} Viewer`, permissions: [`${b}.x.read`] }]))).toBe(`role names already declared: ${a} Viewer (${a})`);
+  }));
+
+  it('the HR manifest passes the deploy step', () => rolledBack(async () => {
+    const hr = JSON.parse(readFileSync(new URL('../modules/hr/manifest.json', import.meta.url), 'utf8'));
+    const report = await syncManifest(db, hr);
+    expect(report.module).toBe('hr');
+    expect(await status('feature', 'hr.attendance')).toBe('active');
+    const roles = (await db.query(
+      "SELECT s.name FROM platform.system_role s JOIN platform.module m ON m.id = s.module_id WHERE m.code = 'hr' ORDER BY s.position",
+    )).rows.map((r) => r.name);
+    expect(roles).toEqual(['HR Manager', 'HR Employee']);
   }));
 });

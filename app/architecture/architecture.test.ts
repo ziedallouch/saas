@@ -29,7 +29,7 @@ const OWNERS: Record<string, string[]> = {
   access: ['role', 'role_permission', 'user_role', 'security_event'],
 };
 /** Any other schema belongs whole to one module: a new module adds `<m>: '<m>'` here (MODULE_CONTRACT §0). */
-const SCHEMA_OWNERS: Record<string, string> = {};
+const SCHEMA_OWNERS: Record<string, string> = { hr: 'hr' };
 
 // `x.table('t'` with x = pgSchema('s'), `pgSchema('s').table('t'`, or `pgTable('t'` (schema public).
 const TABLE = /(?:(\w+)|pgSchema\(\s*['"](\w+)['"]\s*\))\.table\(\s*['"]([a-z_]+)['"]|pgTable\(\s*['"]([a-z_]+)['"]/g;
@@ -74,7 +74,8 @@ const FIXTURES: [string, string, string][] = [
 async function violations(rule: string, fixture: string): Promise<unknown[]> {
   if (!existsSync(join(APP, fixture))) throw new Error(`missing fixture ${fixture}`);
   if (rule === 'no-sql') return scanForSql([fixture], []);
-  if (rule === 'table-ownership') return tableOwnershipViolations(join(APP, fixture));
+  // No schema owners: the fixtures must break the rule whichever modules the app registers.
+  if (rule === 'table-ownership') return tableOwnershipViolations(join(APP, fixture), {});
   return (await cruise([fixture])).filter((v) => v.rule === rule);
 }
 

@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { AccessModule } from './modules/access/access.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CommerceModule } from './modules/commerce/commerce.module';
+import { HrModule } from './modules/hr/hr.module';
 import { TenancyModule } from './modules/tenancy/tenancy.module';
 import { CACHE_BUSTER } from './shared/cache-buster';
 import { createRedis, EntitlementCache } from './shared/infrastructure/entitlement-cache';
@@ -46,7 +47,7 @@ class DatabaseModule {}
 class CacheModule {}
 
 @Module({
-  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule, CommerceModule, TenancyModule],
+  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule, CommerceModule, TenancyModule, HrModule],
   providers: [
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
     { provide: APP_FILTER, useClass: AppErrorFilter },

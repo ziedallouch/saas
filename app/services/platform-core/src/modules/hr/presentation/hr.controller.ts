@@ -1,0 +1,121 @@
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
+import { currentContext, RequireFeature, RequirePermission } from '@erp/nest-platform';
+import { z } from 'zod';
+import { parse } from '../../../shared/errors';
+import { DEPARTMENTS, type Departments, EMPLOYEES, type Employees } from '../application/hr';
+
+const Id = z.string().uuid();
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)), 'invalid date');
+const Name = z.string().trim().min(1).max(200);
+const atLeastOne = (o: object) => Object.keys(o).length > 0;
+
+const NewDepartment = z.object({ name: Name, parentId: Id.nullable().default(null) }).strict();
+const DepartmentChanges = z.object({ name: Name, parentId: Id.nullable() }).partial().strict().refine(atLeastOne, 'nothing to change');
+
+const EmployeeFields = z.object({
+  userId: Id.nullable(),
+  firstName: Name,
+  lastName: Name,
+  email: z.string().trim().email().max(320),
+  jobTitle: Name.nullable(),
+  departmentId: Id,
+  managerId: Id.nullable(),
+  hireDate: Day,
+});
+const NewEmployee = EmployeeFields.extend({
+  userId: Id.nullable().default(null), jobTitle: Name.nullable().default(null), managerId: Id.nullable().default(null),
+}).strict();
+const EmployeeChanges = EmployeeFields.extend({ status: z.enum(['active', 'left']), leftOn: Day.nullable() })
+  .partial().strict().refine(atLeastOne, 'nothing to change');
+
+const NewContract = z.object({
+  type: z.enum(['permanent', 'fixed_term', 'internship', 'freelance']),
+  startDate: Day,
+  endDate: Day.nullable().default(null),
+}).strict();
+
+// Feature hr.employee covers the directory, contracts, departments and reporting lines (Q4).
+// The permission is checked per route; GET /hr/me needs none (self-access, MODULE_CONTRACT).
+
+@Controller('hr/departments')
+@RequireFeature('hr.employee')
+export class DepartmentController {
+  constructor(@Inject(DEPARTMENTS) private readonly departments: Departments) {}
+
+  /** The tree as a flat list, each with its parentId, limited to the caller's read scope. */
+  @Get()
+  @RequirePermission('hr.department.read')
+  list() {
+    return this.departments.list(currentContext());
+  }
+
+  @Post()
+  @HttpCode(201)
+  @RequirePermission('hr.department.write')
+  create(@Body() body: unknown) {
+    return this.departments.create(currentContext(), parse(NewDepartment, body));
+  }
+
+  @Patch(':id')
+  @RequirePermission('hr.department.write')
+  update(@Param('id') id: string, @Body() body: unknown) {
+    return this.departments.update(currentContext(), parse(Id, id), parse(DepartmentChanges, body));
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @RequirePermission('hr.department.write')
+  remove(@Param('id') id: string) {
+    return this.departments.remove(currentContext(), parse(Id, id));
+  }
+}
+
+@Controller('hr')
+@RequireFeature('hr.employee')
+export class EmployeeController {
+  constructor(@Inject(EMPLOYEES) private readonly employees: Employees) {}
+
+  /** The caller's own record, found by their login: 404 when no employee is linked to it. */
+  @Get('me')
+  me() {
+    return this.employees.me(currentContext());
+  }
+
+  @Get('employees')
+  @RequirePermission('hr.employee.read')
+  list() {
+    return this.employees.list(currentContext());
+  }
+
+  @Get('employees/:id')
+  @RequirePermission('hr.employee.read')
+  get(@Param('id') id: string) {
+    return this.employees.get(currentContext(), parse(Id, id));
+  }
+
+  @Post('employees')
+  @HttpCode(201)
+  @RequirePermission('hr.employee.write')
+  create(@Body() body: unknown) {
+    return this.employees.create(currentContext(), parse(NewEmployee, body));
+  }
+
+  @Patch('employees/:id')
+  @RequirePermission('hr.employee.write')
+  update(@Param('id') id: string, @Body() body: unknown) {
+    return this.employees.update(currentContext(), parse(Id, id), parse(EmployeeChanges, body));
+  }
+
+  @Get('employees/:id/contracts')
+  @RequirePermission('hr.employee.read')
+  contracts(@Param('id') id: string) {
+    return this.employees.contracts(currentContext(), parse(Id, id));
+  }
+
+  @Post('employees/:id/contracts')
+  @HttpCode(201)
+  @RequirePermission('hr.employee.write')
+  addContract(@Param('id') id: string, @Body() body: unknown) {
+    return this.employees.addContract(currentContext(), parse(Id, id), parse(NewContract, body));
+  }
+}
