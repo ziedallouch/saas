@@ -1,9 +1,8 @@
 import type { Scope, UserPermissions } from '@erp/contracts';
 
 // The permission resolution rule (Server_Architecture §3.3): user → tenant roles → effective permissions.
-//
-// shortcut: departmentId and employeeId are not filled in — they come from HR, which does
-// not exist yet. Until then `self` and `department` scopes match nothing (fail closed).
+// employeeId and departmentId, which the `self` and `department` scopes need, come from the
+// PeopleDirectory port (application/caller-permissions.ts); without them those scopes match nothing.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RANK: Record<Scope, number> = { self: 1, department: 2, tenant: 3 };

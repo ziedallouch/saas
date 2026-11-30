@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { ACCESS_API, CATALOG_API } from '@erp/contracts';
+import { ACCESS_API, CATALOG_API, PEOPLE_DIRECTORY } from '@erp/contracts';
 import { ACCESS_AUDIT } from '@erp/nest-platform';
 import { CACHE_BUSTER } from '../../shared/cache-buster';
 import { TENANT_TX } from '../../shared/tenant-tx';
@@ -23,7 +23,7 @@ import { RoleController } from './presentation/role.controller';
   providers: [
     { provide: ROLE_REPOSITORY, useValue: new DrizzleRoleRepository() },
     { provide: ROLES, useFactory: roles, inject: [TENANT_TX, ROLE_REPOSITORY, CATALOG_API, CACHE_BUSTER] },
-    { provide: CALLER_PERMISSIONS, useFactory: callerPermissions, inject: [TENANT_TX, ROLE_REPOSITORY] },
+    { provide: CALLER_PERMISSIONS, useFactory: callerPermissions, inject: [TENANT_TX, ROLE_REPOSITORY, { token: PEOPLE_DIRECTORY, optional: true }] },
     { provide: CALLER_NAVIGATION, useFactory: callerNavigation, inject: [CATALOG_API] },
     // Where @RequirePermission records denials (Documentation §10).
     { provide: ACCESS_AUDIT, useFactory: recordDenial, inject: [TENANT_TX, ROLE_REPOSITORY] },
