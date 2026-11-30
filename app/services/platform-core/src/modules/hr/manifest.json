@@ -32,6 +32,7 @@
   ],
   "navigation": [
     { "code": "employees", "label": "Employees", "route": "/hr/employees", "feature": "hr.employee", "permission": "hr.employee.read" },
-    { "code": "departments", "label": "Departments", "route": "/hr/departments", "feature": "hr.employee", "permission": "hr.department.read" }
+    { "code": "departments", "label": "Departments", "route": "/hr/departments", "feature": "hr.employee", "permission": "hr.department.read" },
+    { "code": "leave", "label": "Leave", "route": "/hr/leave", "feature": "hr.leave", "permission": "hr.leave.read" }
   ]
 }
