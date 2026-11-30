@@ -27,9 +27,16 @@ function requireTenantAdmin(ctx: ErpContext) {
 const duplicate = () => apiError(409, 'CONFLICT', 'a role with this name already exists');
 
 export function roles(tenantTx: TenantTx, repo: RoleRepository, catalog: CatalogApi, cache: CacheBuster): Roles {
-  async function grant(tx: TxHandle, id: string, permissions: string[]) {
+  // Called before tenantTx.run: the catalog reads from the same erp_app pool, and checking out a
+  // second connection while holding one deadlocks the pool once every connection waits on another.
+  async function requested(permissions: string[]) {
     const wanted = [...new Set(permissions)];
-    const unknown = ungrantable(wanted, await catalog.activePermissions(wanted));
+    return { wanted, active: await catalog.activePermissions(wanted) };
+  }
+
+  /** Inside the transaction, at the old check's place, so the error order stays 404, 409, then 400. */
+  async function grant(tx: TxHandle, id: string, { wanted, active }: { wanted: string[]; active: string[] }) {
+    const unknown = ungrantable(wanted, active);
     if (unknown.length) throw apiError(400, 'INVALID_REQUEST', `unknown or deprecated permissions: ${unknown.join(', ')}`);
     await repo.addPermissions(tx, id, wanted);
   }
@@ -48,23 +55,25 @@ export function roles(tenantTx: TenantTx, repo: RoleRepository, catalog: Catalog
       return tenantTx.run(ctx, (tx) => repo.list(tx));
     },
 
-    create(ctx, name, permissions) {
+    async create(ctx, name, permissions) {
       requireTenantAdmin(ctx);
+      const req = await requested(permissions);
       return tenantTx.run(ctx, async (tx) => {
         const id = await repo.insert(tx, name);
         if (!id) throw duplicate();
-        await grant(tx, id, permissions);
+        await grant(tx, id, req);
         return repo.get(tx, id);
       });
     },
 
     async update(ctx, id, name, permissions) {
       requireTenantAdmin(ctx);
+      const req = await requested(permissions);
       const { role, members } = await tenantTx.run(ctx, async (tx) => {
         const members = await lockCustom(tx, id);
         if (!(await repo.rename(tx, id, name))) throw duplicate();
         await repo.clearPermissions(tx, id);
-        await grant(tx, id, permissions);
+        await grant(tx, id, req);
         return { role: await repo.get(tx, id), members };
       });
       await cache.bustPermissions(ctx, members);
