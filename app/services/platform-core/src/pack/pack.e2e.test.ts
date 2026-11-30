@@ -126,6 +126,16 @@ describe('pack service', () => {
     expect((await set('super-admin', [leave])).status).toBe(200);
   });
 
+  it('keeps price a decimal string and features ordered', async () => {
+    const pack = await newPack();
+    const code = pack.code;
+    await call('PUT', `/admin/pack-versions/${pack.versions[0].id}/features`, as('product-admin'), { features: [leave, employee] });
+    await call('PUT', `/admin/pack-versions/${pack.versions[0].id}/price`, as('pricing-admin'), { price: '9.00', currency: 'EUR' });
+    const p = (await call('GET', '/admin/packs', platform(['support']))).body.find((x: any) => x.code === code);
+    expect(typeof p.versions[0].price).toBe('string');
+    expect(p.versions[0].features).toEqual([...p.versions[0].features].sort());
+  });
+
   it('is for platform users only', async () => {
     expect((await call('GET', '/admin/packs', tenant(randomUUID()))).status).toBe(403);
     expect((await call('GET', '/admin/packs', as('support'))).status).toBe(200);

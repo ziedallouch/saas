@@ -1,15 +1,19 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { parse } from '../shared/errors';
-import { adminFor } from '../tenant/tenant.controller';
-import { SubscriptionService } from './subscription.service';
+import { adminFor } from '../../../shared/admin-for';
+import { parse } from '../../../shared/errors';
+import { ENTITLEMENT, type ResolveEntitlement } from '../application/entitlement';
+import { SUBSCRIPTIONS, type Subscriptions } from '../application/subscriptions';
 
 const Target = z.object({ packVersionId: z.string().uuid() }).strict();
 
 @Controller()
 export class SubscriptionController {
-  constructor(@Inject(SubscriptionService) private readonly subs: SubscriptionService) {}
+  constructor(
+    @Inject(SUBSCRIPTIONS) private readonly subs: Subscriptions,
+    @Inject(ENTITLEMENT) private readonly resolveEntitlement: ResolveEntitlement,
+  ) {}
 
   @Get('subscription')
   own() {
@@ -19,7 +23,7 @@ export class SubscriptionController {
   /** The gateway's fallback on a Redis miss (Server_Architecture §4.1 step 6). */
   @Get('entitlement')
   entitlement() {
-    return this.subs.entitlement(currentContext());
+    return this.resolveEntitlement(currentContext());
   }
 
   @Get('admin/tenants/:id/subscription')

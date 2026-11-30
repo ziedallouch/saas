@@ -3,19 +3,15 @@ import { APP_FILTER } from '@nestjs/core';
 import { erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
-import { UnassignedController, UnassignedService } from './catalog/unassigned';
 import { AccessModule } from './modules/access/access.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { CommerceModule } from './modules/commerce/commerce.module';
 import { CACHE_BUSTER } from './shared/cache-buster';
 import { createRedis, EntitlementCache } from './shared/entitlement-cache';
 import { AppErrorFilter, TenantContextErrorFilter } from './shared/infrastructure/error-filters';
 import { TenantTxAdapter } from './shared/infrastructure/tenant-tx.adapter';
 import { TENANT_TX } from './shared/tenant-tx';
 import { ExportController } from './export/export.controller';
-import { PackController } from './pack/pack.controller';
-import { PackService } from './pack/pack.service';
-import { SubscriptionController } from './subscription/subscription.controller';
-import { SubscriptionService } from './subscription/subscription.service';
 import { TenantController } from './tenant/tenant.controller';
 import { KeycloakAdmin } from './tenant/keycloak-admin';
 import { ProvisioningService } from './tenant/provisioning.service';
@@ -54,8 +50,8 @@ class DatabaseModule {}
 class CacheModule {}
 
 @Module({
-  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule],
-  controllers: [TenantController, UnassignedController, PackController, SubscriptionController, ExportController],
+  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule, CommerceModule],
+  controllers: [TenantController, ExportController],
   providers: [
     // Optional: only tenant provisioning talks to Keycloak. ERP_KEYCLOAK_SECRET is the
     // confidential client's secret (dev: KC_PLATFORM_CORE_SECRET in dev/.env).
@@ -68,9 +64,6 @@ class CacheModule {}
     },
     TenantService,
     ProvisioningService,
-    UnassignedService,
-    PackService,
-    SubscriptionService,
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
     { provide: APP_FILTER, useClass: AppErrorFilter },
   ],

@@ -4,7 +4,7 @@ import type { ErpContext } from '@erp/contracts';
 import { currentContext, exportTenant, TenantConnectionProvider } from '@erp/nest-platform';
 import type { Response } from 'express';
 import { apiError } from '../shared/errors';
-import { adminFor } from '../tenant/tenant.controller';
+import { adminFor } from '../shared/admin-for';
 import { requirePlatformRole } from '../shared/platform-role';
 
 // Streams the per-tenant export (exportTenant). Storage and the emailed link at soft-delete

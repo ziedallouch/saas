@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
-import type { ErpContext } from '@erp/contracts';
 import { TenantStatus } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { apiError, parse } from '../shared/errors';
+import { adminFor } from '../shared/admin-for';
+import { parse } from '../shared/errors';
 import { ProvisioningService } from './provisioning.service';
 import { TenantService } from './tenant.service';
 
@@ -12,15 +12,6 @@ const SetStatus = z.object({ status: TenantStatus }).strict();
 const Email = z.string().trim().toLowerCase().email().max(254);
 const AdminUser = z.object({ email: Email }).strict();
 const Provision = CreateTenant.extend({ packVersionId: z.string().uuid(), adminEmail: Email }).strict();
-
-/** Admin routes act on exactly the tenant the gateway put in the envelope — never another. */
-export function adminFor(id: string): ErpContext {
-  const ctx = currentContext();
-  if (!ctx.platform || ctx.platform.actingOnTenantId !== id) {
-    throw apiError(403, 'CONTEXT_INVALID', 'admin route requires actingOnTenantId matching the path');
-  }
-  return ctx;
-}
 
 @Controller()
 export class TenantController {

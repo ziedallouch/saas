@@ -2,8 +2,8 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nest
 import { Feature } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { parse } from '../shared/errors';
-import { PackService } from './pack.service';
+import { parse } from '../../../shared/errors';
+import { PACKS, type Packs } from '../application/packs';
 
 const Id = z.string().uuid();
 const CreatePack = z.object({
@@ -17,7 +17,7 @@ const SetPrice = z.object({ price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), c
 
 @Controller('admin')
 export class PackController {
-  constructor(@Inject(PackService) private readonly packs: PackService) {}
+  constructor(@Inject(PACKS) private readonly packs: Packs) {}
 
   @Get('packs')
   list() {

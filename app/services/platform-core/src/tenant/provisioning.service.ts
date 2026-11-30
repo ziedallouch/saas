@@ -1,7 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import type { ErpContext } from '@erp/contracts';
+import { COMMERCE_API, type CommerceApi, type ErpContext, type SubscriptionView } from '@erp/contracts';
 import { apiError, AppError } from '../shared/errors';
-import { type Subscription, SubscriptionService } from '../subscription/subscription.service';
 import { KeycloakAdmin, type TenantAdminRef } from './keycloak-admin';
 import { requirePlatformRole } from '../shared/platform-role';
 import { type Tenant, TenantService } from './tenant.service';
@@ -10,7 +9,7 @@ import { type Tenant, TenantService } from './tenant.service';
 export class ProvisioningService {
   constructor(
     @Inject(TenantService) private readonly tenants: TenantService,
-    @Inject(SubscriptionService) private readonly subscriptions: SubscriptionService,
+    @Inject(COMMERCE_API) private readonly commerce: CommerceApi,
     // null when ERP_KEYCLOAK_URL is unset: provisioning then answers 503, the rest works.
     @Optional() @Inject(KeycloakAdmin) private readonly idp: KeycloakAdmin | null,
   ) {}
@@ -22,7 +21,7 @@ export class ProvisioningService {
    * /admin-user — neither does anything twice.
    */
   async provision(ctx: ErpContext, name: string, packVersionId: string, adminEmail: string):
-      Promise<{ tenant: Tenant; subscription: Subscription; admin: TenantAdminRef }> {
+      Promise<{ tenant: Tenant; subscription: SubscriptionView; admin: TenantAdminRef }> {
     requirePlatformRole(ctx, ['super-admin']);
     const idp = this.requireIdp();
     const tenant = await this.tenants.create(ctx, name);
@@ -33,7 +32,7 @@ export class ProvisioningService {
         throw apiError(e.status, e.code, `tenant ${tenant.id} created; ${what} failed: ${e.message}`);
       }
     };
-    const subscription = await step('subscription', () => this.subscriptions.subscribe(target, packVersionId));
+    const subscription = await step('subscription', () => this.commerce.subscribe(target, packVersionId));
     const admin = await step('tenant-admin user', () => idp.provisionTenantAdmin(tenant.id, adminEmail));
     return { tenant, subscription, admin };
   }
