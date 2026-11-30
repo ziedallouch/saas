@@ -3,7 +3,7 @@ import type { ErpContext } from '@erp/contracts';
 import { asTenant, connect, urls } from '@erp/testing';
 import { Pool, type Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TenantConnectionProvider, TenantContextError } from './tenant-connection';
+import { assertNoOpenTenantTx, TenantConnectionProvider, TenantContextError } from './tenant-connection';
 
 // One connection, so every run() reuses the same physical session, as under PgBouncer.
 const pool = new Pool({ connectionString: urls.app, max: 1 });
@@ -119,6 +119,28 @@ describe('TenantConnectionProvider', () => {
 
     it('refuses a tenant user', async () => {
       await expect(provider.runForNewTenant(ctx(A), randomUUID(), tenantIds)).rejects.toThrow('only platform users create tenants');
+    });
+
+    it('refuses a tenant that already exists, before fn runs', async () => {
+      let ran = false;
+      await expect(provider.runForNewTenant(platform(), A, async () => { ran = true; }))
+        .rejects.toThrow(new TenantContextError(`tenant ${A} already exists`));
+      expect(ran).toBe(false);
+    });
+  });
+
+  describe('nested checkout guard', () => {
+    const nested = 'nested database checkout while a tenant transaction is open';
+
+    it('refuses a tenant transaction opened inside another, and frees the connection', async () => {
+      await expect(provider.run(ctx(A), () => provider.run(ctx(B), tenantIds))).rejects.toThrow(nested);
+      expect(await provider.run(ctx(B), tenantIds)).toEqual([B]); // max: 1, so the outer connection was released
+    });
+
+    it('refuses a pool checkout inside a tenant transaction, but not before or after', async () => {
+      expect(() => assertNoOpenTenantTx()).not.toThrow();
+      await expect(provider.run(ctx(A), async () => assertNoOpenTenantTx())).rejects.toThrow(nested);
+      expect(() => assertNoOpenTenantTx()).not.toThrow();
     });
   });
 

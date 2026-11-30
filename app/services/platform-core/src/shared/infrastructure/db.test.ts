@@ -1,0 +1,37 @@
+import { randomUUID } from 'node:crypto';
+import { TenantConnectionProvider } from '@erp/nest-platform';
+import { urls } from '@erp/testing';
+import { sql } from 'drizzle-orm';
+import { Pool } from 'pg';
+import { afterAll, describe, expect, it } from 'vitest';
+import { dbOf, dbOfPool } from './db';
+
+// max: 2, so a nested checkout would succeed here: only the guard can make it fail.
+const pool = new Pool({ connectionString: urls.app, max: 2 });
+const provider = new TenantConnectionProvider(pool);
+const db = dbOfPool(pool);
+const ctx = {
+  v: 1 as const, requestId: randomUUID(), issuedAt: 0, expiresAt: 1, subject: { userId: 'u', username: 'u' },
+  tenant: { tenantId: randomUUID(), isolationMode: 'shared' as const, status: 'active' as const, features: [], permissions: [], scopes: {} },
+};
+const one = sql`select 1 as one`;
+const nested = 'nested database checkout while a tenant transaction is open';
+
+afterAll(() => pool.end());
+
+describe('dbOfPool', () => {
+  it('reads and opens transactions outside a tenant transaction', async () => {
+    expect((await db.execute(one)).rows).toEqual([{ one: 1 }]);
+    expect(await db.transaction(async (t) => (await t.execute(one)).rows)).toEqual([{ one: 1 }]);
+  });
+
+  it('refuses a pool read or a pool transaction inside a tenant transaction', async () => {
+    await expect(provider.run(ctx, () => db.execute(one))).rejects.toThrow(nested);
+    await expect(provider.run(ctx, () => db.transaction(async () => undefined))).rejects.toThrow(nested);
+  });
+
+  it('still reads on the tenant transaction itself', async () => {
+    const rows = await provider.run(ctx, async (c) => (await dbOf(c as never).execute(one)).rows);
+    expect(rows).toEqual([{ one: 1 }]);
+  });
+});

@@ -1,4 +1,5 @@
 import type { ErpContext } from '@erp/contracts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 
 // The tenant resolution layer (Server_Architecture §2.2, TenantConnectionProvider).
@@ -14,6 +15,15 @@ import type { Pool, PoolClient } from 'pg';
 // first Nest service (with ErpContextMiddleware) exists.
 
 export class TenantContextError extends Error {}
+
+// Set for as long as a tenant transaction holds its pool connection. Checking out a second
+// connection from the same pool while holding one deadlocks it under load (MODULE_CONTRACT §0).
+const openTenantTx = new AsyncLocalStorage<true>();
+
+/** Throws when called inside an open tenant transaction: call it before any pool checkout. */
+export function assertNoOpenTenantTx(): void {
+  if (openTenantTx.getStore()) throw new Error('nested database checkout while a tenant transaction is open');
+}
 
 export class TenantConnectionProvider {
   /** shared: a pool that connects as erp_app, never as the schema owner. */
@@ -32,7 +42,7 @@ export class TenantConnectionProvider {
 
   /**
    * The one transaction for a tenant that does not exist yet: a platform user creates it,
-   * logged like any admin access, with no "tenant exists" check. fn inserts the tenant row.
+   * logged like any admin access. Refused when the tenant row already exists. fn inserts it.
    */
   async runForNewTenant<T>(ctx: ErpContext, tenantId: string, fn: (db: PoolClient) => Promise<T>): Promise<T> {
     if (!ctx.platform) throw new TenantContextError('only platform users create tenants');
@@ -40,6 +50,11 @@ export class TenantConnectionProvider {
   }
 
   private async transaction<T>(ctx: ErpContext, tenantId: string, exists: boolean, fn: (db: PoolClient) => Promise<T>, snapshot = false) {
+    assertNoOpenTenantTx();
+    return openTenantTx.run(true, () => this.checkedOut(ctx, tenantId, exists, fn, snapshot));
+  }
+
+  private async checkedOut<T>(ctx: ErpContext, tenantId: string, exists: boolean, fn: (db: PoolClient) => Promise<T>, snapshot: boolean) {
     const db = await this.shared.connect();
     try {
       if (ctx.platform) {
@@ -58,6 +73,9 @@ export class TenantConnectionProvider {
         if (rows[0]?.isolation_mode !== 'shared') {
           throw new TenantContextError(`tenant ${tenantId} is unknown or not shared`);
         }
+      } else if (!exists && (await db.query('SELECT 1 FROM platform.tenant')).rowCount) {
+        // runForNewTenant skips the isolation_mode check above, so it may only ever create.
+        throw new TenantContextError(`tenant ${tenantId} already exists`);
       }
       const out = await fn(db);
       await db.query('COMMIT');
