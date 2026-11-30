@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { connect, urls } from '@erp/testing';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ManifestError, syncManifest } from './manifest-sync';
+import { ManifestError } from '../modules/catalog/domain/manifest';
+import { syncManifestOn as syncManifest } from '../modules/catalog/infrastructure/catalog.repository.drizzle';
 
 // As erp_migrator, the role the deploy step runs as. Each test is rolled back.
 let db: Client;

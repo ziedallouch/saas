@@ -1,6 +1,6 @@
-import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
-import type { ErpContext, ErrorCode } from '@erp/contracts';
-import { apiError } from '../shared/errors';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import type { ErpContext } from '@erp/contracts';
+import { apiError, AppError } from '../shared/errors';
 import { type Subscription, SubscriptionService } from '../subscription/subscription.service';
 import { KeycloakAdmin, type TenantAdminRef } from './keycloak-admin';
 import { requirePlatformRole } from '../shared/platform-role';
@@ -29,9 +29,8 @@ export class ProvisioningService {
     const target = { ...ctx, platform: { ...ctx.platform!, actingOnTenantId: tenant.id } };
     const step = async <T>(what: string, fn: () => Promise<T>) => {
       try { return await fn(); } catch (e) {
-        if (!(e instanceof HttpException)) throw e;
-        const { error } = e.getResponse() as { error: { code: ErrorCode; message: string } };
-        throw apiError(e.getStatus(), error.code, `tenant ${tenant.id} created; ${what} failed: ${error.message}`);
+        if (!(e instanceof AppError)) throw e;
+        throw apiError(e.status, e.code, `tenant ${tenant.id} created; ${what} failed: ${e.message}`);
       }
     };
     const subscription = await step('subscription', () => this.subscriptions.subscribe(target, packVersionId));

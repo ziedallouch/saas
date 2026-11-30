@@ -1,6 +1,5 @@
-import { HttpException } from '@nestjs/common';
 import { PlatformRole } from '@erp/contracts';
-import { apiError } from '../shared/errors';
+import { apiError, AppError } from '../shared/errors';
 
 // Keycloak is a pure IdP (Task_Plan decisions): platform-core only creates the tenant's group
 // and its first tenant-admin there. Nothing commercial is ever written to Keycloak.
@@ -62,7 +61,7 @@ export class KeycloakAdmin {
     const res = await api(`/groups/${parent.id}/children`, {
       method: 'POST',
       body: JSON.stringify({ name: tenantId, attributes: { tenant_id: [tenantId] } }),
-    }).catch((e) => { if (e instanceof HttpException && e.getStatus() === 409) return null; throw e; });
+    }).catch((e) => { if (e instanceof AppError && e.status === 409) return null; throw e; });
     if (res) return idFrom(res);
     return (await (await api(`/group-by-path/tenants/${tenantId}`)).json()).id;
   }

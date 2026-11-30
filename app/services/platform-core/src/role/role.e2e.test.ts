@@ -4,7 +4,7 @@ import { asTenant, connect, urls } from '@erp/testing';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, envelope, platform, REDIS_URL, startApp } from '../e2e-harness';
-import { syncManifest } from '../catalog/manifest-sync';
+import { syncManifestOn as syncManifest } from '../modules/catalog/infrastructure/catalog.repository.drizzle';
 import { createRedis } from '../shared/entitlement-cache';
 
 startApp();

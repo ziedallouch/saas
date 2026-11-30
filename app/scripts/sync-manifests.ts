@@ -6,7 +6,8 @@
 // deploy fails with the reason.
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import { ManifestError, syncManifest } from '../services/platform-core/src/catalog/manifest-sync';
+import { ManifestError } from '../services/platform-core/src/modules/catalog/domain/manifest';
+import { syncManifestOn } from '../services/platform-core/src/modules/catalog/infrastructure/catalog.repository.drizzle';
 
 const files = process.argv.slice(2).filter((a) => a !== '--');
 if (!process.env.DATABASE_URL || !files.length) {
@@ -20,7 +21,7 @@ try {
   for (const file of files) {
     await db.query('BEGIN');
     try {
-      const report = await syncManifest(db, JSON.parse(readFileSync(file, 'utf8')));
+      const report = await syncManifestOn(db, JSON.parse(readFileSync(file, 'utf8')));
       await db.query('COMMIT');
       console.log(`${file}: ${JSON.stringify(report)}`);
     } catch (e) {

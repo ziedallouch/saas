@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { connect, urls } from '@erp/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { call, envelope, platform, startApp } from '../e2e-harness';
-import { syncManifest } from './manifest-sync';
+import { syncManifestOn as syncManifest } from '../modules/catalog/infrastructure/catalog.repository.drizzle';
 
 startApp();
 

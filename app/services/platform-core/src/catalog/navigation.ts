@@ -24,7 +24,7 @@ export class NavigationService {
   async forCaller(ctx: ErpContext): Promise<Navigation> {
     const tenant = ctx.tenant;
     if (!tenant) throw apiError(403, 'PERMISSION_DENIED', 'the tenant menu needs a tenant context');
-    // Global catalog tables: read from the pool, like CatalogService.
+    // Global catalog tables: read from the pool, like the catalog module.
     const { rows } = await this.db.query(`
       SELECT m.code AS module, m.name AS "moduleLabel", n.code, n.label, n.route, n.permission, f.code AS feature
       FROM platform.navigation_item n

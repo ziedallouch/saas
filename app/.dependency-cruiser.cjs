@@ -9,9 +9,9 @@ module.exports = {
   forbidden: [
     {
       name: 'domain-pure',
-      comment: 'domain imports only its own domain/ and @erp/contracts',
+      comment: 'domain imports only its own domain/ and @erp/contracts (its tests may import vitest)',
       severity: 'error',
-      from: { path: `${M}domain/` },
+      from: { path: `${M}domain/`, pathNot: '[.]test[.]ts$' },
       to: { pathNot: ['services/platform-core/src/modules/$1/domain/', CONTRACTS] },
     },
     {

@@ -1,13 +1,13 @@
-import { Inject, MiddlewareConsumer, Module, NestModule, OnApplicationShutdown } from '@nestjs/common';
+import { Global, Inject, MiddlewareConsumer, Module, NestModule, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { ACCESS_AUDIT, erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
-import { CatalogController } from './catalog/catalog.controller';
-import { CatalogService } from './catalog/catalog.service';
 import { NavigationController, NavigationService } from './catalog/navigation';
+import { UnassignedController, UnassignedService } from './catalog/unassigned';
+import { CatalogModule } from './modules/catalog/catalog.module';
 import { createRedis, EntitlementCache } from './shared/entitlement-cache';
-import { TenantContextErrorFilter } from './shared/errors';
+import { AppErrorFilter, TenantContextErrorFilter } from './shared/infrastructure/error-filters';
 import { ExportController } from './export/export.controller';
 import { securityAudit } from './security-audit';
 import { PackController } from './pack/pack.controller';
@@ -29,11 +29,19 @@ function env(name: string): string {
   return v;
 }
 
+// The erp_app pool, visible to every module (global catalog and pack tables read from it).
+@Global()
 @Module({
-  controllers: [TenantController, CatalogController, PackController, SubscriptionController, PermissionController, RoleController, NavigationController, ExportController],
+  // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
+  providers: [{ provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) }],
+  exports: [Pool],
+})
+class DatabaseModule {}
+
+@Module({
+  imports: [DatabaseModule, CatalogModule],
+  controllers: [TenantController, UnassignedController, PackController, SubscriptionController, PermissionController, RoleController, NavigationController, ExportController],
   providers: [
-    // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
-    { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
     { provide: TenantConnectionProvider, useFactory: (p: Pool) => new TenantConnectionProvider(p), inject: [Pool] },
     // Where @RequirePermission records denials (Documentation §10).
     { provide: ACCESS_AUDIT, useFactory: securityAudit, inject: [TenantConnectionProvider] },
@@ -51,13 +59,14 @@ function env(name: string): string {
     },
     TenantService,
     ProvisioningService,
-    CatalogService,
+    UnassignedService,
     NavigationService,
     PackService,
     SubscriptionService,
     PermissionService,
     RoleService,
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
+    { provide: APP_FILTER, useClass: AppErrorFilter },
   ],
 })
 export class AppModule implements NestModule, OnApplicationShutdown {
