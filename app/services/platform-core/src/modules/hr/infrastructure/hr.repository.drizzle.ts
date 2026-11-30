@@ -94,6 +94,7 @@ export class DrizzleHrRepository implements HrRepository {
     if (!isEmpty(e)) await mapped(dbOf(tx).update(employee).set(e).where(eq(employee.id, id)));
   }
 
+  // shortcut: loads and locks the whole reporting map; move to a recursive CTE walk if a tenant reaches tens of thousands of employees.
   async lockReportingLines(tx: TxHandle) {
     const rows = await dbOf(tx).select({ id: employee.id, manager: employee.managerId }).from(employee).for('update');
     return new Map(rows.map((r) => [r.id, r.manager]));
