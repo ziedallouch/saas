@@ -17,13 +17,13 @@ const ALL = ['hr.employee.read', 'hr.employee.write', 'hr.department.read', 'hr.
 const newTenant = async () => (await call('POST', '/admin/tenants', platform(['super-admin']), { name: 'HR e2e' })).body.id as string;
 
 /** A tenant user as the gateway would mint them; features and scopes are given, not resolved. */
-const user = (tenantId: string, o: { scope?: Scope; permissions?: string[]; features?: string[]; userId?: string; departmentId?: string } = {}) => {
+const user = (tenantId: string, o: { scope?: Scope; permissions?: string[]; features?: string[]; userId?: string; departmentId?: string; employeeId?: string } = {}) => {
   const permissions = o.permissions ?? ALL;
   return envelope({
     subject: { userId: o.userId ?? randomUUID(), username: 'u' },
     tenant: {
       tenantId, isolationMode: 'shared', status: 'active', features: o.features ?? ['hr.employee'], permissions,
-      scopes: Object.fromEntries(permissions.map((p) => [p, o.scope ?? 'tenant'])), departmentId: o.departmentId,
+      scopes: Object.fromEntries(permissions.map((p) => [p, o.scope ?? 'tenant'])), departmentId: o.departmentId, employeeId: o.employeeId,
     },
   });
 };
@@ -96,7 +96,7 @@ describe('HR rules over HTTP', () => {
     expect((await call('DELETE', `/hr/departments/${empty.id}`, admin)).status).toBe(204);
   });
 
-  it('department scope: outside the subtree is 404; a write landing outside it is 403', async () => {
+  it('department scope: outside the subtree is 404; pointing outside it reads as not found (400)', async () => {
     const t = await newTenant();
     const admin = user(t);
     const root = (await call('POST', '/hr/departments', admin, { name: 'Company' })).body;
@@ -110,8 +110,15 @@ describe('HR rules over HTTP', () => {
     expect((await call('GET', `/hr/employees/${inB.id}`, lead)).status).toBe(404);
     expect((await call('PATCH', `/hr/employees/${inB.id}`, lead, { jobTitle: 'x' })).status).toBe(404);
     expect((await call('GET', `/hr/employees/${inB.id}/contracts`, lead)).status).toBe(404);
-    expect((await call('PATCH', `/hr/employees/${inA.id}`, lead, { departmentId: b.id })).body.error.code).toBe('PERMISSION_DENIED');
-    expect((await call('POST', '/hr/employees', lead, person(b.id))).status).toBe(403);
+    const moved = await call('PATCH', `/hr/employees/${inA.id}`, lead, { departmentId: b.id });
+    expect(moved).toMatchObject({ status: 400, body: { error: { message: 'department not found' } } });
+    expect((await call('POST', '/hr/employees', lead, person(b.id))).body.error.message).toBe('department not found');
+    // Manager outside the write scope: the same answer as an id that does not exist.
+    for (const managerId of [inB.id, randomUUID()]) {
+      expect(await call('PATCH', `/hr/employees/${inA.id}`, lead, { managerId })).toMatchObject({ status: 400, body: { error: { message: 'manager not found' } } });
+      expect((await call('POST', '/hr/employees', lead, person(a.id, { managerId }))).body.error.message).toBe('manager not found');
+    }
+    expect((await call('PATCH', `/hr/employees/${inB.id}`, admin, { managerId: inA.id })).status).toBe(200); // tenant scope: anyone
     expect((await call('GET', `/hr/employees/${inA.id}`, admin)).body.departmentId).toBe(a.id); // rolled back
     expect((await call('GET', '/hr/departments', lead)).body.map((d: { name: string }) => d.name)).toEqual(['A']);
   });
@@ -149,5 +156,41 @@ describe('HR rules over HTTP', () => {
     await redis.mset(key, 'stale', permissionsKey(t, next), 'stale');
     await call('PATCH', `/hr/employees/${emp.id}`, admin, { userId: next });
     expect([await redis.exists(key), await redis.exists(permissionsKey(t, next))]).toEqual([0, 0]);
+  });
+
+  it('a department-scoped writer cannot move their scope root, nor create at the top or outside the subtree', async () => {
+    const t = await newTenant();
+    const admin = user(t);
+    const root = (await call('POST', '/hr/departments', admin, { name: 'Company' })).body;
+    const a = (await call('POST', '/hr/departments', admin, { name: 'A', parentId: root.id })).body;
+    const a1 = (await call('POST', '/hr/departments', admin, { name: 'A1', parentId: a.id })).body;
+    const b = (await call('POST', '/hr/departments', admin, { name: 'B', parentId: root.id })).body;
+    const lead = user(t, { scope: 'department', departmentId: a.id });
+
+    expect(await call('PATCH', `/hr/departments/${a.id}`, lead, { parentId: b.id })).toMatchObject({ status: 400, body: { error: { message: 'parent department not found' } } });
+    expect((await call('PATCH', `/hr/departments/${a.id}`, lead, { parentId: null })).body.error.code).toBe('PERMISSION_DENIED');
+    expect((await call('PATCH', `/hr/departments/${a1.id}`, lead, { parentId: b.id })).status).toBe(400);
+    expect((await call('POST', '/hr/departments', lead, { name: 'Top' })).status).toBe(403);
+    expect((await call('POST', '/hr/departments', lead, { name: 'Under B', parentId: b.id })).status).toBe(400);
+    expect((await call('POST', '/hr/departments', lead, { name: 'A2', parentId: a.id })).status).toBe(201);
+    expect((await call('GET', `/hr/departments`, admin)).body.find((d: { id: string }) => d.id === a.id).parentId).toBe(root.id);
+    expect((await call('PATCH', `/hr/departments/${a1.id}`, admin, { parentId: null })).status).toBe(200); // tenant scope may
+  });
+
+  it('a self-scoped writer edits their own record but cannot change what decides their scope', async () => {
+    const t = await newTenant();
+    const admin = user(t);
+    const [d1, d2] = [(await call('POST', '/hr/departments', admin, { name: 'D1' })).body, (await call('POST', '/hr/departments', admin, { name: 'D2' })).body];
+    const boss = (await call('POST', '/hr/employees', admin, person(d2.id))).body;
+    const login = randomUUID();
+    const me = (await call('POST', '/hr/employees', admin, person(d1.id, { userId: login }))).body;
+    const self = user(t, { scope: 'self', userId: login, employeeId: me.id, departmentId: d1.id });
+
+    for (const change of [{ departmentId: d2.id }, { userId: randomUUID() }, { status: 'left', leftOn: '2026-06-30' }, { managerId: boss.id }]) {
+      expect((await call('PATCH', `/hr/employees/${me.id}`, self, change)).body.error.code).toBe('PERMISSION_DENIED');
+    }
+    expect(await call('PATCH', `/hr/employees/${me.id}`, self, { jobTitle: 'Engineer' })).toMatchObject({ status: 200, body: { jobTitle: 'Engineer', departmentId: d1.id } });
+    expect((await call('PATCH', `/hr/employees/${boss.id}`, self, { jobTitle: 'x' })).status).toBe(404);
+    expect((await call('POST', '/hr/employees', self, person(d1.id))).status).toBe(403);
   });
 });

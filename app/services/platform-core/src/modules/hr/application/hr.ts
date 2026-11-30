@@ -32,6 +32,7 @@ export interface Employees {
 }
 export const EMPLOYEES = Symbol('EMPLOYEES');
 
+const SELF_LOCKED = ['departmentId', 'userId', 'status', 'managerId'] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = (what: string) => apiError(404, 'NOT_FOUND', `${what} not found`);
 const outOfScope = (permission: string) => apiError(403, 'PERMISSION_DENIED', `the result would be outside your ${permission} scope`);
@@ -59,14 +60,30 @@ export function departments(tenantTx: TenantTx, repo: HrRepository): Departments
     if (!d) throw outOfScope('hr.department.write');
     return d;
   };
+  /**
+   * A new parent must itself be writable, else it reads as not found (leaks nothing); the top level
+   * needs tenant scope. Without this a department-scoped writer could move their own scope root.
+   */
+  const assertParent = async (tx: TxHandle, ctx: ErpContext, parentId: string | null | undefined) => {
+    if (parentId === undefined) return;
+    if (parentId === null) {
+      if (ctx.tenant?.scopes['hr.department.write'] !== 'tenant') throw apiError(403, 'PERMISSION_DENIED', 'a top-level department needs tenant scope on hr.department.write');
+    } else if (!(await repo.departments(tx, write(ctx), parentId)).length) {
+      throw new HrInvalid('parent department not found');
+    }
+  };
 
   return {
     list: (ctx) => run(ctx, (tx) => repo.departments(tx, read(ctx))),
 
-    create: (ctx, d) => run(ctx, async (tx) => stillWritable(tx, ctx, await repo.insertDepartment(tx, d))),
+    create: (ctx, d) => run(ctx, async (tx) => {
+      await assertParent(tx, ctx, d.parentId);
+      return stillWritable(tx, ctx, await repo.insertDepartment(tx, d));
+    }),
 
     update: (ctx, id, d) => run(ctx, async (tx) => {
       await writable(tx, ctx, id);
+      await assertParent(tx, ctx, d.parentId);
       if (d.parentId) assertAcyclic(id, d.parentId, await repo.lockDepartmentTree(tx), 'the department');
       await repo.updateDepartment(tx, id, d);
       return stillWritable(tx, ctx, id);
@@ -93,6 +110,16 @@ export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBu
     if (!e) throw outOfScope('hr.employee.write');
     return e;
   };
+  const writeScope = (ctx: ErpContext) => ctx.tenant?.scopes['hr.employee.write'];
+  /**
+   * The department and manager an employee write points at must be in the caller's write scope
+   * (tenant scope: anyone in the tenant); otherwise the same 400 as a nonexistent id, so nothing leaks.
+   */
+  const assertReferences = async (tx: TxHandle, ctx: ErpContext, e: { departmentId?: string; managerId?: string | null }) => {
+    const w = scope(ctx, 'hr.employee.write');
+    if (e.departmentId && !(await repo.departments(tx, w, e.departmentId)).length) throw new HrInvalid('department not found');
+    if (e.managerId && !(await repo.employees(tx, w, e.managerId)).length) throw new HrInvalid('manager not found');
+  };
   /** PeopleDirectory feeds the gateway's cached permissions: bust whoever's link changed, after commit. */
   const bust = (ctx: ErpContext, ...users: (string | null)[]) =>
     cache.bustPermissions(ctx, [...new Set(users.filter((u): u is string => !!u))]);
@@ -103,7 +130,11 @@ export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBu
     get: (ctx, id) => run(ctx, (tx) => visible(tx, ctx, 'hr.employee.read', id)),
 
     async create(ctx, e) {
-      const made = await run(ctx, async (tx) => stillWritable(tx, ctx, await repo.insertEmployee(tx, e)));
+      if (writeScope(ctx) === 'self') throw outOfScope('hr.employee.write'); // a new employee is never the caller
+      const made = await run(ctx, async (tx) => {
+        await assertReferences(tx, ctx, e);
+        return stillWritable(tx, ctx, await repo.insertEmployee(tx, e));
+      });
       await bust(ctx, made.userId);
       return made;
     },
@@ -111,8 +142,14 @@ export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBu
     async update(ctx, id, changes) {
       const { before, after } = await run(ctx, async (tx) => {
         const before = await visible(tx, ctx, 'hr.employee.write', id);
+        // Under self scope these would widen the caller's own scope (PeopleDirectory reads them).
+        const locked = SELF_LOCKED.filter((k) => changes[k] !== undefined);
+        if (writeScope(ctx) === 'self' && locked.length) {
+          throw apiError(403, 'PERMISSION_DENIED', `self scope on hr.employee.write cannot change ${locked.join(', ')}`);
+        }
         assertEmployment({ ...before, ...changes });
-        if (changes.managerId && changes.managerId !== before.managerId) {
+        await assertReferences(tx, ctx, changes);
+        if (changes.managerId) {
           assertAcyclic(id, changes.managerId, await repo.lockReportingLines(tx), 'the employee');
         }
         await repo.updateEmployee(tx, id, changes);
