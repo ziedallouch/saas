@@ -1,5 +1,6 @@
 import { bootstrapPortal } from '@/bootstrap';
 import { AppLayout } from '@/layout/components/app.layout';
+import { tenantMenu } from './module-menu';
 
 // Tenant portal and the ERP itself (client erp-tenant-portal): my subscription, users, roles, modules.
 bootstrapPortal({
@@ -17,13 +18,9 @@ bootstrapPortal({
             ]
         }
     ],
-    menu: [{ label: 'Workspace', icon: 'pi pi-home', path: '/', items: [
+    // Module sections (HR, …) come from the manifests' navigation, filtered per user by GET /me/navigation.
+    menu: tenantMenu([{ label: 'Workspace', icon: 'pi pi-home', path: '/', items: [
                 { label: 'Home', icon: 'pi pi-fw pi-home', routerLink: ['/'] },
                 { label: 'My subscription', icon: 'pi pi-fw pi-id-card', routerLink: ['/my-subscription'] }
-            ] },
-           // shortcut: a static menu; the manifest's navigation (locked when not entitled, hidden without the permission) is not read yet.
-           { label: 'Human resources', icon: 'pi pi-users', path: '/hr', items: [
-                { label: 'Employees', icon: 'pi pi-fw pi-users', routerLink: ['/hr/employees'] },
-                { label: 'Departments', icon: 'pi pi-fw pi-sitemap', routerLink: ['/hr/departments'] }
-            ] }]
+            ] }])
 });
