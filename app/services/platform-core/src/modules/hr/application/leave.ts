@@ -114,7 +114,9 @@ export function leave(tenantTx: TenantTx, hr: HrRepository, repo: LeaveRepositor
     decide: (ctx, id, to, note) => run(ctx, async (tx) => {
       const self = await me(tx, ctx);
       const r = await readable(tx, ctx, self, id);
-      if (r.employeeId === self) throw denied('you cannot decide your own leave request');
+      // Own record whatever its status: `self` is null for someone who left, which would let them approve their own request.
+      const own = UUID.test(ctx.subject.userId) ? (await hr.employeeByUser(tx, ctx.subject.userId))?.id : undefined;
+      if (r.employeeId === self || r.employeeId === own) throw denied('you cannot decide your own leave request');
       if (!mayDecide(r, self) || !UUID.test(ctx.subject.userId)) throw denied('only the employee\'s manager or hr.leave.approve over them decides');
       return transition(tx, ctx, self, r, to, { by: ctx.subject.userId, note });
     }),

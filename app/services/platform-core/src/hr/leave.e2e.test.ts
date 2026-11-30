@@ -44,6 +44,8 @@ describe('hr.leave over HTTP', () => {
     expect((await call('PATCH', `/hr/leave/types/${type.body.id}`, admin, { annualDays: 22.5 })).body.annualDays).toBe(22.5);
 
     const asAda = user(t, { userId: adaLogin, employeeId: ada.id, departmentId: dept.id, scope: 'self', permissions: ['hr.leave.read', 'hr.leave.write'] });
+    // A date that does not exist is a 400, not a database error.
+    expect((await call('POST', '/hr/leave/requests', asAda, { leaveTypeId: type.body.id, startDate: '2027-02-30', endDate: '2027-03-03' })).status).toBe(400);
     const made = await call('POST', '/hr/leave/requests', asAda, { leaveTypeId: type.body.id, startDate: '2027-03-01', endDate: '2027-03-03', reason: 'trip' });
     expect(made).toMatchObject({ status: 201 });
     expect(Object.keys(made.body).sort()).toEqual([

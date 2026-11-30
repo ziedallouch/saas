@@ -5,7 +5,8 @@ import { parse } from '../../../shared/errors';
 import { DEPARTMENTS, type Departments, EMPLOYEES, type Employees } from '../application/hr';
 
 export const Id = z.string().uuid();
-export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)), 'invalid date');
+export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)// Round trip, not Date.parse alone: V8 accepts 2025-02-30 and rolls it into March.
+  .refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d, 'invalid date');
 export const Name = z.string().trim().min(1).max(200);
 export const atLeastOne = (o: object) => Object.keys(o).length > 0;
 

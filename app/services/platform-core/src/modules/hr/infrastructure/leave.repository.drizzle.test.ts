@@ -155,6 +155,13 @@ describe('decisions', () => {
     const hrOwn = await ask('hr', { leaveTypeId: t.sick, ...week(7) }, ALL);
     expect(hrOwn.canDecide).toBe(false);
     expect(await status(app.decide(as('hr', ALL), hrOwn.id, 'approved', null))).toBe(403);
+    // Still their own after they leave, when their record no longer counts as "me".
+    await run(A, (tx) => hr.updateEmployee(tx, e.hr, { status: 'left', leftOn: '2026-11-30' }));
+    try {
+      expect(await status(app.decide(as('hr', ALL), hrOwn.id, 'approved', null))).toBe(403);
+    } finally {
+      await run(A, (tx) => hr.updateEmployee(tx, e.hr, { status: 'active', leftOn: null }));
+    }
     // The boss manages mgr: the relationship decides it.
     expect((await app.decide(as('boss', {}), own.id, 'rejected', 'no')).status).toBe('rejected');
   });
