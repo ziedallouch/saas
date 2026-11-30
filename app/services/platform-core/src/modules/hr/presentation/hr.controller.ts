@@ -4,10 +4,10 @@ import { z } from 'zod';
 import { parse } from '../../../shared/errors';
 import { DEPARTMENTS, type Departments, EMPLOYEES, type Employees } from '../application/hr';
 
-const Id = z.string().uuid();
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)), 'invalid date');
-const Name = z.string().trim().min(1).max(200);
-const atLeastOne = (o: object) => Object.keys(o).length > 0;
+export const Id = z.string().uuid();
+export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)), 'invalid date');
+export const Name = z.string().trim().min(1).max(200);
+export const atLeastOne = (o: object) => Object.keys(o).length > 0;
 
 const NewDepartment = z.object({ name: Name, parentId: Id.nullable().default(null) }).strict();
 const DepartmentChanges = z.object({ name: Name, parentId: Id.nullable() }).partial().strict().refine(atLeastOne, 'nothing to change');

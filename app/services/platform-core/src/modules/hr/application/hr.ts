@@ -33,12 +33,12 @@ export interface Employees {
 export const EMPLOYEES = Symbol('EMPLOYEES');
 
 const SELF_LOCKED = ['departmentId', 'userId', 'status', 'managerId'] as const;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const notFound = (what: string) => apiError(404, 'NOT_FOUND', `${what} not found`);
-const outOfScope = (permission: string) => apiError(403, 'PERMISSION_DENIED', `the result would be outside your ${permission} scope`);
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const notFound = (what: string) => apiError(404, 'NOT_FOUND', `${what} not found`);
+export const outOfScope = (permission: string) => apiError(403, 'PERMISSION_DENIED', `the result would be outside your ${permission} scope`);
 
 /** Runs a tenant transaction; a domain refusal leaves as 409 or 400 with the rule's message. */
-const runner = (tenantTx: TenantTx) => <T>(ctx: ErpContext, fn: (tx: TxHandle) => Promise<T>): Promise<T> =>
+export const runner = (tenantTx: TenantTx) => <T>(ctx: ErpContext, fn: (tx: TxHandle) => Promise<T>): Promise<T> =>
   tenantTx.run(ctx, fn).catch((e) => {
     if (e instanceof HrConflict) throw apiError(409, 'CONFLICT', e.message);
     if (e instanceof HrInvalid) throw apiError(400, 'INVALID_REQUEST', e.message);

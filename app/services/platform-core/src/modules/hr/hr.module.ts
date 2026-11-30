@@ -4,19 +4,26 @@ import { CACHE_BUSTER } from '../../shared/cache-buster';
 import { TENANT_TX } from '../../shared/tenant-tx';
 import { DEPARTMENTS, departments, EMPLOYEES, employees, peopleDirectory } from './application/hr';
 import { HR_REPOSITORY } from './application/hr.repository';
+import { LEAVE, leave } from './application/leave';
+import { LEAVE_REPOSITORY } from './application/leave.repository';
 import { DrizzleHrRepository } from './infrastructure/hr.repository.drizzle';
+import { DrizzleLeaveRepository } from './infrastructure/leave.repository.drizzle';
 import { DepartmentController, EmployeeController } from './presentation/hr.controller';
+import { LeaveController } from './presentation/leave.controller';
 
-// Human resources, slice 1: feature hr.employee (departments, employees, contracts, reporting lines).
+// Human resources. Slice 1: feature hr.employee (departments, employees, contracts, reporting lines).
+// Slice 2: feature hr.leave (leave types, requests, decisions, balances).
 // Global so that PEOPLE_DIRECTORY reaches access, which may not import this folder: access fills
 // the caller's employeeId/departmentId from it, and works without it when HR is not composed.
 @Global()
 @Module({
-  controllers: [DepartmentController, EmployeeController],
+  controllers: [DepartmentController, EmployeeController, LeaveController],
   providers: [
     { provide: HR_REPOSITORY, useValue: new DrizzleHrRepository() },
     { provide: DEPARTMENTS, useFactory: departments, inject: [TENANT_TX, HR_REPOSITORY] },
     { provide: EMPLOYEES, useFactory: employees, inject: [TENANT_TX, HR_REPOSITORY, CACHE_BUSTER] },
+    { provide: LEAVE_REPOSITORY, useValue: new DrizzleLeaveRepository() },
+    { provide: LEAVE, useFactory: leave, inject: [TENANT_TX, HR_REPOSITORY, LEAVE_REPOSITORY] },
     { provide: PEOPLE_DIRECTORY, useFactory: peopleDirectory, inject: [HR_REPOSITORY] },
   ],
   exports: [PEOPLE_DIRECTORY],

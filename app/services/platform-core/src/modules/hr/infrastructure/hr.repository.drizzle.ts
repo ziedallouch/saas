@@ -11,7 +11,7 @@ import { contract, department, employee } from './schema';
 
 const currentTenant = sql`current_setting('app.tenant_id')::uuid`;
 const tree = { table: department, id: department.id, parent: department.parentId };
-const employeeTarget: ScopeTarget = { employee: employee.id, department: employee.departmentId, departments: tree };
+export const employeeTarget: ScopeTarget = { employee: employee.id, department: employee.departmentId, departments: tree };
 // A department has no owner, so `self` scope on hr.department.* matches nothing (fail closed).
 const departmentTarget: ScopeTarget = { employee: department.id, department: department.id, departments: tree };
 
