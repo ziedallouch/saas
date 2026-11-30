@@ -450,3 +450,25 @@ rolled-back test; synced into the local catalog on 2026-11-30 (acme (dev) moved 
 applied to the local dev DB. Not done: leave, attendance, approval chains, documents (the export cannot carry bytea
 yet), pagination. Portal: main app `/hr/employees` (table, create/edit, mark as left, contracts dialog, CSV export) and `/hr/departments` (tree path, create/edit/delete), on Freya's CRUD page, `projects/main/src/pages/hr/`; write buttons shown only with the write permission; checked in the browser as an HR Manager (create, edit, contract refused then added, 375px width). The module sections of the main menu come from `GET /me/navigation` (`projects/main/src/module-menu.ts`): no permission → absent, not in the pack → a lock item leading to My subscription; checked in the browser for all three cases. `APP_MENU` now also takes a signal. Suite: 254 tests, all passing after the review fixes. `subscription.e2e.test.ts` sometimes
 hits its 5 s timeout under full-suite load; it failed that way before this work too and passes alone.
+
+**Update 2026-12-01 (HR slice 2, branch `hr-module`):** feature `hr.leave`. Migration `app/migrations/hr/0002_leave.sql`:
+`hr.leave_type` (name unique per tenant, `paid`, `annual_days` NULL = no balance kept) and `hr.leave_request` (employee,
+type, dates within one calendar year, working `days`, status `pending|approved|rejected|cancelled`, decision by login
+`sub` + time + note); RLS forced, composite FKs. A cancelled request keeps the decision it had (who approved leave that
+was later cancelled); pending never has one. Code: `modules/hr/{domain,application,infrastructure,presentation}/leave*.ts`.
+Routes under `/hr/leave` (feature `hr.leave` on all): `GET/POST types`, `PATCH types/:id` (create/update need
+`hr.leave.approve` at **tenant** scope, else 403; no delete), `GET requests`, `POST requests`,
+`POST requests/:id/approve|reject|cancel`, `GET balances?employeeId=&year=`. Rules: days = Monday–Friday count (no public
+holidays: a `shortcut:`), zero → 400; crosses a year → 400; overlaps a pending/approved request → 409; employee left → 409;
+beyond the balance (allowance − approved − pending, per type with `annual_days`, per year) → 409; the employee row is
+locked (FOR NO KEY UPDATE) so two concurrent requests cannot both pass. Access is over the request's employee:
+`hr.leave.read|write|approve` scope through `scopeFilter`, plus one relationship: the employee's direct manager (their
+own active record, looked up fresh in the transaction, not from the cached context) reads and decides without any
+permission. So `GET requests`, `GET balances` and approve/reject declare no `@RequirePermission`; the application filters
+and fails closed. Nobody decides their own request (403); not readable → 404; readable but not allowed → 403. Nav item
+`leave` added to the manifest and synced into the local catalog; `0002` applied to the local dev DB; `hr.leave` was
+already in pack `dev_hr`. Tests: `domain/leave.test.ts`, `infrastructure/leave.repository.drizzle.test.ts` (use cases on
+the real DB: cross-tenant, overlap, balance, manager approval, own request, concurrency — fails if the lock is removed),
+`src/hr/leave.e2e.test.ts` (guards and JSON shapes). Suite: 272 tests, all passing. Not done: half days, public holidays
+and work patterns, carry-over between years, accrual, approval chains beyond the direct manager (or a delegate while the
+manager is away), notifications, pagination; "today" for cancelling approved leave is UTC, not the tenant's time zone.
