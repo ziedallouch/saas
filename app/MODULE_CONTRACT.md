@@ -19,16 +19,28 @@ A module is a folder under `services/platform-core/src/modules/<name>/` with fou
 Its public interface (the `*Api` type and its injection token) lives in `@erp/contracts/src/modules`. Another module
 calls it through the token, never by importing the module's files. The module is `@Global()` and exports the token;
 `AppModule` composes them. Raw SQL is allowed only where `app/architecture/no-sql.ts` lists it. Never hold a tenant
-connection (an open `TenantTx`) while checking out another pool connection: with a small pool that deadlocks. The
-architecture tests (`architecture/architecture.test.ts`, part of `npm test`) enforce the structure. The sections
-below cover what a business module (HR) adds on top.
+connection (an open `TenantTx`) while checking out another pool connection: with a small pool that deadlocks.
+`TenantConnectionProvider` enforces it: a second tenant transaction, or a `dbOfPool` read or transaction, inside an
+open one throws `nested database checkout while a tenant transaction is open`. The architecture tests
+(`architecture/architecture.test.ts`, part of `npm test`) enforce the structure.
+
+Adding a module `<m>`:
+
+1. Create `services/platform-core/src/modules/<m>/` with the layers above and `<m>.module.ts`; register `<M>Module`
+   in the `imports` of `AppModule` (`services/platform-core/src/app.module.ts`).
+2. Define its tables with `pgSchema('<m>').table(...)`, never in schema `platform` (whose tables the platform modules own).
+3. Add `<m>: '<m>'` to `SCHEMA_OWNERS` in `architecture/architecture.test.ts`: until then the ownership test fails on
+   every table the module defines.
+
+The sections below cover what a business module (HR) adds on top.
 
 ## 1. Manifest — what the module declares
 
-`services/hr/manifest.json`, synced into the catalog at every deploy, after migrations:
+`services/platform-core/src/modules/hr/manifest.json`, next to the module's code, synced into the catalog at every
+deploy, after migrations:
 
 ```bash
-DATABASE_URL=postgres://erp_migrator@…/erp npm run catalog:sync -- services/hr/manifest.json
+DATABASE_URL=postgres://erp_migrator@…/erp npm run catalog:sync -- services/platform-core/src/modules/hr/manifest.json
 ```
 
 ```json

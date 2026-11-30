@@ -426,3 +426,10 @@ unchanged. Suite: 215 tests, all passing; the only pre-existing case removed is 
 `scopeFilter` refused a non-identifier (it now returns a Drizzle fragment). Design:
 `docs/superpowers/specs/2026-11-30-backend-clean-architecture-design.md`. The e2e tests still sit in the old
 folders (`catalog/`, `pack/`, `role/`, `tenant/`, ...) beside the modules.
+
+**Update 2026-11-30 (restructure review fixes):** a pool checkout (`dbOfPool`, or a second tenant transaction)
+inside an open tenant transaction now throws instead of risking a pool deadlock; `runForNewTenant` refuses an id that
+already has a tenant row. Table ownership is checked per `schema.table` across every module file (a new module
+registers its own `pgSchema` in `SCHEMA_OWNERS`); the raw-SQL scan is case-insensitive and also covers `scripts/`.
+`shared/` keeps only framework-free files at its root (`admin-for.ts` moved to `shared/presentation/`,
+`entitlement-cache.ts` to `shared/infrastructure/`). Suite: 229 tests, all passing.

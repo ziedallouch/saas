@@ -1,6 +1,6 @@
 // The manifest migration step (Documentation §7b), run at deploy after `npm run migrate`:
 //
-//   DATABASE_URL=postgres://erp_migrator@…/erp npm run catalog:sync -- services/hr/manifest.json [...]
+//   DATABASE_URL=postgres://erp_migrator@…/erp npm run catalog:sync -- services/platform-core/src/modules/hr/manifest.json [...]
 //
 // One transaction per manifest: a manifest that fails a check changes nothing, and the
 // deploy fails with the reason.
