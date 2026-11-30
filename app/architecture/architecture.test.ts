@@ -60,6 +60,7 @@ async function violations(rule: string, fixture: string): Promise<unknown[]> {
 describe('architecture', () => {
   it('dependency rules hold', async () => expect(await cruise(['services', 'packages'])).toEqual([]));
   it('no raw SQL outside the allowlist', () => expect(scanForSql(['services', 'packages'], [...ALLOW, ...LEGACY])).toEqual([]));
+  it('the legacy list is empty', () => expect(LEGACY).toEqual([]));
   it('each platform table is defined once, by its owner', () => expect(tableOwnershipViolations()).toEqual([]));
   it.each(Object.keys(FIXTURES))('rule %s fires on its fixture', async (rule) => expect(await violations(rule, FIXTURES[rule])).not.toEqual([]));
 });

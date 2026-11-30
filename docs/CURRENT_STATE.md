@@ -414,3 +414,15 @@ and product-admin; the API's 400/403/409 messages are shown as-is. No create-pac
 `zui_check`: payroll without employee → 400 shown; valid save; publish without price → 409 shown; publish after
 pricing via `npm run call` → features leave the unassigned list; New draft copies the features. `zui_check` v1
 (9.00 EUR, published) and its v2 draft are left in the local DB.
+
+**Update 2026-11-30 (backend restructure):** `platform-core` is split into four capability modules under
+`src/modules/` (`tenancy`, `catalog`, `commerce`, `access`), each with domain / application / infrastructure /
+presentation layers. Data access moved from raw SQL to Drizzle (tables in each module's `infrastructure/schema.ts`);
+raw SQL stays only in the allowlist in `app/architecture/no-sql.ts`, whose legacy list is now empty. Cross-module
+calls go through tokens from `@erp/contracts/src/modules` (commerce asks tenancy via `TenancyApi.state`). Errors are
+`AppError` plus one global filter; the entitlement cache is busted through the `CacheBuster` port; the tenant
+transaction is the `TenantTx` port. Architecture tests (`app/architecture/`) run in `npm test`. HTTP behaviour is
+unchanged. Suite: 215 tests, all passing; the only pre-existing case removed is the `scope.test.ts` check that
+`scopeFilter` refused a non-identifier (it now returns a Drizzle fragment). Design:
+`docs/superpowers/specs/2026-11-30-backend-clean-architecture-design.md`. The e2e tests still sit in the old
+folders (`catalog/`, `pack/`, `role/`, `tenant/`, ...) beside the modules.

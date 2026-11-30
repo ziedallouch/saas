@@ -13,7 +13,8 @@ Infrastructure for the cluster this runs on lives at the repo root
 |---|---|
 | `packages/contracts` | `@erp/contracts` — context envelope schema, permission format, error codes |
 | `packages/nest-platform` | `@erp/nest-platform` — `TenantConnectionProvider`, the tenant resolution layer (all tenant data access goes through it); `erpContextMiddleware`, which verifies the gateway's signed envelope; `@RequireFeature` / `@RequirePermission`, the service-side re-checks from the envelope; `scopeFilter()`, the self/department/tenant predicate added to queries alongside RLS; `exportTenant()`, the per-tenant NDJSON dump |
-| `services/platform-core` | `erp-platform-core` NestJS service — Tenant, Catalog (read-only), Pack, Subscription, Permission and Role modules. Needs `ERP_DATABASE_URL` (as `erp_app`), `ERP_CTX_SECRETS` and `ERP_REDIS_URL` (busts the gateway's entitlement cache). Tenant provisioning also needs `ERP_KEYCLOAK_URL` and `ERP_KEYCLOAK_SECRET`; without them it answers 503 and the rest runs |
+| `services/platform-core` | `erp-platform-core` NestJS service, split into capability modules under `src/modules/`: `tenancy` (tenants, provisioning, export), `catalog` (read-only catalog, manifest sync), `commerce` (packs, versions, subscriptions, soft-lock), `access` (permissions, roles, the menu). Each module has `domain/` (pure rules), `application/` (use cases, no framework imports), `infrastructure/` (Drizzle repositories, its `schema.ts`) and `presentation/` (controllers, DTOs). `src/shared/` holds the cross-module kernel: the `TenantTx` port and adapter, `AppError` and the global filter, `CacheBuster`, `adminFor`. `AppModule` is the composition root. Needs `ERP_DATABASE_URL` (as `erp_app`), `ERP_CTX_SECRETS` and `ERP_REDIS_URL` (busts the gateway's entitlement cache). Tenant provisioning also needs `ERP_KEYCLOAK_URL` and `ERP_KEYCLOAK_SECRET`; without them it answers 503 and the rest runs |
+| `architecture/` | Architecture tests: dependency-cruiser layer and cross-module rules, the raw-SQL scan, table ownership. `npm test` runs them with everything else. Raw SQL is allowed only where `architecture/no-sql.ts` lists it (tenant connection, export, hard-delete and table listing in `nest-platform`, migrations, tests); everything else goes through Drizzle |
 | `services/gateway` | `@erp/gateway` — entitlement and permission resolution (one Redis read, platform-core fallback), tenant envelope minting, `TokenVerifier` (Keycloak access tokens against cached JWKS, with the `tenant_id` XOR platform-role check), and `jobContext()` — the entitlement check every background job must pass. HTTP server in `src/server.ts` (`npm run gateway`, :8081): bearer token → signed envelope → platform-core; staff choose a tenant with the `x-erp-acting-on` header |
 | `packages/testing` | `@erp/testing` — cross-tenant isolation harness and its tests |
 | `migrations/<schema>/` | plain SQL, applied in name order by `scripts/migrate.mjs` as `erp_migrator` |
@@ -114,6 +115,9 @@ missing, because a skipped isolation test reads as a passing one.
 ```bash
 npm test
 ```
+
+This includes `architecture/architecture.test.ts`: a layer or cross-module import that points the wrong
+way, or raw SQL outside the allowlist, fails the suite.
 
 CI runs the same steps (`../.github/workflows/app.yml`).
 

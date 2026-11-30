@@ -273,6 +273,9 @@ any of it onto a live system is significantly harder.
       — `app/MODULE_CONTRACT.md`: manifest (features, permissions, roles, navigation), schema + RLS rules,
       data access, route guards, export/retention (automatic), jobs via `jobContext()`. Example manifest checked
       against the schema
+- [x] Restructure the backend: capability modules, Clean Architecture, Drizzle, architecture tests
+      — tenancy / catalog / commerce / access under `services/platform-core/src/modules`; spec
+      `docs/superpowers/specs/2026-11-30-backend-clean-architecture-design.md`
 - [ ] Build **HR module** against that contract: employee records, org structure,
       leave management, time & attendance — features `hr.employee`, `hr.leave`, `hr.attendance` (Q4);
       no read-only state (Q2)
