@@ -7,6 +7,6 @@ export const catalogApi = (repo: CatalogRepository): CatalogApi => ({
   modules: listModules(repo),
   features: () => repo.features(),
   activePermissions: (codes) => repo.activePermissions(codes),
-  systemRoles: () => repo.systemRoles(),
+  systemRoles: (tx) => repo.systemRoles(tx),
   navigationItems: () => repo.navigationItems(),
 });

@@ -1,10 +1,10 @@
-import type { CatalogModule, FeatureRef, ModuleManifest, NavigationItemDef, SystemRoleDef } from '@erp/contracts';
+import type { CatalogModule, FeatureRef, ModuleManifest, NavigationItemDef, SystemRoleDef, TxHandle } from '@erp/contracts';
 import { and, asc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Provider } from '@nestjs/common';
 import { type Client, Pool, type PoolClient } from 'pg';
-import { type Db, dbOfPool } from '../../../shared/infrastructure/db';
+import { type Db, dbOf, dbOfPool } from '../../../shared/infrastructure/db';
 import { CATALOG_REPOSITORY, type CatalogKind, type CatalogRepository } from '../application/catalog.repository';
 import { syncManifest } from '../application/sync-manifest';
 import type { FeatureStatus, PrerequisiteGraph } from '../domain/manifest';
@@ -44,8 +44,8 @@ export class DrizzleCatalogRepository implements CatalogRepository {
     return rows.map((r) => r.code);
   }
 
-  systemRoles(): Promise<SystemRoleDef[]> {
-    return this.db.select({ name: systemRole.name, permissions: systemRole.permissions }).from(systemRole)
+  systemRoles(tx?: TxHandle): Promise<SystemRoleDef[]> {
+    return (tx ? dbOf(tx) : this.db).select({ name: systemRole.name, permissions: systemRole.permissions }).from(systemRole)
       .orderBy(asc(systemRole.moduleId), asc(systemRole.position));
   }
 

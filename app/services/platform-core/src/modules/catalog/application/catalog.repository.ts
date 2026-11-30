@@ -1,4 +1,4 @@
-import type { CatalogModule, FeatureRef, ModuleManifest, NavigationItemDef, SystemRoleDef } from '@erp/contracts';
+import type { CatalogModule, FeatureRef, ModuleManifest, NavigationItemDef, SystemRoleDef, TxHandle } from '@erp/contracts';
 import type { FeatureStatus, PrerequisiteGraph } from '../domain/manifest';
 
 export type CatalogKind = 'feature' | 'permission';
@@ -8,7 +8,8 @@ export interface CatalogRepository {
   modules(): Promise<CatalogModule[]>;
   features(): Promise<FeatureRef[]>;
   activePermissions(codes: string[]): Promise<string[]>;
-  systemRoles(): Promise<SystemRoleDef[]>;
+  /** On the given transaction's connection when there is one (system_role is global, no RLS), else on the pool. */
+  systemRoles(tx?: TxHandle): Promise<SystemRoleDef[]>;
   navigationItems(): Promise<NavigationItemDef[]>;
 
   /** Serialises concurrent syncs until the transaction ends. */

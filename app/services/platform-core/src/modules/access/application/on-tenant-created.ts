@@ -4,10 +4,11 @@ import type { RoleRepository } from './role.repository';
 /**
  * Every module's default roles go into a new tenant, on the transaction that creates it (spec §6),
  * entitled or not: the pack gates features, not roles — the same reason soft-lock keeps roles.
- * The templates are global, so they are read from the catalog outside that transaction.
+ * The templates are global (no RLS); catalog reads them on that same connection, so no second
+ * pool connection is checked out while the tenant transaction is held.
  */
 export const accessApi = (catalog: CatalogApi, repo: RoleRepository): AccessApi => ({
   async onTenantCreated(tenantId, tx) {
-    await repo.seedSystemRoles(tx, tenantId, await catalog.systemRoles());
+    await repo.seedSystemRoles(tx, tenantId, await catalog.systemRoles(tx));
   },
 });

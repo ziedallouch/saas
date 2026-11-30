@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { connect, urls } from '@erp/testing';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import type { Client } from 'pg';
+import type { TxHandle } from '@erp/contracts';
+import { type Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { catalogApi } from '../application/catalog-api';
 import { DrizzleCatalogRepository, syncManifestOn } from './catalog.repository.drizzle';
@@ -70,6 +71,26 @@ describe('CatalogApi (Drizzle)', () => {
         .toEqual([{ name: `${m} Clerk`, permissions: [`${m}.employee.read`, `${m}.employee.write`] }]);
     } finally {
       await db.query('ROLLBACK');
+    }
+  });
+
+  it('reads role templates on the given transaction, not on its own pool', async () => {
+    const m = `m${randomUUID().slice(0, 8)}`;
+    const pool = new Pool({ connectionString: urls.app, max: 1 });
+    await db.query('BEGIN');
+    try {
+      await syncManifestOn(db, {
+        module: m, name: 'HR', features: [{ code: `${m}.employee`, name: 'Employees' }], permissions: [`${m}.employee.read`],
+        roles: [{ name: `${m} Clerk`, permissions: [`${m}.employee.read`] }],
+      });
+      const api = catalogApi(new DrizzleCatalogRepository(drizzle(pool)));
+      const ours = (r: { name: string }[]) => r.filter((x) => x.name.startsWith(m));
+      // Uncommitted, so only the transaction's own connection sees the template.
+      expect(ours(await api.systemRoles())).toEqual([]);
+      expect(ours(await api.systemRoles(db as unknown as TxHandle))).toEqual([{ name: `${m} Clerk`, permissions: [`${m}.employee.read`] }]);
+    } finally {
+      await db.query('ROLLBACK');
+      await pool.end();
     }
   });
 });
