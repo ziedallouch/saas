@@ -1,4 +1,6 @@
 import type { ErpContext } from '@erp/contracts';
+import { sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 
 // Scope enforcement in the query layer (Server_Architecture §4.2 step 7). RLS answers
 // "which tenant"; scope answers "which records within it". Neither replaces the other:
@@ -13,48 +15,34 @@ import type { ErpContext } from '@erp/contracts';
 // department (Documentation §10 is looser) — a manager sees the teams under them.
 
 export interface ScopeTarget {
-  /** Column holding the record's owner, e.g. 'r.employee_id'. */
-  employee: string;
-  /** Column holding the record's department, e.g. 'r.department_id'. */
-  department: string;
+  /** Column holding the record's owner. */
+  employee: AnyPgColumn;
+  /** Column holding the record's department. */
+  department: AnyPgColumn;
   /** The org tree HR owns. It must have RLS too, so the walk never leaves the tenant. */
-  departments: { table: string; parent: string };
+  departments: { table: PgTable; id: AnyPgColumn; parent: AnyPgColumn };
 }
 
-export interface ScopeFilter { sql: string; params: unknown[] }
-
-// Interpolated into SQL, so only developer-written identifiers — never request input.
-const IDENT = /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/;
-
 /**
- * The WHERE predicate for rows `permission` lets the caller see. `firstParam` is the
- * number of its first placeholder, so it composes with the query's own parameters:
- *   const f = scopeFilter(ctx, 'hr.leave.read', target, 2);
- *   db.query(`SELECT … FROM hr.leave_request r WHERE r.year = $1 AND ${f.sql}`, [2026, ...f.params]);
+ * The WHERE predicate for rows `permission` lets the caller see, to compose with the query's own:
+ *   db.select().from(leave).where(and(eq(leave.year, 2026), scopeFilter(ctx, 'hr.leave.read', target)))
  */
-export function scopeFilter(ctx: ErpContext, permission: string, t: ScopeTarget, firstParam = 1): ScopeFilter {
-  for (const id of [t.employee, t.department, t.departments.table, t.departments.parent]) {
-    if (!IDENT.test(id)) throw new Error(`scopeFilter: '${id}' is not a plain SQL identifier`);
-  }
+export function scopeFilter(ctx: ErpContext, permission: string, t: ScopeTarget): SQL {
   const tenant = ctx.tenant;
-  if (!tenant?.permissions.includes(permission)) return { sql: 'FALSE', params: [] };
-  const p = `$${firstParam}`;
+  if (!tenant?.permissions.includes(permission)) return sql`false`;
   switch (tenant.scopes[permission]) {
     case 'tenant':
-      return { sql: 'TRUE', params: [] };
+      return sql`true`;
     case 'department':
-      if (!tenant.departmentId) return { sql: 'FALSE', params: [] };
+      if (!tenant.departmentId) return sql`false`;
       // UNION, not UNION ALL: a cycle in the tree ends the walk instead of looping.
-      return {
-        sql: `${t.department} IN (WITH RECURSIVE sub(id) AS (SELECT ${p}::uuid UNION
-                SELECT d.id FROM ${t.departments.table} d JOIN sub ON d.${t.departments.parent} = sub.id)
-              SELECT id FROM sub)`,
-        params: [tenant.departmentId],
-      };
+      return sql`${t.department} IN (WITH RECURSIVE sub(id) AS (SELECT ${tenant.departmentId}::uuid UNION
+                SELECT ${t.departments.id} FROM ${t.departments.table} JOIN sub ON ${t.departments.parent} = sub.id)
+              SELECT id FROM sub)`;
     case 'self':
-      if (!tenant.employeeId) return { sql: 'FALSE', params: [] };
-      return { sql: `${t.employee} = ${p}::uuid`, params: [tenant.employeeId] };
+      if (!tenant.employeeId) return sql`false`;
+      return sql`${t.employee} = ${tenant.employeeId}::uuid`;
     default:
-      return { sql: 'FALSE', params: [] }; // a permission with no scope recorded: deny
+      return sql`false`; // a permission with no scope recorded: deny
   }
 }

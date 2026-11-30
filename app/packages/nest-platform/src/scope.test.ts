@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { ErpContext, Scope } from '@erp/contracts';
 import { connect, urls } from '@erp/testing';
+import { and, eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scopeFilter, type ScopeTarget } from './scope';
@@ -13,7 +16,15 @@ let db: Client;
 beforeAll(async () => { db = await connect(urls.migrator); });
 afterAll(async () => { await db?.end(); });
 
-const target: ScopeTarget = { employee: 'r.employee_id', department: 'r.department_id', departments: { table: 'hr.t_dept', parent: 'parent_id' } };
+const hr = pgSchema('hr');
+const depts = hr.table('t_dept', { id: uuid('id'), parentId: uuid('parent_id') });
+const records = hr.table('t_record', {
+  tenantId: uuid('tenant_id'), dept: text('dept'), departmentId: uuid('department_id'), employeeId: uuid('employee_id'),
+});
+const target: ScopeTarget = {
+  employee: records.employeeId, department: records.departmentId,
+  departments: { table: depts, id: depts.id, parent: depts.parentId },
+};
 
 // Tree: root → a → a1, root → b, plus a cycle x ⇄ y. One record per department.
 const ids = Object.fromEntries(['root', 'a', 'a1', 'b', 'x', 'y', 'me', 'other'].map((k) => [k, randomUUID()]));
@@ -29,10 +40,9 @@ const ctx = (scope: Scope | null, extra: { departmentId?: string; employeeId?: s
 
 /** Department codes of the records the filter lets through, sorted. */
 async function visible(c: ErpContext) {
-  const f = scopeFilter(c, 'hr.leave.read', target, 2);
-  const { rows } = await db.query(
-    `SELECT r.dept FROM hr.t_record r WHERE r.tenant_id = $1 AND ${f.sql} ORDER BY r.dept`, [tenantId, ...f.params],
-  );
+  const rows = await drizzle(db).select({ dept: records.dept }).from(records)
+    .where(and(eq(records.tenantId, tenantId), scopeFilter(c, 'hr.leave.read', target)))
+    .orderBy(records.dept);
   return rows.map((r) => r.dept);
 }
 
@@ -73,8 +83,4 @@ describe('scopeFilter', () => {
     const platform: ErpContext = { ...ctx('tenant'), tenant: undefined, platform: { roles: ['super-admin'] } };
     expect(await visible(platform)).toEqual([]);
   }));
-
-  it('refuses anything but a plain identifier, since identifiers are interpolated', () => {
-    expect(() => scopeFilter(ctx('tenant'), 'hr.leave.read', { ...target, employee: 'r.id; DROP TABLE x' })).toThrow();
-  });
 });

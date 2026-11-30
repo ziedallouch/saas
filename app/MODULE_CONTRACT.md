@@ -76,8 +76,9 @@ A manifest that fails any rule changes nothing and fails the deploy.
   runs in transaction mode, so a plain `SET` would leak between tenants). Never open a
   connection of your own.
 - Row scope (`self` / `department` / `tenant`, per permission) is added to queries with
-  `scopeFilter(ctx, 'hr.leave.read', target)`, on top of RLS. It fails closed (`FALSE`) when the
-  permission is not held.
+  `scopeFilter(ctx, 'hr.leave.read', target)`, on top of RLS. It returns a Drizzle `SQL` fragment
+  and fails closed (`false`) when the permission is not held:
+  `db.select().from(leave).where(and(eq(leave.year, 2026), scopeFilter(ctx, 'hr.leave.read', target)))`.
 
 ## 4. Routes
 
