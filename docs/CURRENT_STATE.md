@@ -439,12 +439,14 @@ feature `hr.employee` only. Migration `app/migrations/hr/0001_employee.sql`: `hr
 siblings), `hr.employee` (login link unique per tenant, manager, status `active|left`), `hr.contract`; RLS forced,
 composite FKs. Routes: `/hr/departments` (GET/POST/PATCH/DELETE), `/hr/employees` (GET list/one, POST, PATCH),
 `/hr/employees/:id/contracts` (GET/POST), `/hr/me` (self-access, feature only). Reads and writes go through
-`scopeFilter`: out of scope → 404, a write landing outside the write scope → 403. Cycles (department under its own
+`scopeFilter`: out of scope → 404. A write may only point at a parent, department or manager inside the caller's
+write scope (otherwise 400 "not found", as for a nonexistent id); a top-level department needs tenant scope; under
+`self` scope an employee cannot change their department, login, status or manager (403). Cycles (department under its own
 subtree, manager through their own chain) → 409; a department with employees or children is not deleted (409);
 employees are never deleted (`left` + `leftOn`). Manifest `modules/hr/manifest.json`: `hr.employee`, `hr.leave`,
 `hr.attendance`, nine permissions, roles "HR Manager" / "HR Employee", two menu items; it passes the sync in a
 rolled-back test but was **not synced** into the local catalog. Access fills `employeeId`/`departmentId` through the
 `PeopleDirectory` port (MODULE_CONTRACT, "Not in the contract yet"); the old shortcut is gone. The `hr` migration is
 applied to the local dev DB. Not done: leave, attendance, approval chains, documents (the export cannot carry bytea
-yet), pagination, portal screens. Suite: 252 tests; the one failure is the 5 s timeout in `subscription.e2e.test.ts`
-under full-suite load, which passes alone and failed the same way before this work.
+yet), pagination, portal screens. Suite: 254 tests, all passing after the review fixes. `subscription.e2e.test.ts` sometimes
+hits its 5 s timeout under full-suite load; it failed that way before this work too and passes alone.
