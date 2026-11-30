@@ -433,3 +433,18 @@ already has a tenant row. Table ownership is checked per `schema.table` across e
 registers its own `pgSchema` in `SCHEMA_OWNERS`); the raw-SQL scan is case-insensitive and also covers `scripts/`.
 `shared/` keeps only framework-free files at its root (`admin-for.ts` moved to `shared/presentation/`,
 `entitlement-cache.ts` to `shared/infrastructure/`). Suite: 229 tests, all passing.
+
+**Update 2026-11-30 (HR slice 1, branch `hr-module`):** first business module, `services/platform-core/src/modules/hr/`,
+feature `hr.employee` only. Migration `app/migrations/hr/0001_employee.sql`: `hr.department` (tree, name unique among
+siblings), `hr.employee` (login link unique per tenant, manager, status `active|left`), `hr.contract`; RLS forced,
+composite FKs. Routes: `/hr/departments` (GET/POST/PATCH/DELETE), `/hr/employees` (GET list/one, POST, PATCH),
+`/hr/employees/:id/contracts` (GET/POST), `/hr/me` (self-access, feature only). Reads and writes go through
+`scopeFilter`: out of scope → 404, a write landing outside the write scope → 403. Cycles (department under its own
+subtree, manager through their own chain) → 409; a department with employees or children is not deleted (409);
+employees are never deleted (`left` + `leftOn`). Manifest `modules/hr/manifest.json`: `hr.employee`, `hr.leave`,
+`hr.attendance`, nine permissions, roles "HR Manager" / "HR Employee", two menu items; it passes the sync in a
+rolled-back test but was **not synced** into the local catalog. Access fills `employeeId`/`departmentId` through the
+`PeopleDirectory` port (MODULE_CONTRACT, "Not in the contract yet"); the old shortcut is gone. The `hr` migration is
+applied to the local dev DB. Not done: leave, attendance, approval chains, documents (the export cannot carry bytea
+yet), pagination, portal screens. Suite: 252 tests; the one failure is the 5 s timeout in `subscription.e2e.test.ts`
+under full-suite load, which passes alone and failed the same way before this work.

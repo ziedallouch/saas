@@ -152,7 +152,16 @@ request.
 
 ## Not in the contract yet
 
-- **Relationship-based checks** (approval chains, self-access from the org structure): built
-  with HR, not expressible as roles.
+- **Relationship-based checks**: only one exists so far. `GET /hr/me` returns the caller's own
+  employee record (matched on `ctx.subject.userId` = `hr.employee.user_id`) behind
+  `@RequireFeature('hr.employee')` and **no permission**: self-access is a relationship, not a role.
+  Approval chains (leave) come with `hr.leave` and are not a pattern yet.
+- **`PeopleDirectory` port** (`@erp/contracts`, token `PEOPLE_DIRECTORY`): how access learns the
+  caller's `employeeId` / `departmentId` for the `self` and `department` scopes without depending
+  on HR. HR provides it; access injects it optionally and calls `whoIs(userId, tx)` on the tenant
+  transaction it already holds. No HR, no linked employee, or an employee who left → both fields
+  absent → those scopes match nothing. Whatever changes the link (login, department, status) busts
+  that user's cached permissions after commit (`CacheBuster.bustPermissions`). Only HR implements
+  it; a second provider would need a decision on precedence.
 - **Lifecycle events** a module can subscribe to: wait for a broker (Q10, Q14).
 - **Dedicated-database tenants**: `TenantConnectionProvider` has only the shared branch.
