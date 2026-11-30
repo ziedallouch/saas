@@ -65,7 +65,7 @@ export class DrizzleHrRepository implements HrRepository {
   }
 
   async lockDepartmentTree(tx: TxHandle) {
-    const rows = await dbOf(tx).select({ id: department.id, parent: department.parentId }).from(department).for('update');
+    const rows = await dbOf(tx).select({ id: department.id, parent: department.parentId }).from(department).for('no key update');
     return new Map(rows.map((r) => [r.id, r.parent]));
   }
 
@@ -96,7 +96,7 @@ export class DrizzleHrRepository implements HrRepository {
 
   // shortcut: loads and locks the whole reporting map; move to a recursive CTE walk if a tenant reaches tens of thousands of employees.
   async lockReportingLines(tx: TxHandle) {
-    const rows = await dbOf(tx).select({ id: employee.id, manager: employee.managerId }).from(employee).for('update');
+    const rows = await dbOf(tx).select({ id: employee.id, manager: employee.managerId }).from(employee).for('no key update');
     return new Map(rows.map((r) => [r.id, r.manager]));
   }
 

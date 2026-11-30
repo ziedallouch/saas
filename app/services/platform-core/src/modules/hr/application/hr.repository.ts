@@ -16,7 +16,7 @@ export interface HrRepository {
   updateDepartment(tx: TxHandle, id: string, d: { name?: string; parentId?: string | null }): Promise<void>;
   /** HrConflict while it has employees or child departments. */
   deleteDepartment(tx: TxHandle, id: string): Promise<void>;
-  /** Locks every department of the tenant for this transaction: id → parent. */
+  /** Locks (FOR NO KEY UPDATE) every department of the tenant for this transaction: id → parent. */
   lockDepartmentTree(tx: TxHandle): Promise<Map<string, string | null>>;
 
   /** Employees the permission's scope reaches, ordered by last then first name; `id` narrows to one. */
@@ -26,7 +26,7 @@ export interface HrRepository {
   whoIs(tx: TxHandle, userId: string): Promise<{ employeeId: string; departmentId: string } | null>;
   insertEmployee(tx: TxHandle, e: NewEmployee): Promise<string>;
   updateEmployee(tx: TxHandle, id: string, e: EmployeeChanges): Promise<void>;
-  /** Locks every employee of the tenant for this transaction: id → manager. */
+  /** Locks (FOR NO KEY UPDATE) every employee of the tenant for this transaction: id → manager. */
   lockReportingLines(tx: TxHandle): Promise<Map<string, string | null>>;
 
   contracts(tx: TxHandle, employeeId: string): Promise<Contract[]>;
