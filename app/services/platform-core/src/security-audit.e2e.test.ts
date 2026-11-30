@@ -4,7 +4,11 @@ import { asTenant, connect, urls } from '@erp/testing';
 import { Pool, type Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, envelope, platform, startApp } from './e2e-harness';
-import { securityAudit } from './security-audit';
+import { recordDenial } from './modules/access/application/record-denial';
+import { DrizzleRoleRepository } from './modules/access/infrastructure/role.repository.drizzle';
+import { TenantTxAdapter } from './shared/infrastructure/tenant-tx.adapter';
+
+const securityAudit = (db: TenantConnectionProvider) => recordDenial(new TenantTxAdapter(db), new DrizzleRoleRepository());
 
 startApp(); // for creating tenants through the API
 

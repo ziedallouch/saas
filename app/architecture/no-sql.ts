@@ -21,9 +21,8 @@ export const ALLOW = [
 
 /** Code that still has raw SQL today. Each module task deletes its entries; this ends empty. */
 export const LEGACY = [
-  'services/platform-core/src/{tenant,pack,subscription,role,permission}/**',
-  'services/platform-core/src/catalog/{navigation,unassigned}.ts',
-  'services/platform-core/src/security-audit.ts',
+  'services/platform-core/src/{tenant,pack,subscription}/**',
+  'services/platform-core/src/catalog/unassigned.ts',
   'packages/nest-platform/src/scope.ts',
 ];
 

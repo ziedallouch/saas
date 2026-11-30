@@ -2,8 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } fro
 import { Permission } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
-import { parse } from '../shared/errors';
-import { RoleService } from './role.service';
+import { parse } from '../../../shared/errors';
+import { ROLES, type Roles } from '../application/roles';
 
 const Id = z.string().uuid();
 const RoleBody = z.object({
@@ -14,7 +14,7 @@ const RoleBody = z.object({
 /** The caller's own tenant's roles; tenant-admin only. */
 @Controller('roles')
 export class RoleController {
-  constructor(@Inject(RoleService) private readonly roles: RoleService) {}
+  constructor(@Inject(ROLES) private readonly roles: Roles) {}
 
   @Get()
   list() {

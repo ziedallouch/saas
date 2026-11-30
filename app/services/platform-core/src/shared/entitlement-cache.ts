@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { entitlementKey, type ErpContext, permissionsKey } from '@erp/contracts';
 import Redis from 'ioredis';
+import type { CacheBuster } from './cache-buster';
 
 // Busts the gateway's cached entitlement when something in it changes: subscription, or
 // tenant status (Task_Plan decisions: event-driven bust, TTL is the safety net).
@@ -14,7 +15,7 @@ export const createRedis = (url: string) =>
   new Redis(url, { maxRetriesPerRequest: 1, enableOfflineQueue: false, connectTimeout: 1000 });
 
 @Injectable()
-export class EntitlementCache {
+export class EntitlementCache implements CacheBuster {
   private readonly log = new Logger(EntitlementCache.name);
 
   constructor(@Inject(Redis) private readonly redis: Redis) {}
