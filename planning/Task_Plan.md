@@ -282,7 +282,7 @@ any of it onto a live system is significantly harder.
         — `modules/hr`, migration `hr/0001_employee.sql`; a `PeopleDirectory` port fills `employeeId` /
         `departmentId` so self/department scopes work; writes stay inside the caller's write scope.
         Not done: documents (export cannot carry bytea), scope denials on writes not in `security_event`,
-        manifest not synced into the shared dev catalog
+        — portal: Employees and Departments pages in the main app (Freya CRUD), static menu
   - [ ] `hr.leave`: leave requests, approvals, balances
   - [ ] `hr.attendance`: time and attendance tracking
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access

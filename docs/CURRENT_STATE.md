@@ -445,8 +445,8 @@ write scope (otherwise 400 "not found", as for a nonexistent id); a top-level de
 subtree, manager through their own chain) → 409; a department with employees or children is not deleted (409);
 employees are never deleted (`left` + `leftOn`). Manifest `modules/hr/manifest.json`: `hr.employee`, `hr.leave`,
 `hr.attendance`, nine permissions, roles "HR Manager" / "HR Employee", two menu items; it passes the sync in a
-rolled-back test but was **not synced** into the local catalog. Access fills `employeeId`/`departmentId` through the
+rolled-back test; synced into the local catalog on 2026-11-30 (acme (dev) moved to pack `dev_hr`, acme-admin holds HR Manager at tenant scope). Access fills `employeeId`/`departmentId` through the
 `PeopleDirectory` port (MODULE_CONTRACT, "Not in the contract yet"); the old shortcut is gone. The `hr` migration is
 applied to the local dev DB. Not done: leave, attendance, approval chains, documents (the export cannot carry bytea
-yet), pagination, portal screens. Suite: 254 tests, all passing after the review fixes. `subscription.e2e.test.ts` sometimes
+yet), pagination. Portal: main app `/hr/employees` (table, create/edit, mark as left, contracts dialog, CSV export) and `/hr/departments` (tree path, create/edit/delete), on Freya's CRUD page, `projects/main/src/pages/hr/`; write buttons shown only with the write permission; checked in the browser as an HR Manager (create, edit, contract refused then added, 375px width). The menu is static, not yet the manifest's navigation. Suite: 254 tests, all passing after the review fixes. `subscription.e2e.test.ts` sometimes
 hits its 5 s timeout under full-suite load; it failed that way before this work too and passes alone.
