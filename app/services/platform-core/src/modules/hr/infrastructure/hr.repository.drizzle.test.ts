@@ -128,6 +128,14 @@ describe('people directory and integrity', () => {
     expect(await inA((tx) => repo.whoIs(tx, randomUUID()))).toBeNull();
   });
 
+  it('whoIs ignores an employee who left: no self or department scope through a closed record', async () => {
+    const login = randomUUID();
+    const gone = await inA((tx) => repo.insertEmployee(tx, person('gone', d.b, { userId: login })));
+    await inA((tx) => repo.updateEmployee(tx, gone, { status: 'left', leftOn: '2026-03-01' }));
+    expect(await inA((tx) => repo.whoIs(tx, login))).toBeNull();
+    expect((await inA((tx) => repo.employeeByUser(tx, login)))?.status).toBe('left');
+  });
+
   it('a login links to one employee per tenant; a sibling name is unique', async () => {
     await expect(inA((tx) => repo.insertEmployee(tx, person('dup', d.a, { userId: userOfE1 })))).rejects.toBeInstanceOf(HrConflict);
     await expect(inA((tx) => repo.insertDepartment(tx, { name: 'a1', parentId: d.a }))).rejects.toBeInstanceOf(HrConflict);

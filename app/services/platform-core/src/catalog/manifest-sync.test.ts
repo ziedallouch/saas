@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { connect, urls } from '@erp/testing';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -136,7 +137,7 @@ describe('manifest migration step', () => {
   }));
 
   it('the HR manifest passes the deploy step', () => rolledBack(async () => {
-    const hr = JSON.parse(readFileSync(new URL('../modules/hr/manifest.json', import.meta.url), 'utf8'));
+    const hr = JSON.parse(readFileSync(join(__dirname, '../modules/hr/manifest.json'), 'utf8'));
     const report = await syncManifest(db, hr);
     expect(report.module).toBe('hr');
     expect(await status('feature', 'hr.attendance')).toBe('active');
