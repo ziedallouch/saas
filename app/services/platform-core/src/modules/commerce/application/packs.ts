@@ -1,11 +1,11 @@
-import type { CatalogApi, ErpContext, FeatureRef, PlatformRole, TxHandle } from '@erp/contracts';
+import type { CatalogApi, ErpContext, FeatureRef, PlatformRole } from '@erp/contracts';
 import { apiError } from '../../../shared/errors';
 import { requirePlatformRole } from '../../../shared/platform-role';
 import {
   assertDraft, assertNoDraft, assertPublishable, codesOf, type Pack, removalDenied, unknownOrDeprecated, unmetPrerequisites,
 } from '../domain/pack';
 import { asConflict } from './conflict';
-import type { PackRepository, PackRow } from './pack.repository';
+import type { PackRepository, PackRow, PackTx } from './pack.repository';
 
 // Packs are global (migration platform/0003), read from the erp_app pool like the catalog.
 //
@@ -33,7 +33,7 @@ const named = (row: PackRow, features: FeatureRef[]): Pack => ({
   versions: row.versions.map(({ featureIds, ...v }) => ({ ...v, features: codesOf(features, (f) => featureIds.includes(f.id)) })),
 });
 
-type Step = (tx: TxHandle, packId: string, before: PackRow | null, features: FeatureRef[]) => Promise<{ packId: string; versionId: string }>;
+type Step = (tx: PackTx, packId: string, before: PackRow | null, features: FeatureRef[]) => Promise<{ packId: string; versionId: string }>;
 
 export function packs(repo: PackRepository, catalog: CatalogApi): Packs {
   /**
