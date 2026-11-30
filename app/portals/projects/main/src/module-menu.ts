@@ -6,7 +6,7 @@ type Status = 'available' | 'locked';
 interface Navigation { modules: { code: string; label: string; status: Status; items: { code: string; label: string; route: string; status: Status }[] }[] }
 
 // The manifests declare no icons; a module item without one here gets a plain dot.
-const ICONS: Record<string, string> = { hr: 'pi-users', 'hr.employees': 'pi-users', 'hr.departments': 'pi-sitemap' };
+const ICONS: Record<string, string> = { hr: 'pi-users', 'hr.employees': 'pi-users', 'hr.departments': 'pi-sitemap', 'hr.leave': 'pi-calendar' };
 const icon = (key: string) => `pi pi-fw ${ICONS[key] ?? 'pi-circle'}`;
 
 /**

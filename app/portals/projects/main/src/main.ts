@@ -14,6 +14,7 @@ bootstrapPortal({
                 { path: '', data: { breadcrumb: 'Home' }, loadComponent: () => import('./pages/home').then((c) => c.Home) },
                 { path: 'my-subscription', data: { breadcrumb: 'My subscription' }, loadComponent: () => import('./pages/my-subscription').then((c) => c.MySubscription) },
                 { path: 'hr/employees', data: { breadcrumb: 'Employees' }, loadComponent: () => import('./pages/hr/employees').then((c) => c.Employees) },
+                { path: 'hr/leave', data: { breadcrumb: 'Leave' }, loadComponent: () => import('./pages/hr/leave').then((c) => c.Leave) },
                 { path: 'hr/departments', data: { breadcrumb: 'Departments' }, loadComponent: () => import('./pages/hr/departments').then((c) => c.Departments) }
             ]
         }

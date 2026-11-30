@@ -45,13 +45,36 @@ export class HrApi {
     addContract = (id: string, body: { type: ContractType; startDate: string; endDate: string | null }) =>
         firstValueFrom(this.http.post<Contract>(`${this.url}/employees/${id}/contracts`, body));
     me = () => firstValueFrom(this.http.get<Employee>(`${this.url}/me`));
+
+    leaveTypes = () => firstValueFrom(this.http.get<LeaveType[]>(`${this.url}/leave/types`));
+    createLeaveType = (body: { name: string; paid: boolean; annualDays: number | null }) => firstValueFrom(this.http.post<LeaveType>(`${this.url}/leave/types`, body));
+    updateLeaveType = (id: string, body: Partial<{ name: string; paid: boolean; annualDays: number | null }>) =>
+        firstValueFrom(this.http.patch<LeaveType>(`${this.url}/leave/types/${id}`, body));
+    leaveRequests = () => firstValueFrom(this.http.get<LeaveRequest[]>(`${this.url}/leave/requests`));
+    requestLeave = (body: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string }) =>
+        firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests`, body));
+    decideLeave = (id: string, decision: 'approve' | 'reject', note?: string) =>
+        firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests/${id}/${decision}`, note ? { note } : {}));
+    cancelLeave = (id: string) => firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests/${id}/cancel`, {}));
+    /** Own balances when employeeId is omitted. */
+    leaveBalances = (employeeId?: string) =>
+        firstValueFrom(this.http.get<LeaveBalance[]>(`${this.url}/leave/balances`, { params: employeeId ? { employeeId } : {} }));
 }
+
+export interface LeaveType { id: string; name: string; paid: boolean; annualDays: number | null }
+export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export interface LeaveRequest {
+    id: string; employeeId: string; employeeName: string; leaveTypeId: string; leaveTypeName: string; startDate: string; endDate: string;
+    days: number; reason: string | null; status: LeaveStatus; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
+    createdAt: string; canDecide: boolean; canCancel: boolean;
+}
+export interface LeaveBalance { leaveTypeId: string; leaveTypeName: string; year: number; allowance: number; taken: number; pending: number; remaining: number }
 
 /** The API's own message, as-is: 400/403/404/409 explain themselves. A missing feature gets a plain sentence. */
 export function apiMessage(e: unknown): string {
     if (!(e instanceof HttpErrorResponse)) return String(e);
     const err = e.error?.error;
-    if (err?.code === 'FEATURE_NOT_ENTITLED') return 'HR is not in your pack. Contact your provider to add it.';
+    if (err?.code === 'FEATURE_NOT_ENTITLED') return 'This part of HR is not in your pack. Contact your provider to add it.';
     if (err?.code === 'PERMISSION_DENIED') return `You do not have access to this (${err.message}).`;
     return err?.message ?? `request failed (${e.status})`;
 }
