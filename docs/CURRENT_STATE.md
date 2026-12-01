@@ -1,5 +1,28 @@
 # ERP SaaS — Cluster Build: Current State
 
+## Start here — next session (2026-12-01)
+
+- **Branch:** application work since 2026-11-30 is on `hr-module`, checked out in the worktree
+  `saas-arch` next to the main checkout `saas`. It is **not merged** (41 commits ahead of `main`: clean-architecture
+  restructure, HR employee/leave, tenant users). Merge, PR or keep is still the owner's call — ask before merging.
+- **Before any merge:** `app/portals/shared/auth/auth.ts` has an uncommitted local change
+  (`GATEWAY_URL = 'http://localhost:8181'`); revert it (`git checkout -- app/portals/shared/auth/auth.ts`). The
+  committed value is 8081.
+- **Next task:** `hr.attendance` (Task_Plan Phase 6) — brainstorm its scope with the owner first.
+  Smaller follow-ups are listed under Phase 7 (grantable-permissions endpoint, tenant-user polish).
+- **Run the branch locally** (the main checkout's servers on 3000/8081/4201 run older code; use these ports):
+  1. `cd app && PORT=3100 npm run dev` — needs `app/dev/.env` in this worktree (copy it from `saas/app/dev/.env`;
+     gitignored) or user creation answers 503.
+  2. `cd app && ERP_GATEWAY_PORT=8181 ERP_PLATFORM_CORE_URL=http://127.0.0.1:3100 ERP_CORS_ORIGINS=http://localhost:4211 npm run gateway`
+  3. `cd app/portals && node node_modules/@angular/cli/bin/ng.js serve main --port 4211` → http://localhost:4211
+  Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` must be up. After `TaskStop`, a vite-node
+  server can keep its port: free it with `Get-NetTCPConnection -LocalPort 3100 | Stop-Process` before restarting.
+- **Dev sign-ins:** acme-admin's password no longer matches `KC_DEV_USER_PASSWORD`; the owner signs in as acme-admin
+  themselves. Test users in "Acme (dev)": sami@acme.local (HR Employee, self) and lina@acme.local (HR Manager,
+  department); their passwords were set during the 2026-12-01 session and are not stored in the repo.
+- **Dev DB note:** the test suite runs against the same local `erp` database, so it holds hundreds of "Acme" test
+  tenants; the real dev tenant is **"Acme (dev)"** (`9a88a8bf-f7ed-4621-924f-d9dc34faee10`).
+
 **Updated:** 2026-10-18 (bootstrap applied; one change still pending, see §4)
 **Paused 2026-11-03:** the owner moved application work ahead of the cluster build
 (`planning/Task_Plan.md` → "Build order"). Everything below is still as last observed.

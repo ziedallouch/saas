@@ -290,7 +290,10 @@ any of it onto a live system is significantly harder.
         — migration `hr/0002_leave.sql`; leave types with an annual allowance, Mon–Fri day count, overlap and balance
         refused under a per-employee lock; the direct manager decides without a permission, else `hr.leave.approve`
         over the employee; never one's own. Portal: Leave page. Not done: half days, holidays, carry-over, multi-level chains
-  - [ ] `hr.attendance`: time and attendance tracking
+  - [ ] `hr.attendance`: time and attendance tracking — **next task** (owner paused HR on 2026-12-01 to do
+        tenant user management first; that is done, so resume here). Same shape as `hr.leave`: migration
+        `hr/0003_attendance.sql`, domain/application/infrastructure/presentation under `modules/hr`, manifest nav item,
+        portal page in the main app. Brainstorm the scope with the owner first (clock-in/out vs timesheets, who approves)
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access
       exceptions derived from org structure, NOT expressible as roles
 - [ ] **Payroll deferred** — most locale-specific, largest scope risk for MVP
@@ -339,7 +342,15 @@ gitignored, is the untouched reference — copy from it, never import it):
       change endpoint (super-admin only, Q13). Locked features shown greyed, never hidden
       — `/my-subscription` in the main app; included features come from `GET /entitlement` (`/subscription` does not list them)
 
-- [ ] Tenant Portal: signup, subscription management, user management, billing history
+- [x] **Main app: Users and Roles** (2026-12-01) — Administration section for `tenant-admin`: add a user (temporary
+      password), turn off/on, roles with a scope per role; custom roles editor. See Phase 4 "Tenant user management"
+- [ ] **Grantable-permissions endpoint** for the Roles editor — today the checkbox list is built from the permissions
+      existing roles hold (`/catalog` lists none), so a manifest permission no system role holds cannot be picked
+- [ ] Tenant-user polish left from review (none blocks merge): own status change hidden but no client route guard on
+      `/admin/*`; error banner shown together with "No users yet"; scope chip shows the raw value; `apiMessage` lives in
+      `pages/hr/hr-api.ts`; 23503 always says "role not found"; `PUT /users/:id/roles` reads all tenant assignments back;
+      `READ_ONLY_MIRRORS` does not enforce no-writes; no repository-level tests for `setUserRoles` / disabled grants
+- [ ] Tenant Portal: signup, billing history (subscription view and user management done)
 - [ ] Admin Portal: manage tenants, packs, modules, pricing, support tools
 
 ## Phase 8 — Testing & Hardening (2 weeks)
