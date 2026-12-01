@@ -10,8 +10,10 @@ import { recordDenial } from './application/record-denial';
 import { ROLE_REPOSITORY } from './application/role.repository';
 import { ROLES, roles } from './application/roles';
 import { DrizzleRoleRepository } from './infrastructure/role.repository.drizzle';
+import { UserRoleController } from './presentation/user-role.controller';
 import { NavigationController } from './presentation/navigation.controller';
 import { PermissionController } from './presentation/permission.controller';
+import { USER_ROLES, userRoles } from './application/user-roles';
 import { RoleController } from './presentation/role.controller';
 
 // Who may do and see what: tenant roles, permission resolution, the menu, denial records.
@@ -19,10 +21,11 @@ import { RoleController } from './presentation/role.controller';
 // ACCESS_API reaches tenancy, neither of which may import this folder.
 @Global()
 @Module({
-  controllers: [RoleController, PermissionController, NavigationController],
+  controllers: [RoleController, UserRoleController, PermissionController, NavigationController],
   providers: [
     { provide: ROLE_REPOSITORY, useValue: new DrizzleRoleRepository() },
     { provide: ROLES, useFactory: roles, inject: [TENANT_TX, ROLE_REPOSITORY, CATALOG_API, CACHE_BUSTER] },
+    { provide: USER_ROLES, useFactory: userRoles, inject: [TENANT_TX, ROLE_REPOSITORY, CACHE_BUSTER] },
     { provide: CALLER_PERMISSIONS, useFactory: callerPermissions, inject: [TENANT_TX, ROLE_REPOSITORY, { token: PEOPLE_DIRECTORY, optional: true }] },
     { provide: CALLER_NAVIGATION, useFactory: callerNavigation, inject: [CATALOG_API] },
     // Where @RequirePermission records denials (Documentation §10).

@@ -8,8 +8,6 @@ import type { RoleRepository } from './role.repository';
 // Tenant custom roles (Documentation §10). Roles live in the database, never in Keycloak.
 // All access under RLS, so a role id from another tenant is simply not found.
 //
-// shortcut: assigning roles to users comes with user management.
-
 export interface Roles {
   list(ctx: ErpContext): Promise<Role[]>;
   create(ctx: ErpContext, name: string, permissions: string[]): Promise<Role>;

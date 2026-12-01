@@ -37,3 +37,11 @@ export const securityEvent = platform.table('security_event', {
   requestId: text('request_id').notNull(),
   detail: jsonb('detail').notNull(),
 });
+
+// Read-only view of the tenancy module's table (migrations/platform/0012): enough to know a user
+// exists and is not disabled, without importing tenancy code.
+export const tenantUser = platform.table('tenant_user', {
+  id: uuid('id').notNull(),
+  tenantId: uuid('tenant_id').notNull(),
+  status: text('status', { enum: ['active', 'disabled'] }).notNull(),
+});

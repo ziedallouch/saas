@@ -28,6 +28,8 @@ const OWNERS: Record<string, string[]> = {
   commerce: ['pack', 'pack_version', 'pack_feature', 'pack_change_audit', 'subscription', 'subscription_change'],
   access: ['role', 'role_permission', 'user_role', 'security_event'],
 };
+/** A module's read-only mirror of another owner's table (a column subset, no writes): exempt from ownership and uniqueness. */
+const READ_ONLY_MIRRORS = new Set(['access:platform.tenant_user']);
 /** Any other schema belongs whole to one module: a new module adds `<m>: '<m>'` here (MODULE_CONTRACT §0). */
 const SCHEMA_OWNERS: Record<string, string> = { hr: 'hr' };
 
@@ -47,6 +49,7 @@ function tableOwnershipViolations(base = APP, schemaOwners = SCHEMA_OWNERS): str
       for (const [, receiver, inline, table, publicTable] of src.matchAll(TABLE)) {
         const schema = publicTable ? 'public' : inline ?? schemas.get(receiver) ?? `<${receiver}>`;
         const key = `${schema}.${table ?? publicTable}`;
+        if (READ_ONLY_MIRRORS.has(`${mod}:${key}`)) continue;
         if (definedBy.has(key)) out.push(`${key}: defined by ${definedBy.get(key)} and ${mod}`);
         else definedBy.set(key, mod);
         const owned = schema === 'platform' ? OWNERS[mod]?.includes(table) : schemaOwners[schema] === mod;

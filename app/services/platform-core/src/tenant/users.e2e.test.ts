@@ -156,4 +156,59 @@ describe('tenant users', () => {
     const [orphan] = [...users.values()].filter((u) => u.email === email);
     expect(orphan.enabled).toBe(false);
   });
+
+  describe('roles', () => {
+    const asUser = (tenantId: string, userId: string) => envelope({
+      subject: { userId, username: 'u' },
+      tenant: { tenantId, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin: false },
+    });
+    const roleId = async (admin: ReturnType<typeof as>, name: string) =>
+      (await call('GET', '/roles', admin)).body.find((r: { name: string }) => r.name === name).id as string;
+    const setup = async () => {
+      const t = await newTenant();
+      const admin = as(t, true);
+      const id = (await call('POST', '/users', admin, { ...ada, email: `r-${randomUUID()}@acme.test` })).body.id as string;
+      return { t, admin, id, hr: await roleId(admin, 'HR Manager') };
+    };
+
+    it("assigns, replaces and clears a user's roles; the user then holds the permissions; the cache is busted", async () => {
+      const { t, admin, id, hr } = await setup();
+      await redis.set(permissionsKey(t, id), 'stale');
+      const put = await call('PUT', `/users/${id}/roles`, admin, { roles: [{ roleId: hr, scope: 'tenant' }] });
+      expect(put).toMatchObject({ status: 200, body: [{ roleId: hr, roleName: 'HR Manager', scope: 'tenant' }] });
+      expect(await redis.exists(permissionsKey(t, id))).toBe(0);
+      expect((await call('GET', '/users', admin)).body[0].roles).toEqual(put.body);
+      const perms = (await call('GET', '/permissions', asUser(t, id))).body;
+      expect(perms.scopes['hr.employee.read']).toBe('tenant');
+
+      expect(await call('PUT', `/users/${id}/roles`, admin, { roles: [] })).toMatchObject({ status: 200, body: [] });
+      expect((await call('GET', '/permissions', asUser(t, id))).body).toEqual({ permissions: [], scopes: {} });
+    });
+
+    it('refuses non-admins, unknown users, foreign roles and bad bodies, changing nothing', async () => {
+      const { t, admin, id, hr } = await setup();
+      const other = await newTenant();
+      const foreignRole = await roleId(as(other, true), 'HR Manager');
+      await call('PUT', `/users/${id}/roles`, admin, { roles: [{ roleId: hr, scope: 'self' }] });
+
+      expect((await call('PUT', `/users/${id}/roles`, as(t, false), { roles: [] })).status).toBe(403);
+      expect((await call('PUT', `/users/${randomUUID()}/roles`, admin, { roles: [] })).status).toBe(404);
+      // Another tenant's admin cannot touch this tenant's user.
+      expect((await call('PUT', `/users/${id}/roles`, as(other, true), { roles: [] })).status).toBe(404);
+      expect(await call('PUT', `/users/${id}/roles`, admin, { roles: [{ roleId: foreignRole, scope: 'tenant' }] }))
+        .toMatchObject({ status: 404, body: { error: { code: 'NOT_FOUND' } } });
+      expect((await call('PUT', `/users/${id}/roles`, admin, { roles: [{ roleId: hr, scope: 'self' }, { roleId: hr, scope: 'tenant' }] })).status).toBe(400);
+      expect((await call('PUT', `/users/${id}/roles`, admin, { roles: [{ roleId: hr, scope: 'galaxy' }] })).status).toBe(400);
+      expect((await call('GET', '/users', admin)).body[0].roles).toEqual([{ roleId: hr, roleName: 'HR Manager', scope: 'self' }]);
+    });
+
+    it('a disabled user resolves to no permissions; re-enabled, they are back', async () => {
+      const { t, admin, id, hr } = await setup();
+      await call('PUT', `/users/${id}/roles`, admin, { roles: [{ roleId: hr, scope: 'tenant' }] });
+      await call('PUT', `/users/${id}/status`, admin, { status: 'disabled' });
+      expect((await call('GET', '/permissions', asUser(t, id))).body).toEqual({ permissions: [], scopes: {} });
+      await call('PUT', `/users/${id}/status`, admin, { status: 'active' });
+      expect((await call('GET', '/permissions', asUser(t, id))).body.scopes['hr.employee.read']).toBe('tenant');
+    });
+  });
 });

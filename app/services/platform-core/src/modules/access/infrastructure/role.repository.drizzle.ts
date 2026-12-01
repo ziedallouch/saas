@@ -1,9 +1,9 @@
 import type { RoleAssignment, Scope, SystemRoleDef, TxHandle } from '@erp/contracts';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { type Db, dbOf } from '../../../shared/infrastructure/db';
 import type { RoleRepository } from '../application/role.repository';
 import type { Role } from '../domain/role';
-import { role, rolePermission, securityEvent, userRole } from './schema';
+import { role, rolePermission, securityEvent, tenantUser, userRole } from './schema';
 
 // Every call runs on the caller's tenant transaction (TenantTx), so RLS decides what exists:
 // another tenant's role id is simply not found. New rows take tenant_id from the SET LOCAL.
@@ -61,8 +61,20 @@ export class DrizzleRoleRepository implements RoleRepository {
   grants(tx: TxHandle, userId: string): Promise<{ permission: string; scope: Scope }[]> {
     return dbOf(tx).select({ permission: rolePermission.permission, scope: userRole.scope }).from(userRole)
       .innerJoin(rolePermission, and(eq(rolePermission.tenantId, userRole.tenantId), eq(rolePermission.roleId, userRole.roleId)))
-      .where(eq(userRole.userId, userId))
+      // A disabled user loses access at once, whatever roles they still hold.
+      .where(and(eq(userRole.userId, userId), notExists(dbOf(tx).select({ one: sql`1` }).from(tenantUser)
+        .where(and(eq(tenantUser.id, userId), eq(tenantUser.status, 'disabled'))))))
       .orderBy(asc(rolePermission.permission));
+  }
+
+  async setUserRoles(tx: TxHandle, userId: string, roles: { roleId: string; scope: Scope }[]): Promise<void> {
+    const db = dbOf(tx);
+    await db.delete(userRole).where(eq(userRole.userId, userId));
+    if (roles.length) await db.insert(userRole).values(roles.map((r) => ({ tenantId: currentTenant, userId, ...r })));
+  }
+
+  async userExists(tx: TxHandle, userId: string): Promise<boolean> {
+    return (await dbOf(tx).select({ id: tenantUser.id }).from(tenantUser).where(eq(tenantUser.id, userId))).length > 0;
   }
 
   assignments(tx: TxHandle): Promise<RoleAssignment[]> {

@@ -18,8 +18,11 @@ export interface RoleRepository {
   clearPermissions(tx: TxHandle, id: string): Promise<void>;
   /** Its permissions and assignments go with it (ON DELETE CASCADE). */
   remove(tx: TxHandle, id: string): Promise<void>;
-  /** One row per (permission, scope) the user holds through a role, ordered by permission. */
+  /** One row per (permission, scope) the user holds through a role, ordered by permission. None for a disabled user. */
   grants(tx: TxHandle, userId: string): Promise<{ permission: string; scope: Scope }[]>;
+  /** Replaces the user's assignments. A role id this tenant cannot see throws Postgres 23503. */
+  setUserRoles(tx: TxHandle, userId: string, roles: { roleId: string; scope: Scope }[]): Promise<void>;
+  userExists(tx: TxHandle, userId: string): Promise<boolean>;
   /** Every assignment in the tenant, with its role name, ordered by role name. */
   assignments(tx: TxHandle): Promise<RoleAssignment[]>;
   recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void>;
