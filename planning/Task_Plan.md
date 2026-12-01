@@ -198,6 +198,9 @@ any of it onto a live system is significantly harder.
       — `/roles` (list/create/edit/delete), tenant-admin only via the new envelope flag `tenant.admin`;
       system roles frozen; members' cached permissions busted. Permissions format-checked only until the
       manifest step; assigning roles to users comes with user management
+- [x] Tenant user management — `GET/POST /users`, `PUT /users/:id/status`, `PUT /users/:id/roles` (tenant-admin
+      only; temporary password via Keycloak; disabled users resolve to no permissions) and the Users / Roles pages
+      in the main app. Not done: email invites, admin password reset, more than one tenant-admin, seat limits
 - [x] Seed default system roles per module (`is_system: true`)
       — manifest `roles: [{ name, permissions }]` → `platform.system_role` templates (migration 0011, names
       global, checked at sync); `createTenant` copies them all into the new tenant. Existing tenants are not

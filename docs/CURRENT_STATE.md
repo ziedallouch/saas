@@ -479,3 +479,25 @@ Mine / To decide / All, request dialog (another employee when the caller can see
 cancel, and a Leave types dialog for `hr.leave.approve`. Checked in the browser as acme-admin: request for Amira,
 5 working days, approved with a note. Local dev data: acme has types "Annual leave" (25 days) and "Sick leave" (no
 balance); acme-user holds HR Employee at self scope.
+
+**Update 2026-12-01 (tenant users and access, branch `hr-module`):** design
+`docs/superpowers/specs/2026-12-01-tenant-users-design.md`, plan `docs/superpowers/plans/2026-12-01-tenant-users.md`.
+Migration `platform/0012_tenant_user.sql`: `platform.tenant_user` (id = Keycloak `sub`, email unique per tenant,
+`status` active|disabled, FORCE RLS) and a composite FK `user_role (tenant_id, user_id) → tenant_user` **NOT VALID**
+(older rows are not checked; run `VALIDATE CONSTRAINT` once every environment is backfilled). Tenancy owns the table
+and the Keycloak calls; access reads it through a declared read-only mirror (`READ_ONLY_MIRRORS` in
+`architecture.test.ts`). Routes, tenant-admin only: `GET/POST /users` (create = Keycloak user in `/tenants/<id>`,
+no realm role, temporary password, then the row; if the row fails the Keycloak user is disabled and the orphan is
+logged), `PUT /users/:id/status` (GET+PUT the full Keycloak user, logout on disable; 409 on your own id),
+`PUT /users/:id/roles` (replace all, scope per role). A disabled user resolves to no permissions; status and role
+changes bust `tenant:<id>:user:<uid>:perms` after commit. Provisioning also writes the first admin's row. Portal: an
+Administration section for `tenant-admin` with `pages/admin/users.ts` and `roles.ts` (permission picker built from
+the permissions existing roles hold — `/catalog` lists none; a grantable-permissions endpoint is a follow-up).
+Suite: 284 tests passing. Checked against the real local Keycloak: create (409 on a duplicate email), first sign-in
+forces a new password, disable/enable keep the names, roles and the Roles page work in the browser.
+Known limits: a disabled tenant-admin keeps the `admin` flag until their access token expires (≤ 300 s); the 409 on
+create reveals that an email exists anywhere in the realm; if the compensation itself fails, the email stays taken
+until the Keycloak user is removed in the console (look for the "orphaned Keycloak user" error log). Local dev data:
+`tenant_user` rows for acme-admin and acme-user were inserted by hand; test users `sami@acme.local` (HR Employee,
+self) and `lina@acme.local` (HR Manager, department) and custom role "Leave clerk" exist in "Acme (dev)". The
+`hr-module` worktree needs its own `app/dev/.env` (copied from the main checkout) for core to reach Keycloak.
