@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
+import { currentUser } from '@/auth/auth';
 import { apiMessage } from '../hr/hr-api';
 import { AdminApi, Role, Scope, SCOPES, TenantUser } from './admin-api';
 
@@ -74,8 +75,10 @@ type RoleRow = { roleId: string | null; scope: Scope };
                         </td>
                         <td>
                             <p-button icon="pi pi-shield" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="openRoles(u)" [ariaLabel]="'Roles of ' + u.name" />
+                            @if (u.id !== me) {
                             <p-button [icon]="u.status === 'active' ? 'pi pi-ban' : 'pi pi-check-circle'" [severity]="u.status === 'active' ? 'danger' : 'success'" [rounded]="true" [outlined]="true"
                                 (onClick)="confirmStatus(u)" [ariaLabel]="(u.status === 'active' ? 'Disable ' : 'Enable ') + u.name" />
+                            }
                         </td>
                     </tr>
                 </ng-template>
@@ -90,17 +93,17 @@ type RoleRow = { roleId: string | null; scope: Scope };
                 <div class="grid grid-cols-12 gap-4">
                     <div class="col-span-12 sm:col-span-6">
                         <label for="usr-first" class="block font-bold mb-2">First name</label>
-                        <input type="text" pInputText id="usr-first" [(ngModel)]="form.firstName" required autofocus fluid maxlength="200" />
+                        <input type="text" pInputText id="usr-first" [(ngModel)]="form.firstName" required autofocus fluid maxlength="100" />
                         @if (submitted && !form.firstName.trim()) { <small class="text-red-500">Required.</small> }
                     </div>
                     <div class="col-span-12 sm:col-span-6">
                         <label for="usr-last" class="block font-bold mb-2">Last name</label>
-                        <input type="text" pInputText id="usr-last" [(ngModel)]="form.lastName" required fluid maxlength="200" />
+                        <input type="text" pInputText id="usr-last" [(ngModel)]="form.lastName" required fluid maxlength="100" />
                         @if (submitted && !form.lastName.trim()) { <small class="text-red-500">Required.</small> }
                     </div>
                     <div class="col-span-12">
                         <label for="usr-email" class="block font-bold mb-2">Email</label>
-                        <input type="email" pInputText id="usr-email" [(ngModel)]="form.email" required fluid maxlength="320" />
+                        <input type="email" pInputText id="usr-email" [(ngModel)]="form.email" required fluid maxlength="254" />
                         @if (submitted && !form.email.trim()) { <small class="text-red-500">Required.</small> }
                     </div>
                     <div class="col-span-12">
@@ -148,6 +151,7 @@ export class Users implements OnInit {
     private toast = inject(MessageService);
     private confirm = inject(ConfirmationService);
 
+    me = currentUser().id;
     users = signal<TenantUser[]>([]);
     roles = signal<Role[]>([]);
     rows = computed<Row[]>(() =>

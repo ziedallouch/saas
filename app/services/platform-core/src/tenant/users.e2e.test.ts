@@ -120,6 +120,14 @@ describe('tenant users', () => {
     expect(users.get(id)!.enabled).toBe(true);
   });
 
+  it('an admin cannot change their own status', async () => {
+    const t = await newTenant();
+    const made = (await call('POST', '/users', as(t, true), { ...ada, email: `self-${s}@acme.test` })).body;
+    const self = envelope({ subject: { userId: made.id, username: "self" }, tenant: { tenantId: t, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin: true } });
+    expect(await call('PUT', `/users/${made.id}/status`, self, { status: 'disabled' })).toMatchObject({ status: 409, body: { error: { code: 'CONFLICT' } } });
+    expect(users.get(made.id)!.enabled).toBe(true);
+  });
+
   it('lists each user with their roles, ordered by last then first name', async () => {
     const t = await newTenant();
     const admin = as(t, true);

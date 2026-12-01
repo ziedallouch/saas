@@ -75,6 +75,8 @@ export function tenantUsers(
 
     async setStatus(ctx, id, status) {
       requireTenantAdmin(ctx);
+      // The tenant has one admin; disabling yourself would lock it out.
+      if (id === ctx.subject.userId) throw apiError(409, 'CONFLICT', 'you cannot change your own status');
       const idp = requireIdp();
       // Not held across the Keycloak call: an HTTP round trip must not pin a pool connection.
       if (!(await tenantTx.run(ctx, (tx) => repo.user(tx, id)))) throw apiError(404, 'NOT_FOUND', 'user not found');

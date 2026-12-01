@@ -46,7 +46,7 @@ export function provisioning(
       };
       const subscription = await step('subscription', () => commerce.subscribe(target, packVersionId));
       const admin = await step('tenant-admin user', () => idp.provisionTenantAdmin(tenant.id, adminEmail));
-      await recordAdmin(target, admin);
+      await step('tenant-admin row', () => recordAdmin(target, admin));
       return { tenant, subscription, admin };
     },
 
