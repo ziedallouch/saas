@@ -80,7 +80,10 @@ describe('tenant custom roles', () => {
     const admin = user(t, true);
     const id = (await call('POST', '/roles', admin, { name: 'R', permissions: [`${M}.leave.read`] })).body.id;
     const [member, bystander] = [randomUUID(), randomUUID()];
-    await asTenant(db, t, () => db.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES ($1, $2, $3, 'self')", [t, member, id]));
+    await asTenant(db, t, async () => {
+      await db.query("INSERT INTO platform.tenant_user (tenant_id, id, email, first_name, last_name) VALUES ($1, $2, $3, 'M', 'Ember')", [t, member, `${member}@t.test`]);
+      await db.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES ($1, $2, $3, 'self')", [t, member, id]);
+    });
     const seed = () => redis.mset(permissionsKey(t, member), 'stale', permissionsKey(t, bystander), 'stale');
 
     await seed();

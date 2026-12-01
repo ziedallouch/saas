@@ -6,12 +6,14 @@ import { CREATE_TENANT, createTenant } from './application/create-tenant';
 import { IDENTITY_PROVIDER } from './application/identity-provider';
 import { PROVISIONING, provisioning } from './application/provisioning';
 import { tenancyApi } from './application/tenancy-api';
+import { TENANT_USERS, tenantUsers } from './application/tenant-users';
 import { TENANT_REPOSITORY } from './application/tenant.repository';
 import { TENANTS, tenants } from './application/tenants';
 import { KeycloakAdmin } from './infrastructure/keycloak-admin';
 import { DrizzleTenantRepository } from './infrastructure/tenant.repository.drizzle';
 import { ExportController } from './presentation/export.controller';
 import { TenantController } from './presentation/tenant.controller';
+import { UserController } from './presentation/user.controller';
 
 function env(name: string): string {
   const v = process.env[name];
@@ -19,14 +21,14 @@ function env(name: string): string {
   return v;
 }
 
-// The tenant itself: its lifecycle, creation with default roles, provisioning (Keycloak) and the
-// per-tenant export. Global so that TENANCY_API reaches commerce, which may not import this folder.
+// The tenant itself: its lifecycle, creation with default roles, provisioning (Keycloak), its
+// users and the per-tenant export. Global so that TENANCY_API reaches commerce, which may not import this folder.
 @Global()
 @Module({
-  controllers: [TenantController, ExportController],
+  controllers: [TenantController, ExportController, UserController],
   providers: [
     { provide: TENANT_REPOSITORY, useValue: new DrizzleTenantRepository() },
-    // Optional: only provisioning talks to Keycloak. ERP_KEYCLOAK_SECRET is the confidential
+    // Optional: only provisioning and user changes talk to Keycloak. ERP_KEYCLOAK_SECRET is the confidential
     // client's secret (dev: KC_PLATFORM_CORE_SECRET in dev/.env).
     {
       provide: IDENTITY_PROVIDER,
@@ -37,7 +39,8 @@ function env(name: string): string {
     },
     { provide: TENANTS, useFactory: tenants, inject: [TENANT_TX, TENANT_REPOSITORY, CACHE_BUSTER] },
     { provide: CREATE_TENANT, useFactory: createTenant, inject: [TENANT_TX, TENANT_REPOSITORY, ACCESS_API, TENANTS] },
-    { provide: PROVISIONING, useFactory: provisioning, inject: [CREATE_TENANT, TENANTS, COMMERCE_API, IDENTITY_PROVIDER] },
+    { provide: PROVISIONING, useFactory: provisioning, inject: [CREATE_TENANT, TENANTS, COMMERCE_API, IDENTITY_PROVIDER, TENANT_TX, TENANT_REPOSITORY] },
+    { provide: TENANT_USERS, useFactory: tenantUsers, inject: [TENANT_TX, TENANT_REPOSITORY, IDENTITY_PROVIDER, ACCESS_API, CACHE_BUSTER] },
     { provide: TENANCY_API, useFactory: tenancyApi, inject: [TENANT_REPOSITORY] },
   ],
   exports: [TENANCY_API],

@@ -16,12 +16,14 @@ const tenantUser = (tenantId: string, admin: boolean) => envelope({
   tenant: { tenantId, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin },
 });
 
-/** Some tenant data: a role with a permission, held by a user. */
+/** Some tenant data: a user holding a role with a permission. */
 async function seed(t: string) {
   await asTenant(db, t, async () => {
     const role = (await db.query("INSERT INTO platform.role (tenant_id, name) VALUES ($1, 'Clerk') RETURNING id", [t])).rows[0].id;
     await db.query("INSERT INTO platform.role_permission (tenant_id, role_id, permission) VALUES ($1, $2, 'hr.leave.read')", [t, role]);
-    await db.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES ($1, $2, $3, 'self')", [t, randomUUID(), role]);
+    const user = randomUUID();
+    await db.query("INSERT INTO platform.tenant_user (tenant_id, id, email, first_name, last_name) VALUES ($1, $2, $3, 'U', 'Ser')", [t, user, `${user}@acme.test`]);
+    await db.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES ($1, $2, $3, 'self')", [t, user, role]);
   });
 }
 
@@ -48,6 +50,7 @@ describe('per-tenant export', () => {
     expect(order[0]).toBe('platform.tenant');
     expect(order.indexOf('platform.role')).toBeLessThan(order.indexOf('platform.role_permission'));
     expect(order.indexOf('platform.role')).toBeLessThan(order.indexOf('platform.user_role'));
+    expect(order.indexOf('platform.tenant_user')).toBeLessThan(order.indexOf('platform.user_role'));
 
     // Only this tenant's rows — the other tenant was seeded identically.
     for (const { table, row } of rest) expect(table === 'platform.tenant' ? row.id : row.tenant_id).toBe(t);
@@ -55,7 +58,7 @@ describe('per-tenant export', () => {
     // New tenants also hold every module's system roles; count what this tenant really has.
     const count = (table: string) => asTenant(db, t, async () => Number((await db.query(`SELECT count(*) FROM ${table}`)).rows[0].count));
     expect(trailer.counts).toMatchObject({
-      'platform.tenant': 1, 'platform.role': await count('platform.role'), 'platform.role_permission': await count('platform.role_permission'), 'platform.user_role': 1,
+      'platform.tenant': 1, 'platform.role': await count('platform.role'), 'platform.role_permission': await count('platform.role_permission'), 'platform.user_role': 1, 'platform.tenant_user': 1,
     });
 
     // The hash covers every line before the trailer: evidence the file was not altered.

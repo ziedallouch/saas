@@ -23,6 +23,7 @@ async function grant(tenantId: string, userId: string, scope: string, permission
     for (const p of permissions) {
       await db.query("INSERT INTO platform.role_permission (tenant_id, role_id, permission) VALUES (current_setting('app.tenant_id')::uuid, $1, $2)", [role, p]);
     }
+    await db.query("INSERT INTO platform.tenant_user (tenant_id, id, email, first_name, last_name) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'U', 'Ser') ON CONFLICT DO NOTHING", [userId, `${userId}@t.test`]);
     await db.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3)", [userId, role, scope]);
   });
 }

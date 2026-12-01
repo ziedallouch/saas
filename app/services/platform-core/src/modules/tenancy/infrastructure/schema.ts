@@ -13,3 +13,14 @@ export const tenant = platform.table('tenant', {
   statusChangedAt: timestamp('status_changed_at', { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// migrations/platform/0012. The tenant's Keycloak logins, FORCE ROW LEVEL SECURITY.
+export const tenantUser = platform.table('tenant_user', {
+  id: uuid('id').primaryKey(), // Keycloak `sub`
+  tenantId: uuid('tenant_id').notNull(),
+  email: text('email').notNull(),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name').notNull(),
+  status: text('status', { enum: ['active', 'disabled'] }).notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

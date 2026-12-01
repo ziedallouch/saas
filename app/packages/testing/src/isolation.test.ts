@@ -101,13 +101,12 @@ describe('cross-tenant isolation', () => {
       (await migrator.query('SELECT id FROM platform.role WHERE tenant_id = $1', [B])).rows[0].id,
     );
     await expect(
-      asTenant(app, A, async () =>
-        app.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES ($1, $2, $3, 'tenant')", [
-          A,
-          randomUUID(),
-          roleB,
-        ]),
-      ),
+      asTenant(app, A, async () => {
+        // A known user of A, so only the role reference can fail.
+        const user = randomUUID();
+        await app.query("INSERT INTO platform.tenant_user (tenant_id, id, email, first_name, last_name) VALUES ($1, $2, $3, 'U', 'Ser')", [A, user, `${user}@a.test`]);
+        await app.query("INSERT INTO platform.user_role (tenant_id, user_id, role_id, scope) VALUES ($1, $2, $3, 'tenant')", [A, user, roleB]);
+      }),
     ).rejects.toMatchObject({ code: '23503' }); // foreign key violation
   });
 });

@@ -1,4 +1,4 @@
-import type { Scope, SystemRoleDef, TxHandle } from '@erp/contracts';
+import type { RoleAssignment, Scope, SystemRoleDef, TxHandle } from '@erp/contracts';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { type Db, dbOf } from '../../../shared/infrastructure/db';
 import type { RoleRepository } from '../application/role.repository';
@@ -63,6 +63,12 @@ export class DrizzleRoleRepository implements RoleRepository {
       .innerJoin(rolePermission, and(eq(rolePermission.tenantId, userRole.tenantId), eq(rolePermission.roleId, userRole.roleId)))
       .where(eq(userRole.userId, userId))
       .orderBy(asc(rolePermission.permission));
+  }
+
+  assignments(tx: TxHandle): Promise<RoleAssignment[]> {
+    return dbOf(tx).select({ userId: userRole.userId, roleId: userRole.roleId, roleName: role.name, scope: userRole.scope }).from(userRole)
+      .innerJoin(role, and(eq(role.tenantId, userRole.tenantId), eq(role.id, userRole.roleId)))
+      .orderBy(asc(role.name));
   }
 
   async recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void> {

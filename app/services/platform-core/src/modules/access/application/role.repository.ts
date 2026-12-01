@@ -1,4 +1,4 @@
-import type { Scope, SystemRoleDef, TxHandle } from '@erp/contracts';
+import type { RoleAssignment, Scope, SystemRoleDef, TxHandle } from '@erp/contracts';
 import type { Role } from '../domain/role';
 
 /** The access tables (role, role_permission, user_role, security_event), always on an open tenant transaction. */
@@ -20,6 +20,8 @@ export interface RoleRepository {
   remove(tx: TxHandle, id: string): Promise<void>;
   /** One row per (permission, scope) the user holds through a role, ordered by permission. */
   grants(tx: TxHandle, userId: string): Promise<{ permission: string; scope: Scope }[]>;
+  /** Every assignment in the tenant, with its role name, ordered by role name. */
+  assignments(tx: TxHandle): Promise<RoleAssignment[]>;
   recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void>;
   /** Copies the templates into the tenant as system roles, with their permissions. */
   seedSystemRoles(tx: TxHandle, tenantId: string, roles: SystemRoleDef[]): Promise<void>;

@@ -32,7 +32,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const m = await connect(urls.migrator);
-  for (const t of [a, b]) await asTenant(m, t, () => m.query('DELETE FROM platform.tenant WHERE id = $1', [t]));
+  for (const t of [a, b]) {
+    await asTenant(m, t, async () => {
+      await m.query('DELETE FROM platform.tenant_user');
+      await m.query('DELETE FROM platform.tenant WHERE id = $1', [t]);
+    });
+  }
   await m.end();
   await pool.end();
 });
@@ -55,5 +60,20 @@ describe('tenant repository under RLS', () => {
     expect((await inTenant(b, (tx) => repo.setStatus(tx, 'suspended'))).id).toBe(b);
     expect((await inTenant(a, (tx) => repo.get(tx)))!.status).toBe('active');
     await expect(inTenant(b, (tx) => repo.insert(tx, randomUUID(), 'X'))).rejects.toMatchObject({ code: '42501' }); // RLS WITH CHECK
+  });
+});
+
+describe('tenant users under RLS', () => {
+  it('cross-tenant attempt: B neither sees nor changes A\'s user, and a duplicate email writes nothing', async () => {
+    const id = randomUUID();
+    const ada = { id, email: `ada-${id}@a.test`, firstName: 'Ada', lastName: 'L' };
+    expect(await inTenant(a, (tx) => repo.insertUser(tx, ada))).toBe(true);
+    expect(await inTenant(a, (tx) => repo.insertUser(tx, { ...ada, id: randomUUID() }))).toBe(false); // same email
+    expect(await inTenant(a, (tx) => repo.users(tx))).toMatchObject([{ id, status: 'active' }]);
+
+    expect(await inTenant(b, (tx) => repo.users(tx))).toEqual([]);
+    expect(await inTenant(b, (tx) => repo.user(tx, id))).toBeUndefined();
+    expect(await inTenant(b, (tx) => repo.setUserStatus(tx, id, 'disabled'))).toBeUndefined();
+    expect((await inTenant(a, (tx) => repo.user(tx, id)))!.status).toBe('active');
   });
 });

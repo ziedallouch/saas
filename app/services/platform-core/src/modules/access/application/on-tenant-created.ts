@@ -11,4 +11,5 @@ export const accessApi = (catalog: CatalogApi, repo: RoleRepository): AccessApi 
   async onTenantCreated(tenantId, tx) {
     await repo.seedSystemRoles(tx, tenantId, await catalog.systemRoles(tx));
   },
+  assignments: (tx) => repo.assignments(tx),
 });

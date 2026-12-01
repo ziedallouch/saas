@@ -4,7 +4,7 @@ import { connect, urls } from '@erp/testing';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PlatformRole } from '@erp/contracts';
-import { call, platform, startApp } from '../e2e-harness';
+import { call, envelope, platform, startApp } from '../e2e-harness';
 
 // A fake Keycloak admin API holding just enough state: groups under /tenants, users with
 // their groups and realm roles. The real one is checked by hand (docs/CURRENT_STATE.md).
@@ -89,11 +89,16 @@ describe('tenant provisioning', () => {
       expect(subscription.pack.versionId).toBe(packVersionId);
       expect(admin).toEqual({ userId: expect.any(String), username: `admin-${s}@globex.test`, created: true });
       expect(users.get(admin.userId)).toEqual({ username: admin.username, groups: [`g-${tenant.id}`], roles: ['tenant-admin'] });
+      // ...and their tenant_user row, so the tenant's users list shows them.
+      const asAdmin = envelope({ tenant: { tenantId: tenant.id, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin: true } });
+      const listed = [{ id: admin.userId, email: admin.username, firstName: `admin-${s}`, lastName: '', status: 'active', roles: [] }];
+      expect((await call('GET', '/users', asAdmin)).body).toMatchObject(listed);
 
       // Retrying the Keycloak step changes nothing.
       const again = await call('POST', `/admin/tenants/${tenant.id}/admin-user`, platform(['super-admin'], tenant.id), { email: admin.username });
       expect(again).toMatchObject({ status: 201, body: { userId: admin.userId, created: false } });
       expect(users.get(admin.userId)!.groups).toEqual([`g-${tenant.id}`]);
+      expect((await call('GET', '/users', asAdmin)).body).toMatchObject(listed); // no second row
     });
 
     it('refuses a user who is staff or belongs to another tenant, naming the tenant it created', async () => {

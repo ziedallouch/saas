@@ -2,8 +2,9 @@ import { PlatformRole } from '@erp/contracts';
 import { apiError, AppError } from '../../../shared/errors';
 import type { IdentityProvider, TenantAdminRef } from '../application/identity-provider';
 
-// Keycloak is a pure IdP (Task_Plan decisions): platform-core only creates the tenant's group
-// and its first tenant-admin there. Nothing commercial is ever written to Keycloak.
+// Keycloak is a pure IdP (Task_Plan decisions): platform-core only creates the tenant's group,
+// its first tenant-admin and its plain users there, and enables or disables them. Nothing
+// commercial is ever written to Keycloak.
 //
 // Calls the admin REST API as the confidential client's service account
 // (realm-management: manage-users, view-realm).
@@ -53,6 +54,32 @@ export class KeycloakAdmin implements IdentityProvider {
     const role = await (await api('/roles/tenant-admin')).json();
     await api(`/users/${userId}/role-mappings/realm`, { method: 'POST', body: JSON.stringify([role]) });
     return { userId, username: email, created: !existing };
+  }
+
+  /** A plain tenant user: in the tenant's group, no realm role, a password changed at first sign-in. */
+  async createTenantUser(tenantId: string, u: { email: string; firstName: string; lastName: string; password: string }): Promise<string> {
+    const token = await this.token();
+    const api = (path: string, init: RequestInit = {}) => this.admin(token, path, init);
+    await this.tenantGroup(api, tenantId);
+    const res = await api('/users', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: u.email, email: u.email, firstName: u.firstName, lastName: u.lastName, enabled: true,
+        groups: [`/tenants/${tenantId}`],
+        credentials: [{ type: 'password', value: u.password, temporary: true }],
+      }),
+    }).catch((e) => {
+      if (e instanceof AppError && e.status === 409) throw apiError(409, 'CONFLICT', `a user with email ${u.email} already exists`);
+      throw e;
+    });
+    return idFrom(res);
+  }
+
+  /** Disabling also ends the user's sessions, so a signed-in user cannot refresh. */
+  async setUserEnabled(userId: string, enabled: boolean): Promise<void> {
+    const token = await this.token();
+    await this.admin(token, `/users/${userId}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
+    if (!enabled) await this.admin(token, `/users/${userId}/logout`, { method: 'POST' });
   }
 
   private async tenantGroup(api: (p: string, i?: RequestInit) => Promise<Response>, tenantId: string): Promise<string> {

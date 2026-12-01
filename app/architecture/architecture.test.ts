@@ -23,7 +23,7 @@ async function cruise(paths: string[]) {
 
 // Spec §4: the only module allowed to define each table in schema `platform`.
 const OWNERS: Record<string, string[]> = {
-  tenancy: ['tenant', 'admin_access_log', 'retained_record'],
+  tenancy: ['tenant', 'tenant_user', 'admin_access_log', 'retained_record'],
   catalog: ['module', 'feature', 'feature_prerequisite', 'permission', 'navigation_item', 'system_role'],
   commerce: ['pack', 'pack_version', 'pack_feature', 'pack_change_audit', 'subscription', 'subscription_change'],
   access: ['role', 'role_permission', 'user_role', 'security_event'],
