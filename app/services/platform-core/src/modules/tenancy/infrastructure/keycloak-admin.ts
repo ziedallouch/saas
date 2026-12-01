@@ -78,7 +78,10 @@ export class KeycloakAdmin implements IdentityProvider {
   /** Disabling also ends the user's sessions, so a signed-in user cannot refresh. */
   async setUserEnabled(userId: string, enabled: boolean): Promise<void> {
     const token = await this.token();
-    await this.admin(token, `/users/${userId}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
+    // The full representation back, not a partial one: with the declarative user profile
+    // (Keycloak 24+) missing attributes may be cleared or the update refused.
+    const user = await (await this.admin(token, `/users/${userId}`, {})).json();
+    await this.admin(token, `/users/${userId}`, { method: 'PUT', body: JSON.stringify({ ...user, enabled }) });
     if (!enabled) await this.admin(token, `/users/${userId}/logout`, { method: 'POST' });
   }
 

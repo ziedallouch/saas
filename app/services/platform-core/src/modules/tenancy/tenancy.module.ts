@@ -1,13 +1,13 @@
-import { Global, Module } from '@nestjs/common';
-import { ACCESS_API, COMMERCE_API, TENANCY_API } from '@erp/contracts';
-import { CACHE_BUSTER } from '../../shared/cache-buster';
-import { TENANT_TX } from '../../shared/tenant-tx';
+import { Global, Logger, Module } from '@nestjs/common';
+import { ACCESS_API, type AccessApi, COMMERCE_API, TENANCY_API } from '@erp/contracts';
+import { CACHE_BUSTER, type CacheBuster } from '../../shared/cache-buster';
+import { TENANT_TX, type TenantTx } from '../../shared/tenant-tx';
 import { CREATE_TENANT, createTenant } from './application/create-tenant';
-import { IDENTITY_PROVIDER } from './application/identity-provider';
+import { IDENTITY_PROVIDER, type IdentityProvider } from './application/identity-provider';
 import { PROVISIONING, provisioning } from './application/provisioning';
 import { tenancyApi } from './application/tenancy-api';
 import { TENANT_USERS, tenantUsers } from './application/tenant-users';
-import { TENANT_REPOSITORY } from './application/tenant.repository';
+import { TENANT_REPOSITORY, type TenantRepository } from './application/tenant.repository';
 import { TENANTS, tenants } from './application/tenants';
 import { KeycloakAdmin } from './infrastructure/keycloak-admin';
 import { DrizzleTenantRepository } from './infrastructure/tenant.repository.drizzle';
@@ -40,7 +40,12 @@ function env(name: string): string {
     { provide: TENANTS, useFactory: tenants, inject: [TENANT_TX, TENANT_REPOSITORY, CACHE_BUSTER] },
     { provide: CREATE_TENANT, useFactory: createTenant, inject: [TENANT_TX, TENANT_REPOSITORY, ACCESS_API, TENANTS] },
     { provide: PROVISIONING, useFactory: provisioning, inject: [CREATE_TENANT, TENANTS, COMMERCE_API, IDENTITY_PROVIDER, TENANT_TX, TENANT_REPOSITORY] },
-    { provide: TENANT_USERS, useFactory: tenantUsers, inject: [TENANT_TX, TENANT_REPOSITORY, IDENTITY_PROVIDER, ACCESS_API, CACHE_BUSTER] },
+    {
+      provide: TENANT_USERS,
+      useFactory: (tx: TenantTx, repo: TenantRepository, idp: IdentityProvider | null, access: AccessApi, cache: CacheBuster) =>
+        tenantUsers(tx, repo, idp, access, cache, new Logger('TenantUsers')),
+      inject: [TENANT_TX, TENANT_REPOSITORY, IDENTITY_PROVIDER, ACCESS_API, CACHE_BUSTER],
+    },
     { provide: TENANCY_API, useFactory: tenancyApi, inject: [TENANT_REPOSITORY] },
   ],
   exports: [TENANCY_API],

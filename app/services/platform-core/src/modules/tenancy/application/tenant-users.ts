@@ -30,8 +30,13 @@ const withRoles = (u: TenantUser, all: RoleAssignment[]): TenantUserView => ({
   roles: all.filter((a) => a.userId === u.id).map(({ roleId, roleName, scope }) => ({ roleId, roleName, scope })),
 });
 
+/** Where a failed compensation is reported (Nest Logger in the module), so an operator can find the orphan. */
+export interface ErrorLog { error(message: string): void }
+
 /** idp is null when Keycloak is not configured: changes answer 503, the list still works. */
-export function tenantUsers(tenantTx: TenantTx, repo: TenantRepository, idp: IdentityProvider | null, access: AccessApi, cache: CacheBuster): TenantUsers {
+export function tenantUsers(
+  tenantTx: TenantTx, repo: TenantRepository, idp: IdentityProvider | null, access: AccessApi, cache: CacheBuster, log: ErrorLog,
+): TenantUsers {
   const requireIdp = (): IdentityProvider => {
     if (!idp) throw apiError(503, 'UNAVAILABLE', 'identity provider not configured (ERP_KEYCLOAK_URL)');
     return idp;
@@ -49,7 +54,8 @@ export function tenantUsers(tenantTx: TenantTx, repo: TenantRepository, idp: Ide
     async create(ctx, u) {
       requireTenantAdmin(ctx);
       const idp = requireIdp();
-      const id = await idp.createTenantUser(ctx.tenant!.tenantId, u);
+      const tenantId = ctx.tenant!.tenantId;
+      const id = await idp.createTenantUser(tenantId, u);
       try {
         return await tenantTx.run(ctx, async (tx) => {
           const { email, firstName, lastName } = u;
@@ -60,8 +66,9 @@ export function tenantUsers(tenantTx: TenantTx, repo: TenantRepository, idp: Ide
         });
       } catch (e) {
         // A Keycloak user without our row would sign in to the tenant unseen: disable it.
-        // If that call fails too, the original error is still the one the caller needs.
-        await idp.setUserEnabled(id, false).catch(() => undefined);
+        // If that fails too, the caller still gets the original error; the orphan is logged.
+        await idp.setUserEnabled(id, false).catch((d: Error) => log.error(
+          `orphan Keycloak user ${id} in tenant ${tenantId} is still enabled: row insert failed (${(e as Error).message}), disable failed (${d.message})`));
         throw e;
       }
     },

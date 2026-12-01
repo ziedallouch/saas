@@ -37,8 +37,15 @@ const fake: Server = createServer(async (req, res) => {
     users.set(id, { ...u, groups: u.groups.map((g: string) => groups.get(g.split('/').pop()!)), roles: [] });
     return created(`/users/${id}`);
   }
+  if ((m = p.match(/^\/users\/([^/]+)$/)) && req.method === 'GET') {
+    const { username, email, firstName, lastName, enabled } = users.get(m[1])!;
+    return json({ id: m[1], username, email, firstName, lastName, enabled });
+  }
   if ((m = p.match(/^\/users\/([^/]+)$/)) && req.method === 'PUT') {
-    Object.assign(users.get(m[1])!, JSON.parse(body));
+    // Like the declarative user profile: a representation missing required attributes is refused.
+    const u = JSON.parse(body);
+    if (!u.email || !u.firstName || !u.lastName) return json({ errorMessage: 'missing attributes' }, 400);
+    Object.assign(users.get(m[1])!, u);
     return json({}, 204);
   }
   if ((m = p.match(/^\/users\/([^/]+)\/logout$/))) { logouts.push(m[1]); return json({}, 204); }
@@ -104,7 +111,7 @@ describe('tenant users', () => {
     await redis.set(permissionsKey(t, id), 'stale');
     const off = await call('PUT', `/users/${id}/status`, admin, { status: 'disabled' });
     expect(off).toMatchObject({ status: 200, body: { id, status: 'disabled' } });
-    expect(users.get(id)!.enabled).toBe(false);
+    expect(users.get(id)).toMatchObject({ enabled: false, email: ada.email, firstName: 'Ada', lastName: 'Lovelace' });
     expect(logouts).toContain(id);
     expect(await redis.exists(permissionsKey(t, id))).toBe(0);
 
