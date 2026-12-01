@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, signal } from '@angular/core';
-import { GATEWAY_URL } from '@/auth/auth';
+import { currentUser, GATEWAY_URL } from '@/auth/auth';
 
 type Status = 'available' | 'locked';
 interface Navigation { modules: { code: string; label: string; status: Status; items: { code: string; label: string; route: string; status: Status }[] }[] }
@@ -20,8 +20,16 @@ export function tenantMenu(workspace: any[]) {
         inject(HttpClient)
             .get<Navigation>(`${GATEWAY_URL}/me/navigation`)
             .subscribe({ next: (n) => modules.set(n.modules), error: () => modules.set([]) });
+        // Fixed, not from the manifests; the API still refuses anyone who is not tenant-admin.
+        const admin = currentUser().admin
+            ? [{ label: 'Administration', icon: 'pi pi-cog', path: '/admin', items: [
+                    { label: 'Users', icon: 'pi pi-fw pi-user', routerLink: ['/admin/users'] },
+                    { label: 'Roles', icon: 'pi pi-fw pi-shield', routerLink: ['/admin/roles'] }
+                ] }]
+            : [];
         return computed(() => [
             ...workspace,
+            ...admin,
             ...modules().map((m) => ({
                 label: m.label,
                 icon: icon(m.code),

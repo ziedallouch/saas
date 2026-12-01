@@ -26,7 +26,8 @@ export const authReady = () => ready;
 export function currentUser() {
     const t = keycloak.tokenParsed as { preferred_username?: string; name?: string; tenant_id?: string; realm_access?: { roles?: string[] } };
     const roles = (t.realm_access?.roles ?? []).filter((r) => PLATFORM_ROLES.includes(r));
-    return { username: t.preferred_username ?? '', name: t.name ?? t.preferred_username ?? '', tenantId: t.tenant_id, roles };
+    const admin = (t.realm_access?.roles ?? []).includes('tenant-admin');
+    return { username: t.preferred_username ?? '', name: t.name ?? t.preferred_username ?? '', tenantId: t.tenant_id, roles, admin };
 }
 
 /** The UI check only; the gateway enforces the same rule on every call. */
