@@ -1,0 +1,62 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '560px' }" [breakpoints]="{ '640px': '95vw' }" [header]="form.id ? 'Edit employee' : 'New employee'" [modal]="true">
+    <ng-template #content>
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-first" class="block font-bold mb-2">First name</label>
+                <input type="text" pInputText id="emp-first" [(ngModel)]="form.firstName" required autofocus fluid maxlength="200" />
+                @if (submitted && !form.firstName.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-last" class="block font-bold mb-2">Last name</label>
+                <input type="text" pInputText id="emp-last" [(ngModel)]="form.lastName" required fluid maxlength="200" />
+                @if (submitted && !form.lastName.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12">
+                <label for="emp-email" class="block font-bold mb-2">Email</label>
+                <input type="email" pInputText id="emp-email" [(ngModel)]="form.email" required fluid maxlength="320" />
+                @if (submitted && !form.email.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-title" class="block font-bold mb-2">Job title</label>
+                <input type="text" pInputText id="emp-title" [(ngModel)]="form.jobTitle" fluid maxlength="200" />
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-hire" class="block font-bold mb-2">Hire date</label>
+                <input type="date" pInputText id="emp-hire" [(ngModel)]="form.hireDate" required fluid />
+                @if (submitted && !form.hireDate) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-dep" class="block font-bold mb-2">Department</label>
+                <p-select [(ngModel)]="form.departmentId" inputId="emp-dep" [options]="departments()" optionLabel="name" optionValue="id"
+                    [filter]="true" filterBy="name" placeholder="Select a department" appendTo="body" fluid />
+                @if (submitted && !form.departmentId) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-manager" class="block font-bold mb-2">Manager</label>
+                <p-select [(ngModel)]="form.managerId" inputId="emp-manager" [options]="managers()" optionLabel="name" optionValue="id"
+                    [showClear]="true" [filter]="true" filterBy="name" placeholder="None" appendTo="body" fluid />
+            </div>
+            <div class="col-span-12">
+                <label for="emp-user" class="block font-bold mb-2">Login id <span class="font-normal text-muted-color text-sm">(optional: links the person's sign-in to this record)</span></label>
+                <input type="text" pInputText id="emp-user" [(ngModel)]="form.userId" fluid placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+                @if (submitted && form.userId.trim() && !uuid(form.userId.trim())) { <small class="text-red-500">Must be the user's id (a UUID).</small> }
+            </div>
+            @if (form.id) {
+                <div class="col-span-12 sm:col-span-6">
+                    <label for="emp-status" class="block font-bold mb-2">Status</label>
+                    <p-select [(ngModel)]="form.status" inputId="emp-status" [options]="statuses" optionLabel="label" optionValue="value" appendTo="body" fluid />
+                </div>
+                @if (form.status === 'left') {
+                    <div class="col-span-12 sm:col-span-6">
+                        <label for="emp-left" class="block font-bold mb-2">Left on</label>
+                        <input type="date" pInputText id="emp-left" [(ngModel)]="form.leftOn" fluid />
+                    </div>
+                }
+            }
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        <p-button label="Save" icon="pi pi-check" [disabled]="busy()" (onClick)="submit()" />
+    </ng-template>
+</p-dialog>

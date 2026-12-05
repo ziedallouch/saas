@@ -1,0 +1,66 @@
+<p-toolbar styleClass="mb-6">
+    <ng-template #start>
+        @if (canRequest()) {
+            <p-button label="Request leave" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="newRequest.emit()" />
+        }
+        @if (canManageTypes()) {
+            <p-button label="Leave types" icon="pi pi-cog" severity="secondary" [outlined]="true" (onClick)="manageTypes.emit()" />
+        }
+    </ng-template>
+    <ng-template #end>
+        <p-button label="Export" icon="pi pi-upload" severity="secondary" (onClick)="dt.exportCSV()" />
+    </ng-template>
+</p-toolbar>
+
+<p-table #dt [value]="rows()" [columns]="cols" [rows]="10" [paginator]="true" [paginatorDropdownAppendTo]="'body'" [rowsPerPageOptions]="[10, 20, 50]"
+    [globalFilterFields]="['employeeName', 'leaveTypeName', 'reason', 'status']" [rowHover]="true" dataKey="id"
+    [loading]="loading()" exportFilename="leave" currentPageReportTemplate="Showing {first} to {last} of {totalRecords} requests"
+    [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '56rem' }">
+    <ng-template #caption>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p-selectbutton [options]="views()" [ngModel]="view()" (ngModelChange)="view.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" aria-label="Which requests" />
+            <p-iconfield>
+                <p-inputicon styleClass="pi pi-search" />
+                <input pInputText type="text" (input)="dt.filterGlobal($any($event.target).value, 'contains')" placeholder="Search..." aria-label="Search leave requests" />
+            </p-iconfield>
+        </div>
+    </ng-template>
+    <ng-template #header>
+        <tr>
+            <th pSortableColumn="employeeName" style="min-width: 12rem">Employee <p-sortIcon field="employeeName" /></th>
+            <th pSortableColumn="leaveTypeName" style="min-width: 8rem">Type <p-sortIcon field="leaveTypeName" /></th>
+            <th pSortableColumn="startDate" style="min-width: 8rem">From <p-sortIcon field="startDate" /></th>
+            <th pSortableColumn="endDate" style="min-width: 8rem">To <p-sortIcon field="endDate" /></th>
+            <th pSortableColumn="days" style="min-width: 5rem">Days <p-sortIcon field="days" /></th>
+            <th style="min-width: 12rem">Reason</th>
+            <th pSortableColumn="status" style="min-width: 7rem">Status <p-sortIcon field="status" /></th>
+            <th style="width: 10rem"></th>
+        </tr>
+    </ng-template>
+    <ng-template #body let-r>
+        <tr>
+            <td>{{ r.employeeName }}</td>
+            <td>{{ r.leaveTypeName }}</td>
+            <td>{{ r.startDate }}</td>
+            <td>{{ r.endDate }}</td>
+            <td>{{ r.days }}</td>
+            <td>
+                {{ r.reason ?? '' }}
+                @if (r.decisionNote) { <div class="text-muted-color text-sm">Note: {{ r.decisionNote }}</div> }
+            </td>
+            <td><p-tag [value]="label(r.status)" [severity]="severity(r.status)" /></td>
+            <td>
+                @if (r.canDecide) {
+                    <p-button icon="pi pi-check" severity="success" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="decide.emit({ request: r, decision: 'approve' })" [ariaLabel]="'Approve leave of ' + r.employeeName" />
+                    <p-button icon="pi pi-times" severity="danger" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="decide.emit({ request: r, decision: 'reject' })" [ariaLabel]="'Reject leave of ' + r.employeeName" />
+                }
+                @if (r.canCancel) {
+                    <p-button icon="pi pi-ban" severity="secondary" [rounded]="true" [outlined]="true" (onClick)="cancelRequest.emit(r)" [ariaLabel]="'Cancel leave of ' + r.employeeName" />
+                }
+            </td>
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr><td colspan="8">No leave requests here.</td></tr>
+    </ng-template>
+</p-table>

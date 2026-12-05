@@ -1,0 +1,40 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '520px' }" [breakpoints]="{ '640px': '95vw' }" header="Request leave" [modal]="true">
+    <ng-template #content>
+        <div class="grid grid-cols-12 gap-4">
+            @if (others().length) {
+                <div class="col-span-12">
+                    <label for="lv-emp" class="block font-bold mb-2">Employee</label>
+                    <p-select [(ngModel)]="form.employeeId" inputId="lv-emp" [options]="others()" optionLabel="name" optionValue="id"
+                        [filter]="true" filterBy="name" placeholder="Select an employee" appendTo="body" fluid />
+                    @if (submitted && !form.employeeId) { <small class="text-red-500">Required.</small> }
+                </div>
+            }
+            <div class="col-span-12">
+                <label for="lv-type" class="block font-bold mb-2">Type</label>
+                <p-select [(ngModel)]="form.leaveTypeId" inputId="lv-type" [options]="types()" optionLabel="name" optionValue="id" placeholder="Select a type" appendTo="body" fluid />
+                @if (submitted && !form.leaveTypeId) { <small class="text-red-500">Required.</small> }
+                @if (!types().length) { <small class="text-muted-color">No leave types yet: HR must create them first.</small> }
+            </div>
+            <div class="col-span-6">
+                <label for="lv-start" class="block font-bold mb-2">From</label>
+                <input type="date" pInputText id="lv-start" [(ngModel)]="form.startDate" fluid />
+                @if (submitted && !form.startDate) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-6">
+                <label for="lv-end" class="block font-bold mb-2">To</label>
+                <input type="date" pInputText id="lv-end" [(ngModel)]="form.endDate" [min]="form.startDate" fluid />
+                @if (submitted && !form.endDate) { <small class="text-red-500">Required.</small> }
+                @if (form.endDate && form.startDate && form.endDate < form.startDate) { <small class="text-red-500">Ends before it starts.</small> }
+            </div>
+            <div class="col-span-12 text-muted-color">{{ days() }} working day{{ days() === 1 ? '' : 's' }} (Monday to Friday)</div>
+            <div class="col-span-12">
+                <label for="lv-reason" class="block font-bold mb-2">Reason <span class="font-normal text-muted-color text-sm">(optional)</span></label>
+                <textarea pTextarea id="lv-reason" [(ngModel)]="form.reason" rows="3" fluid maxlength="1000"></textarea>
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        <p-button label="Send request" icon="pi pi-send" [disabled]="busy()" (onClick)="submit()" />
+    </ng-template>
+</p-dialog>
