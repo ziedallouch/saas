@@ -1,27 +1,24 @@
 # ERP SaaS — Cluster Build: Current State
 
-## Start here — next session (2026-12-01)
+## Start here — next session (2026-12-06)
 
-- **Branch:** application work since 2026-11-30 is on `hr-module`, checked out in the worktree
-  `saas-arch` next to the main checkout `saas`. It is **not merged** (41 commits ahead of `main`: clean-architecture
-  restructure, HR employee/leave, tenant users). Merge, PR or keep is still the owner's call — ask before merging.
-- **Before any merge:** `app/portals/shared/auth/auth.ts` has an uncommitted local change
-  (`GATEWAY_URL = 'http://localhost:8181'`); revert it (`git checkout -- app/portals/shared/auth/auth.ts`). The
-  committed value is 8081.
+- **Branch:** everything is on `main` (the `hr-module` work was merged; the branch is gone). Last commit
+  `a18a831`. A git worktree under `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the
+  main checkout.
 - **Next task:** `hr.attendance` (Task_Plan Phase 6) — brainstorm its scope with the owner first.
   Smaller follow-ups are listed under Phase 7 (grantable-permissions endpoint, tenant-user polish).
-- **Run the branch locally** (the main checkout's servers on 3000/8081/4201 run older code; use these ports):
-  1. `cd app && PORT=3100 npm run dev` — needs `app/dev/.env` in this worktree (copy it from `saas/app/dev/.env`;
-     gitignored) or user creation answers 503.
-  2. `cd app && ERP_GATEWAY_PORT=8181 ERP_PLATFORM_CORE_URL=http://127.0.0.1:3100 ERP_CORS_ORIGINS=http://localhost:4211 npm run gateway`
-  3. `cd app/portals && node node_modules/@angular/cli/bin/ng.js serve main --port 4211` → http://localhost:4211
-  Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` must be up. After `TaskStop`, a vite-node
-  server can keep its port: free it with `Get-NetTCPConnection -LocalPort 3100 | Stop-Process` before restarting.
-- **Dev sign-ins:** acme-admin's password no longer matches `KC_DEV_USER_PASSWORD`; the owner signs in as acme-admin
-  themselves. Test users in "Acme (dev)": sami@acme.local (HR Employee, self) and lina@acme.local (HR Manager,
-  department); their passwords were set during the 2026-12-01 session and are not stored in the repo.
-- **Dev DB note:** the test suite runs against the same local `erp` database, so it holds hundreds of "Acme" test
-  tenants; the real dev tenant is **"Acme (dev)"** (`9a88a8bf-f7ed-4621-924f-d9dc34faee10`).
+- **Run locally:** Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` up; `app/dev/.env` present
+  (gitignored; copy it into a new worktree or user and staff creation answer 503). Then `cd app && npm run migrate`
+  (through `platform/0013`), `npm run dev` (core :3000), `npm run gateway` (:8081), and from `app/portals`
+  `ng serve subscription` (:4200, staff) and `ng serve main` (:4201, tenants). After `TaskStop`, a vite-node
+  server can keep its port: free it with `Get-NetTCPConnection -LocalPort 3000 | Stop-Process`.
+- **Dev sign-ins:** the owner signs in themselves (passwords are not in the repo). Staff portal: `superadmin`.
+  Main portal: `acme-admin`, and test users sami@acme.local (HR Employee, self) and lina@acme.local (HR Manager,
+  department). Both portals share one Keycloak session, so signing in to one switches the other's account too.
+- **Dev DB (cleaned 2026-12-05/06):** 4 tenants — "Acme (dev)" (`9a88a8bf-f7ed-4621-924f-d9dc34faee10`), "Globex
+  (dev)" and two "zied company" — all on the only pack, Dev HR v2 (hr.attendance, hr.employee, hr.leave, 0.00 TND).
+  The catalog holds just the `hr` module. Running the test suite adds `m…`/`v…` test modules, packs and tenants
+  to this same database again.
 
 **Updated:** 2026-10-18 (bootstrap applied; one change still pending, see §4)
 **Paused 2026-11-03:** the owner moved application work ahead of the cluster build
@@ -32,7 +29,7 @@
 
 - `erp-platform-core` needs `ERP_DATABASE_URL` (as `erp_app`), `ERP_CTX_SECRETS` (sealed) and
   `ERP_REDIS_URL` — it busts the gateway's entitlement cache.
-- Deploy runs `npm run migrate` (as `erp_migrator`, migrations `platform/0001`–`0011`), then
+- Deploy runs `npm run migrate` (as `erp_migrator`, migrations `platform/0001`–`0013`), then
   `npm run catalog:sync -- <manifest>` per module.
 - `erp_app` must still have `rolbypassrls = f` — the isolation suite and every RLS table assume it.
 - If Q12/Q14 are answered "second role", add it to `dev/initdb/01-roles.sql` **and** the CNPG
@@ -524,3 +521,30 @@ until the Keycloak user is removed in the console (look for the "orphaned Keyclo
 `tenant_user` rows for acme-admin and acme-user were inserted by hand; test users `sami@acme.local` (HR Employee,
 self) and `lina@acme.local` (HR Manager, department) and custom role "Leave clerk" exist in "Acme (dev)". The
 `hr-module` worktree needs its own `app/dev/.env` (copied from the main checkout) for core to reach Keycloak.
+
+**Update 2026-12-06 (subscription portal, frontend layout, dev data cleanup; on `main`):**
+- **Subscription portal (staff, :4200):** menu Home, Tenants, New tenant, Packs, Staff. Home is a dashboard
+  (tenant counts, packs on sale, newest tenants, role-based shortcuts). Tenants lists every tenant with search and
+  a status filter; a row opens `tenants/:id` (header, subscription, assign/change pack). Staff (super-admin only)
+  lists platform-role Keycloak users and creates them, changes their roles and disables them; your own account is
+  read-only.
+- **Tenant directory:** `platform.tenant` is FORCE RLS and no role bypasses it, so no query could list tenants.
+  Migration `platform/0013_tenant_directory.sql` adds `platform.tenant_directory` (id, name, status, created_at;
+  **no RLS** — any `erp_app` connection can read every tenant's name and status, the accepted cost), kept in step
+  by an AFTER trigger on `platform.tenant` that runs in the caller's transaction, and backfilled with FORCE RLS
+  lifted for that one statement. Read only by `GET /admin/tenants` (any staff role). **Other environments need
+  `npm run migrate`.**
+- **Staff API:** `GET/POST /admin/staff`, `PUT /admin/staff/:id/roles`, `PUT /admin/staff/:id/status`, all
+  super-admin; 409 on your own id, 404 on a non-staff user, 503 without Keycloak. Keycloak is the only store (staff
+  are users with a platform role and no tenant group). Removing a role logs the user out. Shortcut: `listStaff`
+  reads at most 1000 users per platform role.
+- **Frontend layout:** both portals are one folder per page; the page owns API calls, state and toasts, and
+  presentational children take inputs and emit outputs (`.claude/skills/angular-structure`). Every page is split.
+- **Known limit hit:** a tenant cannot change to a pack in another currency or billing cycle (409, `assertSameTerms`,
+  waits on the Q13 period reset rule), and a tenant has exactly one subscription row, so there is no
+  cancel-and-buy route either. Locally, Globex (dev) and both zied company tenants were moved from EUR test packs
+  to Dev HR v2 by a direct DB edit (fresh period from 2026-12-05; their change history was deleted with the packs).
+- **Dev data cleanup (local only):** test tenants, packs, modules and their rows deleted from Postgres in one
+  transaction (the `frozen` triggers on `pack_feature`/`pack_version` disabled inside it and re-enabled); Dev HR v1
+  and a v3 draft removed; test tenant groups and test users (`owner-db7bfe@example.test`, `test.support@erp.local`)
+  removed from Keycloak. The realm-import group `/tenants/acme` stays: it holds `acme-admin` and `acme-user`.
