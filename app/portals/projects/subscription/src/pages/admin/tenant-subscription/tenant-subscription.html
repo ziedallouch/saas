@@ -1,0 +1,41 @@
+<div class="card">
+    <div class="font-semibold text-xl mb-4">Tenant subscription</div>
+    <form class="flex flex-wrap gap-2 items-center" (ngSubmit)="open()">
+        <input pInputText name="id" [(ngModel)]="id" placeholder="Tenant id (uuid)" class="w-96" aria-label="Tenant id" />
+        <p-button type="submit" label="Open" icon="pi pi-search" [disabled]="!validId()" />
+    </form>
+
+    @if (error()) {
+        <p-message severity="error" styleClass="mt-4">{{ error() }}</p-message>
+    }
+    @if (notice()) {
+        <p-message severity="success" styleClass="mt-4">{{ notice() }}</p-message>
+    }
+
+    @if (tenant(); as t) {
+        <div class="mt-6">
+            <div class="text-lg font-semibold">{{ t.name }}</div>
+            <div class="text-muted-color">{{ t.id }} · {{ t.status }}</div>
+        </div>
+
+        <div class="mt-4">
+            @if (sub(); as s) {
+                <p class="m-0">
+                    On <b>{{ s.pack.code }} v{{ s.pack.version }}</b> — {{ s.pack.price }} {{ s.pack.currency }} / {{ s.pack.billingCycle }}, {{ s.status }}
+                </p>
+                <p class="text-muted-color m-0 mt-1">Period {{ s.currentPeriodStart.slice(0, 10) }} → {{ s.currentPeriodEnd.slice(0, 10) }}</p>
+            } @else {
+                <p class="m-0">No subscription yet.</p>
+            }
+        </div>
+
+        @if (canChange) {
+            <div class="flex flex-wrap gap-2 items-center mt-4">
+                <p-select [options]="versions()" [(ngModel)]="target" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Pack version" class="w-[28rem]" />
+                <p-button [label]="sub() ? 'Change pack' : 'Assign'" [disabled]="!target || busy()" (onClick)="save()" />
+            </div>
+        } @else {
+            <p class="text-muted-color mt-4">Only super-admin can assign or change a subscription.</p>
+        }
+    }
+</div>
