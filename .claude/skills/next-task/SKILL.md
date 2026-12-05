@@ -66,13 +66,13 @@ You are the orchestrator. Send the task to the agent that owns that ground:
 |---|---|
 | `gitops/` `terraform/` `ansible/` `scripts/`, the VMs, the cluster | `infra` |
 | `app/` backend: NestJS, schema, migrations, RLS, entitlement, backend tests | `backend` |
-| `app/portals/`: Angular, pages, menus, theming, UI | `frontend` |
+| `app/portals/`: Angular, pages, menus, theming, UI | `frontend-agent` |
 | plan, docs, questions, small edits | do it yourself; spawning an agent costs more than the task |
 
 Two rules on dispatch:
 
 - **Never run two agents that touch the cluster.** `infra` runs alone. `backend` and
-  `frontend` may run together, because they share no state.
+  `frontend-agent` may run together, because they share no state.
 - **Agents cannot ask the user.** When one comes back saying it needs a decision or an
   approval — `terraform apply`, `helm upgrade`, anything destructive — *you* handle it:
   park the question in `planning/QUESTIONS.md`, or put the prepared plan to the user and

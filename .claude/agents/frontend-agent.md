@@ -1,5 +1,5 @@
 ---
-name: frontend
+name: frontend-agent
 description: Angular portals — pages, components, menus, routing, theming, UI/UX. Use for anything under app/portals/ (the main tenant portal and the subscription portal) and for Phase 7 UI tasks.
 tools: Read, Write, Edit, Bash, Glob, Grep, Skill, mcp__angular-cli__get_best_practices, mcp__angular-cli__search_documentation, mcp__angular-cli__find_examples, mcp__angular-cli__list_projects
 skills: angular-structure

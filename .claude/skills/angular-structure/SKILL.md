@@ -7,7 +7,7 @@ description: Where frontend code goes in app/portals — file and folder layout,
 
 This skill decides **where code goes**. *How* to write Angular comes from the Angular CLI
 MCP server (`get_best_practices`, `search_documentation`) — call it when unsure of an API.
-Project rules (gateway, auth, PrimeNG first) are in `.claude/agents/frontend.md`.
+Project rules (gateway, auth, PrimeNG first) are in `.claude/agents/frontend-agent.md`.
 
 ## The problem this fixes
 
