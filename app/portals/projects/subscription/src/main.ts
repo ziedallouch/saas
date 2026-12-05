@@ -10,9 +10,8 @@ bootstrapPortal({
             path: '',
             component: AppLayout,
             children: [
-                { path: '', data: { breadcrumb: 'Home' }, loadComponent: () => import('./pages/home').then((c) => c.Home) },
-                { path: 'new-tenant', data: { breadcrumb: 'New tenant' }, loadComponent: () => import('./pages/new-tenant').then((c) => c.NewTenant) },
-                { path: 'tenant-subscription', data: { breadcrumb: 'Tenant subscription' }, loadComponent: () => import('./pages/tenant-subscription').then((c) => c.TenantSubscription) },
+                { path: '', data: { breadcrumb: 'Home' }, loadComponent: () => import('./pages/home/home').then((c) => c.Home) },
+                { path: '', loadChildren: () => import('./pages/admin/admin.routes').then((m) => m.ADMIN_ROUTES) },
                 { path: 'packs', data: { breadcrumb: 'Packs' }, loadComponent: () => import('./pages/packs').then((c) => c.Packs) }
             ]
         }

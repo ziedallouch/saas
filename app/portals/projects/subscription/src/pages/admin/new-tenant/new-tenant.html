@@ -1,0 +1,37 @@
+<div class="card">
+    <div class="font-semibold text-xl mb-4">New tenant</div>
+    @if (!canCreate) {
+        <p class="text-muted-color m-0">Only super-admin can create a tenant.</p>
+    } @else {
+        <form class="flex flex-col gap-4 max-w-xl" (ngSubmit)="create()">
+            <label class="flex flex-col gap-2">
+                <span>Company name</span>
+                <input pInputText name="name" [(ngModel)]="name" maxlength="200" required />
+            </label>
+            <label class="flex flex-col gap-2">
+                <span>Pack</span>
+                <p-select name="pack" [options]="versions()" [(ngModel)]="packVersionId" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Pack version" />
+            </label>
+            <label class="flex flex-col gap-2">
+                <span>Admin email</span>
+                <input pInputText name="email" type="email" [(ngModel)]="adminEmail" required />
+            </label>
+            <div>
+                <p-button type="submit" label="Create tenant" icon="pi pi-plus" [disabled]="!name.trim() || !packVersionId || !adminEmail.trim() || busy()" [loading]="busy()" />
+            </div>
+        </form>
+    }
+
+    @if (error()) {
+        <p-message severity="error" styleClass="mt-4">{{ error() }}</p-message>
+    }
+    @if (done(); as d) {
+        <p-message severity="success" styleClass="mt-4">
+            <div>
+                <b>{{ d.tenant.name }}</b> created — id {{ d.tenant.id }}.
+                Admin {{ d.admin.username }} {{ d.admin.created ? 'created; Keycloak asks them to verify the email and set a password' : 'already existed and was added' }}.
+                <a class="underline ml-1" [routerLink]="['/tenant-subscription']" [queryParams]="{ id: d.tenant.id }">Open its subscription</a>
+            </div>
+        </p-message>
+    }
+</div>
