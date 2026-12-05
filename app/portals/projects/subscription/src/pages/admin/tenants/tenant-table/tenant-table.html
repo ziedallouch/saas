@@ -1,0 +1,44 @@
+<p-table #dt [value]="rows()" [rows]="20" [paginator]="true" [rowsPerPageOptions]="[20, 50, 100]" [paginatorDropdownAppendTo]="'body'"
+    [globalFilterFields]="['name', 'id']" [rowHover]="true" dataKey="id" sortField="name" [sortOrder]="1" [loading]="loading()"
+    currentPageReportTemplate="{first}–{last} of {totalRecords} tenants" [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '44rem' }">
+    <ng-template #caption>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h5 class="m-0">Tenants</h5>
+                <p class="text-muted-color text-sm m-0 mt-1">Open a tenant to see and change its subscription.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <p-selectbutton [options]="statuses()" [ngModel]="status()" (ngModelChange)="status.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Filter by status" />
+                <p-iconfield>
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input pInputText type="text" (input)="dt.filterGlobal($any($event.target).value, 'contains')" placeholder="Name or id" aria-label="Search tenants" />
+                </p-iconfield>
+                @if (canCreate()) {
+                    <p-button label="New tenant" icon="pi pi-plus" routerLink="/new-tenant" />
+                }
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #header>
+        <tr>
+            <th pSortableColumn="name" style="min-width: 16rem">Name <p-sortIcon field="name" /></th>
+            <th pSortableColumn="status" style="width: 9rem">Status <p-sortIcon field="status" /></th>
+            <th pSortableColumn="createdAt" style="width: 10rem">Created <p-sortIcon field="createdAt" /></th>
+            <th style="width: 4rem"></th>
+        </tr>
+    </ng-template>
+    <ng-template #body let-t>
+        <tr class="cursor-pointer" (click)="open.emit(t)">
+            <td>
+                <div class="font-medium">{{ t.name }}</div>
+                <div class="text-muted-color text-xs font-mono">{{ t.id }}</div>
+            </td>
+            <td><p-tag [value]="label(t)" [severity]="severity(t)" /></td>
+            <td>{{ t.createdAt | date: 'mediumDate' }}</td>
+            <td><p-button icon="pi pi-chevron-right" [rounded]="true" [text]="true" [ariaLabel]="'Open ' + t.name" /></td>
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr><td colspan="4" class="text-center py-8 text-muted-color">No tenants match.</td></tr>
+    </ng-template>
+</p-table>

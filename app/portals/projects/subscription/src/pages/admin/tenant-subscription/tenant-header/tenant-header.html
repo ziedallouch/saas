@@ -1,0 +1,14 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-3">
+                <h2 class="text-2xl font-semibold m-0">{{ tenant().name }}</h2>
+                <p-tag [value]="label[tenant().status]" [severity]="severity[tenant().status]" />
+            </div>
+            <button type="button" class="mt-2 flex items-center gap-2 text-muted-color text-sm font-mono hover:text-color cursor-pointer bg-transparent border-0 p-0" (click)="copy.emit()" aria-label="Copy tenant id">
+                {{ tenant().id }} <i class="pi pi-copy text-xs"></i>
+            </button>
+        </div>
+        <div class="text-sm text-muted-color">Created {{ tenant().createdAt | date: 'mediumDate' }}</div>
+    </div>
+</div>

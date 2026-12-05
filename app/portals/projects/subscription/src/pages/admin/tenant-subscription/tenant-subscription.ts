@@ -1,23 +1,22 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
-import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { apiMessage } from '@/api/api-message';
 import { currentUser } from '@/auth/auth';
 import { AdminApi } from '../admin-api';
-import { PackOption, sellable, STATUS_LABEL, STATUS_SEVERITY, Subscription, Tenant } from '../admin.models';
+import { PackOption, sellable, Subscription, Tenant } from '../admin.models';
+import { PackAssign } from './pack-assign/pack-assign';
+import { SubscriptionSummary } from './subscription-summary/subscription-summary';
+import { TenantHeader } from './tenant-header/tenant-header';
 
 // One tenant (route tenants/:id) and its subscription; super-admin assigns or changes the pack.
 @Component({
     selector: 'app-tenant-subscription',
-    imports: [DatePipe, FormsModule, RouterLink, ButtonModule, MessageModule, SelectModule, SkeletonModule, TagModule, ToastModule],
+    imports: [RouterLink, ButtonModule, MessageModule, SkeletonModule, ToastModule, PackAssign, SubscriptionSummary, TenantHeader],
     providers: [MessageService],
     templateUrl: './tenant-subscription.html',
     changeDetection: ChangeDetectionStrategy.OnPush
@@ -26,11 +25,9 @@ export class TenantSubscription implements OnInit {
     private api = inject(AdminApi);
     private toast = inject(MessageService);
     canChange = currentUser().roles.includes('super-admin');
-    label = STATUS_LABEL;
-    severity = STATUS_SEVERITY;
 
     id = signal(inject(ActivatedRoute).snapshot.paramMap.get('id')!);
-    target: string | null = null;
+    target = signal<string | null>(null);
     tenant = signal<Tenant | null>(null);
     sub = signal<Subscription | null>(null);
     versions = signal<PackOption[]>([]);
@@ -55,12 +52,12 @@ export class TenantSubscription implements OnInit {
         navigator.clipboard.writeText(this.id()).then(() => this.toast.add({ severity: 'info', summary: 'Tenant id copied', life: 2000 }));
     }
 
-    async save() {
+    async save(target: string) {
         this.busy.set(true);
         try {
-            const s = await this.api.saveSubscription(this.id(), this.target, !!this.sub());
+            const s = await this.api.saveSubscription(this.id(), target, !!this.sub());
             this.sub.set(s);
-            this.target = null;
+            this.target.set(null);
             const detail = s.proration !== undefined ? `Proration: ${s.proration} ${s.pack.currency}` : `${s.pack.code} v${s.pack.version}`;
             this.toast.add({ severity: 'success', summary: s.proration !== undefined ? 'Pack changed' : 'Subscription assigned', detail, life: 5000 });
         } catch (e) {

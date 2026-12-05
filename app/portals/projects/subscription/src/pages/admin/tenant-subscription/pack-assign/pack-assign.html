@@ -1,0 +1,10 @@
+@if (canChange()) {
+    <label for="pack-target" class="block font-semibold mb-2">{{ hasSub() ? 'Change pack' : 'Assign a pack' }}</label>
+    <div class="flex flex-wrap gap-2 items-center">
+        <p-select inputId="pack-target" [options]="versions()" [ngModel]="target()" (ngModelChange)="target.set($event)" optionLabel="label" optionValue="id" [filter]="true" filterBy="label"
+            placeholder="Choose a published pack version" class="w-full md:w-[30rem]" />
+        <p-button [label]="hasSub() ? 'Change pack' : 'Assign'" icon="pi pi-check" [disabled]="!target() || busy()" [loading]="busy()" (onClick)="assign.emit(target()!)" />
+    </div>
+} @else {
+    <p class="text-muted-color m-0"><i class="pi pi-lock mr-2"></i>Only super-admin can assign or change a subscription.</p>
+}
