@@ -1,0 +1,17 @@
+<div class="card">
+    <div class="font-semibold text-xl mb-4">My subscription</div>
+    @if (error()) {
+        <p-message severity="error">{{ error() }}</p-message>
+    } @else if (sub(); as s) {
+        <div class="flex flex-wrap items-center gap-3">
+            <span class="text-lg font-semibold">{{ s.pack.code }} v{{ s.pack.version }}</span>
+            <p-tag [value]="s.status" [severity]="s.status === 'active' ? 'success' : 'warn'" />
+        </div>
+        <p class="m-0 mt-2">{{ s.pack.price }} {{ s.pack.currency }} / {{ s.pack.billingCycle }}</p>
+        <p class="text-muted-color m-0 mt-1">Started {{ s.currentPeriodStart.slice(0, 10) }} · current period ends {{ s.currentPeriodEnd.slice(0, 10) }}</p>
+    } @else if (sub() === null) {
+        <p class="m-0">No subscription yet. Contact your provider to choose a pack.</p>
+    } @else {
+        <p class="m-0 text-muted-color">Loading…</p>
+    }
+</div>

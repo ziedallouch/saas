@@ -1,0 +1,17 @@
+<div class="card">
+    <div class="font-semibold text-xl mb-4">Features</div>
+    @for (m of modules(); track m.code) {
+        <div class="font-semibold mt-4 mb-2">{{ m.name }}</div>
+        <ul class="list-none p-0 m-0">
+            @for (f of m.features; track f.code) {
+                <li class="flex items-center gap-2 py-1" [class.opacity-50]="!included().has(f.code)">
+                    <i class="pi" [class.pi-check]="included().has(f.code)" [class.text-primary]="included().has(f.code)" [class.pi-lock]="!included().has(f.code)"></i>
+                    <span>{{ f.name }}</span>
+                    @if (!included().has(f.code)) {
+                        <span class="text-muted-color text-sm">— not in your pack</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>

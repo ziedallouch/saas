@@ -26,3 +26,4 @@ export interface LeaveRequest {
     createdAt: string; canDecide: boolean; canCancel: boolean;
 }
 export interface LeaveBalance { leaveTypeId: string; leaveTypeName: string; year: number; allowance: number; taken: number; pending: number; remaining: number }
+export interface DepartmentRow extends Department { path: string; employees: number }

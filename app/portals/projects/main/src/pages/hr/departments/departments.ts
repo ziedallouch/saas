@@ -1,26 +1,20 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { apiMessage, HrApi } from '../hr-api';
-import { Department } from '../hr.models';
-
-interface Row extends Department { path: string; employees: number }
+import { Department, DepartmentRow } from '../hr.models';
+import { DepartmentDialog, DepartmentForm } from './department-dialog/department-dialog';
+import { DepartmentTable } from './department-table/department-table';
 
 // Freya's CRUD page applied to the org tree: a flat table with each department's full path.
 @Component({
     selector: 'app-hr-departments',
-    imports: [FormsModule, ButtonModule, ConfirmDialogModule, DialogModule, IconFieldModule, InputIconModule, InputTextModule, MessageModule, SelectModule, TableModule, ToastModule, ToolbarModule],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [ButtonModule, ConfirmDialogModule, MessageModule, ToastModule, ToolbarModule, DepartmentDialog, DepartmentTable],
     providers: [MessageService, ConfirmationService],
     templateUrl: './departments.html'
 })
@@ -28,10 +22,11 @@ export class Departments implements OnInit {
     private api = inject(HrApi);
     private toast = inject(MessageService);
     private confirm = inject(ConfirmationService);
+    dialog = viewChild.required(DepartmentDialog);
 
     departments = signal<Department[]>([]);
     counts = signal<Map<string, number>>(new Map());
-    rows = computed<Row[]>(() => {
+    rows = computed<DepartmentRow[]>(() => {
         const byId = new Map(this.departments().map((d) => [d.id, d]));
         const path = (d: Department) => {
             const names: string[] = [];
@@ -45,46 +40,23 @@ export class Departments implements OnInit {
         };
         return this.departments().map((d) => ({ ...d, path: path(d), employees: this.counts().get(d.id) ?? 0 }));
     });
-    /** A department cannot move under itself or its subtree; the backend refuses it too (409). */
-    parentOptions = computed(() => {
-        const self = this.form.id;
-        return this.rows().filter((r) => !self || !this.isInSubtree(r.id, self));
-    });
     canWrite = computed(() => this.api.can('hr.department.write'));
 
     loading = signal(true);
     busy = signal(false);
     error = signal('');
-    dialog = false;
-    submitted = false;
-    form: { id?: string; name: string; parentId: string | null } = { name: '', parentId: null };
 
     async ngOnInit() {
         await this.load();
     }
 
-    openNew() {
-        this.form = { name: '', parentId: null };
-        this.submitted = false;
-        this.dialog = true;
-    }
-
-    edit(d: Row) {
-        this.form = { id: d.id, name: d.name, parentId: d.parentId };
-        this.submitted = false;
-        this.dialog = true;
-    }
-
-    async save() {
-        this.submitted = true;
-        const name = this.form.name.trim();
-        if (!name) return;
+    async save({ id, ...body }: DepartmentForm) {
         this.busy.set(true);
         try {
-            if (this.form.id) await this.api.updateDepartment(this.form.id, { name, parentId: this.form.parentId ?? null });
-            else await this.api.createDepartment({ name, parentId: this.form.parentId ?? null });
-            this.dialog = false;
-            this.toast.add({ severity: 'success', summary: 'Saved', detail: name, life: 3000 });
+            if (id) await this.api.updateDepartment(id, body);
+            else await this.api.createDepartment(body);
+            this.dialog().visible.set(false);
+            this.toast.add({ severity: 'success', summary: 'Saved', detail: body.name, life: 3000 });
             await this.load();
         } catch (e) {
             this.toast.add({ severity: 'error', summary: 'Not saved', detail: apiMessage(e), life: 6000 });
@@ -93,7 +65,7 @@ export class Departments implements OnInit {
         }
     }
 
-    confirmDelete(d: Row) {
+    confirmDelete(d: DepartmentRow) {
         this.confirm.confirm({
             header: 'Confirm',
             icon: 'pi pi-exclamation-triangle',
@@ -108,16 +80,6 @@ export class Departments implements OnInit {
                 }
             }
         });
-    }
-
-    private isInSubtree(id: string, root: string) {
-        const byId = new Map(this.departments().map((d) => [d.id, d]));
-        const seen = new Set<string>();
-        for (let c = byId.get(id); c && !seen.has(c.id); c = c.parentId ? byId.get(c.parentId) : undefined) {
-            if (c.id === root) return true;
-            seen.add(c.id);
-        }
-        return false;
     }
 
     private async load() {

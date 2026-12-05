@@ -1,0 +1,22 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '450px' }" [breakpoints]="{ '575px': '95vw' }" [header]="form.id ? 'Edit department' : 'New department'" [modal]="true">
+    <ng-template #content>
+        <div class="flex flex-col gap-6">
+            <div>
+                <label for="dep-name" class="block font-bold mb-3">Name</label>
+                <input type="text" pInputText id="dep-name" [(ngModel)]="form.name" required autofocus fluid maxlength="200" />
+                @if (submitted && !form.name.trim()) {
+                    <small class="text-red-500">Name is required.</small>
+                }
+            </div>
+            <div>
+                <label for="dep-parent" class="block font-bold mb-3">Parent department</label>
+                <p-select [(ngModel)]="form.parentId" inputId="dep-parent" [options]="parents" optionLabel="path" optionValue="id"
+                    [showClear]="true" [filter]="true" filterBy="path" placeholder="None (top level)" appendTo="body" fluid />
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        <p-button label="Save" icon="pi pi-check" [disabled]="busy()" (onClick)="submit()" />
+    </ng-template>
+</p-dialog>

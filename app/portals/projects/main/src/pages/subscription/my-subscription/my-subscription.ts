@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { MessageModule } from 'primeng/message';
-import { TagModule } from 'primeng/tag';
 import { apiMessage } from '@/api/api-message';
 import { SubscriptionApi } from '../subscription-api';
 import { CatalogModule, Subscription } from '../subscription.models';
+import { FeatureList } from './feature-list/feature-list';
+import { SubscriptionCard } from './subscription-card/subscription-card';
 
 // Read-only: changing pack is super-admin only (Q13), there is no self-service endpoint.
 @Component({
     selector: 'app-my-subscription',
-    imports: [MessageModule, TagModule],
+    imports: [FeatureList, SubscriptionCard],
     templateUrl: './my-subscription.html',
     changeDetection: ChangeDetectionStrategy.OnPush
 })

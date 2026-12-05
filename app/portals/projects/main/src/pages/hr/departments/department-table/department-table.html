@@ -1,0 +1,39 @@
+<p-table #dt [value]="rows()" [rows]="10" [paginator]="true" [paginatorDropdownAppendTo]="'body'" [rowsPerPageOptions]="[10, 20, 50]"
+    [globalFilterFields]="['name', 'path']" [rowHover]="true" dataKey="id" sortField="path" [sortOrder]="1" [loading]="loading()"
+    currentPageReportTemplate="Showing {first} to {last} of {totalRecords} departments" [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '40rem' }">
+    <ng-template #caption>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h5 class="m-0">Departments</h5>
+            <p-iconfield>
+                <p-inputicon styleClass="pi pi-search" />
+                <input pInputText type="text" (input)="dt.filterGlobal($any($event.target).value, 'contains')" placeholder="Search..." aria-label="Search departments" />
+            </p-iconfield>
+        </div>
+    </ng-template>
+    <ng-template #header>
+        <tr>
+            <th pSortableColumn="name" style="min-width: 12rem">Name <p-sortIcon field="name" /></th>
+            <th pSortableColumn="path" style="min-width: 16rem">Path <p-sortIcon field="path" /></th>
+            <th pSortableColumn="employees" style="width: 9rem">Employees <p-sortIcon field="employees" /></th>
+            @if (canWrite()) {
+                <th style="width: 8rem"></th>
+            }
+        </tr>
+    </ng-template>
+    <ng-template #body let-d>
+        <tr>
+            <td>{{ d.name }}</td>
+            <td class="text-muted-color">{{ d.path }}</td>
+            <td>{{ d.employees }}</td>
+            @if (canWrite()) {
+                <td>
+                    <p-button icon="pi pi-pencil" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="edit.emit(d)" [ariaLabel]="'Edit ' + d.name" />
+                    <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true" (onClick)="remove.emit(d)" [ariaLabel]="'Delete ' + d.name" />
+                </td>
+            }
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr><td colspan="4">No departments yet.</td></tr>
+    </ng-template>
+</p-table>
