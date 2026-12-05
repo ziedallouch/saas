@@ -1,0 +1,163 @@
+<p-toast />
+<div class="card">
+    @if (error()) {
+        <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+    }
+    <p-toolbar styleClass="mb-6">
+        <ng-template #start>
+            @if (canWrite()) {
+                <p-button label="New" icon="pi pi-plus" severity="secondary" (onClick)="openNew()" />
+            }
+        </ng-template>
+        <ng-template #end>
+            <p-button label="Export" icon="pi pi-upload" severity="secondary" (onClick)="dt.exportCSV()" />
+        </ng-template>
+    </p-toolbar>
+
+    <p-table #dt [value]="rows()" [columns]="cols" [rows]="10" [paginator]="true" [paginatorDropdownAppendTo]="'body'" [rowsPerPageOptions]="[10, 20, 50]"
+        [globalFilterFields]="['name', 'email', 'jobTitle', 'department', 'manager']" [rowHover]="true" dataKey="id" sortField="name" [sortOrder]="1"
+        [loading]="loading()" exportFilename="employees" currentPageReportTemplate="Showing {first} to {last} of {totalRecords} employees"
+        [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '60rem' }">
+        <ng-template #caption>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h5 class="m-0">Employees</h5>
+                <p-iconfield>
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input pInputText type="text" (input)="dt.filterGlobal($any($event.target).value, 'contains')" placeholder="Search..." aria-label="Search employees" />
+                </p-iconfield>
+            </div>
+        </ng-template>
+        <ng-template #header>
+            <tr>
+                <th pSortableColumn="name" style="min-width: 12rem">Name <p-sortIcon field="name" /></th>
+                <th pSortableColumn="email" style="min-width: 14rem">Email <p-sortIcon field="email" /></th>
+                <th pSortableColumn="jobTitle" style="min-width: 10rem">Job title <p-sortIcon field="jobTitle" /></th>
+                <th pSortableColumn="department" style="min-width: 10rem">Department <p-sortIcon field="department" /></th>
+                <th pSortableColumn="manager" style="min-width: 10rem">Manager <p-sortIcon field="manager" /></th>
+                <th pSortableColumn="hireDate" style="min-width: 8rem">Hired <p-sortIcon field="hireDate" /></th>
+                <th pSortableColumn="status" style="min-width: 7rem">Status <p-sortIcon field="status" /></th>
+                <th style="width: 8rem"></th>
+            </tr>
+        </ng-template>
+        <ng-template #body let-e>
+            <tr>
+                <td>{{ e.name }}</td>
+                <td>{{ e.email }}</td>
+                <td>{{ e.jobTitle ?? '' }}</td>
+                <td>{{ e.department }}</td>
+                <td>{{ e.manager }}</td>
+                <td>{{ e.hireDate }}</td>
+                <td><p-tag [value]="e.status === 'active' ? 'Active' : 'Left'" [severity]="e.status === 'active' ? 'success' : 'secondary'" /></td>
+                <td>
+                    @if (canWrite()) {
+                        <p-button icon="pi pi-pencil" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="edit(e)" [ariaLabel]="'Edit ' + e.name" />
+                    }
+                    <p-button icon="pi pi-file" severity="secondary" [rounded]="true" [outlined]="true" (onClick)="openContracts(e)" [ariaLabel]="'Contracts of ' + e.name" />
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+            <tr><td colspan="8">No employees yet.</td></tr>
+        </ng-template>
+    </p-table>
+</div>
+
+<p-dialog [(visible)]="dialog" [style]="{ width: '560px' }" [breakpoints]="{ '640px': '95vw' }" [header]="form.id ? 'Edit employee' : 'New employee'" [modal]="true">
+    <ng-template #content>
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-first" class="block font-bold mb-2">First name</label>
+                <input type="text" pInputText id="emp-first" [(ngModel)]="form.firstName" required autofocus fluid maxlength="200" />
+                @if (submitted && !form.firstName.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-last" class="block font-bold mb-2">Last name</label>
+                <input type="text" pInputText id="emp-last" [(ngModel)]="form.lastName" required fluid maxlength="200" />
+                @if (submitted && !form.lastName.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12">
+                <label for="emp-email" class="block font-bold mb-2">Email</label>
+                <input type="email" pInputText id="emp-email" [(ngModel)]="form.email" required fluid maxlength="320" />
+                @if (submitted && !form.email.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-title" class="block font-bold mb-2">Job title</label>
+                <input type="text" pInputText id="emp-title" [(ngModel)]="form.jobTitle" fluid maxlength="200" />
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-hire" class="block font-bold mb-2">Hire date</label>
+                <input type="date" pInputText id="emp-hire" [(ngModel)]="form.hireDate" required fluid />
+                @if (submitted && !form.hireDate) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-dep" class="block font-bold mb-2">Department</label>
+                <p-select [(ngModel)]="form.departmentId" inputId="emp-dep" [options]="departments()" optionLabel="name" optionValue="id"
+                    [filter]="true" filterBy="name" placeholder="Select a department" appendTo="body" fluid />
+                @if (submitted && !form.departmentId) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-manager" class="block font-bold mb-2">Manager</label>
+                <p-select [(ngModel)]="form.managerId" inputId="emp-manager" [options]="managerOptions()" optionLabel="name" optionValue="id"
+                    [showClear]="true" [filter]="true" filterBy="name" placeholder="None" appendTo="body" fluid />
+            </div>
+            <div class="col-span-12">
+                <label for="emp-user" class="block font-bold mb-2">Login id <span class="font-normal text-muted-color text-sm">(optional: links the person's sign-in to this record)</span></label>
+                <input type="text" pInputText id="emp-user" [(ngModel)]="form.userId" fluid placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+                @if (submitted && form.userId.trim() && !uuid(form.userId.trim())) { <small class="text-red-500">Must be the user's id (a UUID).</small> }
+            </div>
+            @if (form.id) {
+                <div class="col-span-12 sm:col-span-6">
+                    <label for="emp-status" class="block font-bold mb-2">Status</label>
+                    <p-select [(ngModel)]="form.status" inputId="emp-status" [options]="statuses" optionLabel="label" optionValue="value" appendTo="body" fluid />
+                </div>
+                @if (form.status === 'left') {
+                    <div class="col-span-12 sm:col-span-6">
+                        <label for="emp-left" class="block font-bold mb-2">Left on</label>
+                        <input type="date" pInputText id="emp-left" [(ngModel)]="form.leftOn" fluid />
+                    </div>
+                }
+            }
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="dialog = false" />
+        <p-button label="Save" icon="pi pi-check" [disabled]="busy()" (onClick)="save()" />
+    </ng-template>
+</p-dialog>
+
+<p-dialog [(visible)]="contractsDialog" [style]="{ width: '640px' }" [breakpoints]="{ '700px': '95vw' }" [header]="'Contracts — ' + (contractsOf()?.name ?? '')" [modal]="true">
+    <ng-template #content>
+        <p-table [value]="contracts()" [loading]="contractsLoading()" sortField="startDate" [sortOrder]="-1">
+            <ng-template #header>
+                <tr><th>Type</th><th>Start</th><th>End</th></tr>
+            </ng-template>
+            <ng-template #body let-c>
+                <tr><td>{{ typeLabel(c.type) }}</td><td>{{ c.startDate }}</td><td>{{ c.endDate ?? '—' }}</td></tr>
+            </ng-template>
+            <ng-template #emptymessage>
+                <tr><td colspan="3">No contracts.</td></tr>
+            </ng-template>
+        </p-table>
+
+        @if (canWrite() && contractsOf()?.status === 'active') {
+            <div class="font-semibold mt-6 mb-3">Add a contract</div>
+            <div class="grid grid-cols-12 gap-4">
+                <div class="col-span-12 sm:col-span-4">
+                    <label for="ct-type" class="block font-bold mb-2">Type</label>
+                    <p-select [(ngModel)]="contract.type" inputId="ct-type" [options]="contractTypes" optionLabel="label" optionValue="value" appendTo="body" fluid />
+                </div>
+                <div class="col-span-6 sm:col-span-4">
+                    <label for="ct-start" class="block font-bold mb-2">Start</label>
+                    <input type="date" pInputText id="ct-start" [(ngModel)]="contract.startDate" fluid />
+                </div>
+                <div class="col-span-6 sm:col-span-4">
+                    <label for="ct-end" class="block font-bold mb-2">End @if (contract.type !== 'fixed_term') { <span class="font-normal text-muted-color text-sm">(optional)</span> }</label>
+                    <input type="date" pInputText id="ct-end" [(ngModel)]="contract.endDate" fluid />
+                </div>
+            </div>
+            <div class="flex justify-end mt-4">
+                <p-button label="Add contract" icon="pi pi-plus" [disabled]="busy() || !contract.startDate" (onClick)="addContract()" />
+            </div>
+        }
+    </ng-template>
+</p-dialog>

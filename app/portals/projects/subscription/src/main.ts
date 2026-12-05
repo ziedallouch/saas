@@ -11,8 +11,7 @@ bootstrapPortal({
             component: AppLayout,
             children: [
                 { path: '', data: { breadcrumb: 'Home' }, loadComponent: () => import('./pages/home/home').then((c) => c.Home) },
-                { path: '', loadChildren: () => import('./pages/admin/admin.routes').then((m) => m.ADMIN_ROUTES) },
-                { path: 'packs', data: { breadcrumb: 'Packs' }, loadComponent: () => import('./pages/packs').then((c) => c.Packs) }
+                { path: '', loadChildren: () => import('./pages/admin/admin.routes').then((m) => m.ADMIN_ROUTES) }
             ]
         }
     ],

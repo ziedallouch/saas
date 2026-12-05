@@ -1,0 +1,77 @@
+<p-toast />
+<p-confirmdialog [style]="{ width: '450px' }" />
+<div class="card">
+    @if (error()) {
+        <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+    }
+    @if (canWrite()) {
+        <p-toolbar styleClass="mb-6">
+            <ng-template #start>
+                <p-button label="New" icon="pi pi-plus" severity="secondary" (onClick)="openNew()" />
+            </ng-template>
+        </p-toolbar>
+    }
+
+    <p-table #dt [value]="rows()" [rows]="10" [paginator]="true" [paginatorDropdownAppendTo]="'body'" [rowsPerPageOptions]="[10, 20, 50]"
+        [globalFilterFields]="['name', 'path']" [rowHover]="true" dataKey="id" sortField="path" [sortOrder]="1" [loading]="loading()"
+        currentPageReportTemplate="Showing {first} to {last} of {totalRecords} departments" [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '40rem' }">
+        <ng-template #caption>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h5 class="m-0">Departments</h5>
+                <p-iconfield>
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input pInputText type="text" (input)="dt.filterGlobal($any($event.target).value, 'contains')" placeholder="Search..." aria-label="Search departments" />
+                </p-iconfield>
+            </div>
+        </ng-template>
+        <ng-template #header>
+            <tr>
+                <th pSortableColumn="name" style="min-width: 12rem">Name <p-sortIcon field="name" /></th>
+                <th pSortableColumn="path" style="min-width: 16rem">Path <p-sortIcon field="path" /></th>
+                <th pSortableColumn="employees" style="width: 9rem">Employees <p-sortIcon field="employees" /></th>
+                @if (canWrite()) {
+                    <th style="width: 8rem"></th>
+                }
+            </tr>
+        </ng-template>
+        <ng-template #body let-d>
+            <tr>
+                <td>{{ d.name }}</td>
+                <td class="text-muted-color">{{ d.path }}</td>
+                <td>{{ d.employees }}</td>
+                @if (canWrite()) {
+                    <td>
+                        <p-button icon="pi pi-pencil" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="edit(d)" [ariaLabel]="'Edit ' + d.name" />
+                        <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true" (onClick)="confirmDelete(d)" [ariaLabel]="'Delete ' + d.name" />
+                    </td>
+                }
+            </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+            <tr><td colspan="4">No departments yet.</td></tr>
+        </ng-template>
+    </p-table>
+</div>
+
+<p-dialog [(visible)]="dialog" [style]="{ width: '450px' }" [breakpoints]="{ '575px': '95vw' }" [header]="form.id ? 'Edit department' : 'New department'" [modal]="true">
+    <ng-template #content>
+        <div class="flex flex-col gap-6">
+            <div>
+                <label for="dep-name" class="block font-bold mb-3">Name</label>
+                <input type="text" pInputText id="dep-name" [(ngModel)]="form.name" required autofocus fluid maxlength="200" />
+                @if (submitted && !form.name.trim()) {
+                    <small class="text-red-500">Name is required.</small>
+                }
+            </div>
+            <div>
+                <label for="dep-parent" class="block font-bold mb-3">Parent department</label>
+                <p-select [(ngModel)]="form.parentId" inputId="dep-parent" [options]="parentOptions()" optionLabel="path" optionValue="id"
+                    [showClear]="true" [filter]="true" filterBy="path" placeholder="None (top level)" appendTo="body" fluid />
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="dialog = false" />
+        <p-button label="Save" icon="pi pi-check" [disabled]="busy()" (onClick)="save()" />
+    </ng-template>
+</p-dialog>

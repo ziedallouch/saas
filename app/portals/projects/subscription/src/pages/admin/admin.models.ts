@@ -9,7 +9,10 @@ export interface Subscription {
 }
 
 export interface PackVersion { id: string; version: number; price: string | null; currency: string | null; billingCycle: string; publishedAt: string | null; features: string[] }
-export interface Pack { code: string; name: string; versions: PackVersion[] }
+export interface Pack { id: string; code: string; name: string; versions: PackVersion[] }
+
+export interface CatalogModule { code: string; name: string; features: { code: string; name: string; status: 'active' | 'deprecated'; requires: string[] }[] }
+export interface UnassignedFeature { code: string; name: string }
 
 export interface Provisioned {
     tenant: { id: string; name: string };

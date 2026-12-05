@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
-import { Pack, Provisioned, Subscription, Tenant } from './admin.models';
+import { CatalogModule, Pack, Provisioned, Subscription, Tenant, UnassignedFeature } from './admin.models';
 
 /** Staff calls. The gateway only honours the acting-on header for staff; the backend checks it matches the path. */
 @Injectable({ providedIn: 'root' })
@@ -11,6 +11,27 @@ export class AdminApi {
 
     packs() {
         return firstValueFrom(this.http.get<Pack[]>(`${GATEWAY_URL}/admin/packs`));
+    }
+
+    /** Pack writes return the whole pack. */
+    newDraft(packId: string) {
+        return firstValueFrom(this.http.post<Pack>(`${GATEWAY_URL}/admin/packs/${packId}/versions`, {}));
+    }
+
+    savePackFeatures(versionId: string, features: string[]) {
+        return firstValueFrom(this.http.put<Pack>(`${GATEWAY_URL}/admin/pack-versions/${versionId}/features`, { features }));
+    }
+
+    publishPackVersion(versionId: string) {
+        return firstValueFrom(this.http.post<Pack>(`${GATEWAY_URL}/admin/pack-versions/${versionId}/publish`, {}));
+    }
+
+    catalog() {
+        return firstValueFrom(this.http.get<CatalogModule[]>(`${GATEWAY_URL}/catalog`));
+    }
+
+    unassignedFeatures() {
+        return firstValueFrom(this.http.get<UnassignedFeature[]>(`${GATEWAY_URL}/admin/catalog/unassigned-features`));
     }
 
     provisionTenant(body: { name: string; packVersionId: string | null; adminEmail: string }) {

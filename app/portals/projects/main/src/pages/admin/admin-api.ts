@@ -2,19 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
-
-export type Scope = 'self' | 'department' | 'tenant';
-export const SCOPES: { label: string; value: Scope }[] = [
-    { label: 'Self', value: 'self' },
-    { label: 'Department', value: 'department' },
-    { label: 'Whole tenant', value: 'tenant' }
-];
-export interface Assignment { roleId: string; roleName: string; scope: Scope }
-export interface TenantUser {
-    id: string; email: string; firstName: string; lastName: string; status: 'active' | 'disabled'; createdAt: string; roles: Assignment[];
-}
-export interface Role { id: string; name: string; isSystem: boolean; permissions: string[] }
-export interface CatalogModule { code: string; name: string }
+import { Assignment, CatalogModule, Role, Scope, TenantUser } from './admin.models';
 
 /** Tenant-admin calls through the gateway; the backend refuses anyone else. Errors are shown with apiMessage from hr-api. */
 @Injectable({ providedIn: 'root' })

@@ -1,0 +1,59 @@
+<div class="card">
+    <div class="font-semibold text-xl mb-2">Unassigned features</div>
+    <p class="text-muted-color m-0 mb-3">Registered, active, and in no published pack — entitled to nobody.</p>
+    @for (f of unassigned(); track f.code) {
+        <p-tag [value]="f.name + ' (' + f.code + ')'" severity="warn" styleClass="mr-2 mb-2" />
+    } @empty {
+        <p class="m-0">None.</p>
+    }
+</div>
+
+<div class="card">
+    <div class="font-semibold text-xl mb-4">Pack features</div>
+    @if (error()) {
+        <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+    }
+    @if (notice()) {
+        <p-message severity="success" styleClass="mb-4">{{ notice() }}</p-message>
+    }
+    <p-select [options]="packOptions()" [ngModel]="packId()" (ngModelChange)="select($event)" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Pack" class="w-96" />
+
+    @if (latest(); as v) {
+        <div class="flex flex-wrap items-center gap-3 mt-4">
+            <span class="text-lg font-semibold">v{{ v.version }}</span>
+            <p-tag [value]="v.publishedAt ? 'published' : 'draft'" [severity]="v.publishedAt ? 'success' : 'info'" />
+            <span class="text-muted-color">{{ v.price ?? 'no price' }} {{ v.currency ?? '' }} / {{ v.billingCycle }}</span>
+        </div>
+
+        @for (m of modules(); track m.code) {
+            <div class="font-semibold mt-4 mb-2">{{ m.name }}</div>
+            @for (f of m.features; track f.code) {
+                @if (f.status === 'active' || v.features.includes(f.code)) {
+                    <div class="flex items-center gap-2 py-1">
+                        <p-checkbox [inputId]="f.code" [value]="f.code" [(ngModel)]="selected" [disabled]="!editable()" />
+                        <label [for]="f.code">{{ f.name }} <span class="text-muted-color text-sm">{{ f.code }}</span></label>
+                        @if (f.status === 'deprecated') {
+                            <p-tag value="deprecated" severity="danger" />
+                        }
+                        @if (f.requires.length) {
+                            <span class="text-muted-color text-sm">requires {{ f.requires.join(', ') }}</span>
+                        }
+                    </div>
+                }
+            }
+        }
+
+        @if (canEdit) {
+            <div class="flex flex-wrap gap-2 mt-4">
+                @if (v.publishedAt) {
+                    <p-button label="New draft" icon="pi pi-copy" [disabled]="busy()" (onClick)="newDraft()" />
+                } @else {
+                    <p-button label="Save features" icon="pi pi-save" [disabled]="busy()" (onClick)="save(v)" />
+                    <p-button label="Publish" icon="pi pi-send" severity="secondary" [disabled]="busy()" (onClick)="publish(v)" />
+                }
+            </div>
+        } @else {
+            <p class="text-muted-color mt-4">Only super-admin or product-admin can change a pack's features.</p>
+        }
+    }
+</div>
