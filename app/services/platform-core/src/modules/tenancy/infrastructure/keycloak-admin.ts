@@ -1,6 +1,6 @@
 import { PlatformRole } from '@erp/contracts';
 import { apiError, AppError } from '../../../shared/errors';
-import type { IdentityProvider, TenantAdminRef } from '../application/identity-provider';
+import type { IdentityProvider, NewStaffUser, StaffUser, TenantAdminRef } from '../application/identity-provider';
 
 // Keycloak is a pure IdP (Task_Plan decisions): platform-core only creates the tenant's group,
 // its first tenant-admin and its plain users there, and enables or disables them. Nothing
@@ -85,6 +85,70 @@ export class KeycloakAdmin implements IdentityProvider {
     if (!enabled) await this.admin(token, `/users/${userId}/logout`, { method: 'POST' });
   }
 
+  async listStaff(): Promise<StaffUser[]> {
+    const token = await this.token();
+    const byId = new Map<string, StaffUser>();
+    for (const role of PlatformRole.options) {
+      // shortcut: one page of 1000 per role; page through first/max if staff ever outgrows it.
+      const users: KcUser[] = await (await this.admin(token, `/roles/${role}/users?first=0&max=1000`, {})).json();
+      for (const u of users) {
+        const s = byId.get(u.id) ?? { id: u.id, email: u.email ?? u.username, firstName: u.firstName ?? '', lastName: u.lastName ?? '', enabled: u.enabled, roles: [] };
+        s.roles.push(role);
+        byId.set(u.id, s);
+      }
+    }
+    return [...byId.values()].sort((a, b) => a.email.localeCompare(b.email));
+  }
+
+  async staffUser(userId: string): Promise<StaffUser | undefined> {
+    const s = (await this.listStaff()).find((u) => u.id === userId);
+    if (!s) return undefined;
+    const groups: unknown[] = await (await this.admin(await this.token(), `/users/${userId}/groups`, {})).json();
+    return groups.length ? undefined : s;
+  }
+
+  async createStaff(u: NewStaffUser): Promise<string> {
+    const token = await this.token();
+    const res = await this.admin(token, '/users', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: u.email, email: u.email, firstName: u.firstName, lastName: u.lastName, enabled: true,
+        credentials: [{ type: 'password', value: u.password, temporary: true }],
+      }),
+    }).catch((e) => {
+      if (e instanceof AppError && e.status === 409) throw apiError(409, 'CONFLICT', `a user with email ${u.email} already exists`);
+      throw e;
+    });
+    const id = idFrom(res);
+    try {
+      await this.admin(token, `/users/${id}/role-mappings/realm`, { method: 'POST', body: JSON.stringify(await this.roles(token, u.roles)) });
+    } catch (e) {
+      // A login without its roles is no use and would block the email: remove it.
+      await this.admin(token, `/users/${id}`, { method: 'DELETE' }).catch(() => {});
+      throw e;
+    }
+    return id;
+  }
+
+  /** Removing a role also ends the user's sessions, so it cannot outlive the token's lifetime. */
+  async setStaffRoles(userId: string, roles: PlatformRole[]): Promise<void> {
+    const token = await this.token();
+    const path = `/users/${userId}/role-mappings/realm`;
+    const held: { name: string }[] = (await (await this.admin(token, path, {})).json())
+      .filter((r: { name: string }) => PlatformRole.safeParse(r.name).success);
+    const remove = held.filter((r) => !roles.includes(r.name as PlatformRole));
+    const add = roles.filter((r) => !held.some((h) => h.name === r));
+    if (add.length) await this.admin(token, path, { method: 'POST', body: JSON.stringify(await this.roles(token, add)) });
+    if (remove.length) {
+      await this.admin(token, path, { method: 'DELETE', body: JSON.stringify(remove) });
+      await this.admin(token, `/users/${userId}/logout`, { method: 'POST' });
+    }
+  }
+
+  private roles(token: string, names: PlatformRole[]) {
+    return Promise.all(names.map(async (n) => (await this.admin(token, `/roles/${n}`, {})).json()));
+  }
+
   private async tenantGroup(api: (p: string, i?: RequestInit) => Promise<Response>, tenantId: string): Promise<string> {
     const parent = await (await api('/group-by-path/tenants')).json();
     const res = await api(`/groups/${parent.id}/children`, {
@@ -121,5 +185,7 @@ export class KeycloakAdmin implements IdentityProvider {
     throw apiError(503, 'UNAVAILABLE', `identity provider answered ${res.status} to ${init.method ?? 'GET'} ${new URL(url).pathname}`);
   }
 }
+
+interface KcUser { id: string; username: string; email?: string; firstName?: string; lastName?: string; enabled: boolean }
 
 const idFrom = (res: Response) => res.headers.get('location')!.split('/').pop()!;

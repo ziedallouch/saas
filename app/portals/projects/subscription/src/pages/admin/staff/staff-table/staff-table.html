@@ -1,0 +1,51 @@
+<p-table #dt [value]="rows()" [rows]="20" [paginator]="true" [paginatorDropdownAppendTo]="'body'" [rowsPerPageOptions]="[20, 50]"
+    [globalFilterFields]="['name', 'email', 'rolesText']" [rowHover]="true" dataKey="id" sortField="name" [sortOrder]="1"
+    [loading]="loading()" [tableStyle]="{ 'min-width': '56rem' }">
+    <ng-template #caption>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h5 class="m-0">Staff</h5>
+                <p class="text-muted-color text-sm m-0 mt-1">Who can sign in to this portal, and what each may do.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <p-iconfield>
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input pInputText type="text" (input)="dt.filterGlobal($any($event.target).value, 'contains')" placeholder="Search..." aria-label="Search staff" />
+                </p-iconfield>
+                <p-button label="New staff user" icon="pi pi-plus" (onClick)="create.emit()" />
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #header>
+        <tr>
+            <th pSortableColumn="name" style="min-width: 14rem">Name <p-sortIcon field="name" /></th>
+            <th pSortableColumn="enabled" style="width: 8rem">Status <p-sortIcon field="enabled" /></th>
+            <th style="min-width: 18rem">Roles</th>
+            <th style="width: 8rem"></th>
+        </tr>
+    </ng-template>
+    <ng-template #body let-u>
+        <tr>
+            <td>
+                <div class="font-medium">{{ u.name }} @if (u.id === me()) { <span class="text-muted-color text-sm font-normal">(you)</span> }</div>
+                <div class="text-muted-color text-sm">{{ u.email }}</div>
+            </td>
+            <td><p-tag [value]="u.enabled ? 'Active' : 'Disabled'" [severity]="u.enabled ? 'success' : 'secondary'" /></td>
+            <td>
+                @for (r of u.roles; track r) {
+                    <p-tag [value]="roleLabel(r)" [severity]="r === 'super-admin' ? 'danger' : 'info'" styleClass="mr-1 mb-1" />
+                }
+            </td>
+            <td>
+                @if (u.id !== me()) {
+                    <p-button icon="pi pi-shield" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="editRoles.emit(u)" [ariaLabel]="'Roles of ' + u.name" />
+                    <p-button [icon]="u.enabled ? 'pi pi-ban' : 'pi pi-check-circle'" [severity]="u.enabled ? 'danger' : 'success'" [rounded]="true" [outlined]="true"
+                        (onClick)="toggleStatus.emit(u)" [ariaLabel]="(u.enabled ? 'Disable ' : 'Enable ') + u.name" />
+                }
+            </td>
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr><td colspan="4" class="text-center py-8 text-muted-color">No staff users.</td></tr>
+    </ng-template>
+</p-table>

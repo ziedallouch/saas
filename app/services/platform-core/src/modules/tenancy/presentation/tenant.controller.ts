@@ -6,6 +6,7 @@ import { adminFor } from '../../../shared/presentation/admin-for';
 import { parse } from '../../../shared/errors';
 import { CREATE_TENANT, type CreateTenant } from '../application/create-tenant';
 import { PROVISIONING, type Provisioning } from '../application/provisioning';
+import { TENANT_DIRECTORY, type TenantDirectory } from '../application/tenant-directory';
 import { TENANTS, type Tenants } from '../application/tenants';
 
 const CreateTenantBody = z.object({ name: z.string().trim().min(1).max(200) }).strict();
@@ -20,11 +21,18 @@ export class TenantController {
     @Inject(TENANTS) private readonly tenants: Tenants,
     @Inject(CREATE_TENANT) private readonly createTenant: CreateTenant,
     @Inject(PROVISIONING) private readonly provisioning: Provisioning,
+    @Inject(TENANT_DIRECTORY) private readonly directory: TenantDirectory,
   ) {}
 
   @Get('tenant')
   own() {
     return this.tenants.get(currentContext());
+  }
+
+  /** Every tenant's name and status, for the staff list. */
+  @Get('admin/tenants')
+  list() {
+    return this.directory.list(currentContext());
   }
 
   @Post('admin/tenants')

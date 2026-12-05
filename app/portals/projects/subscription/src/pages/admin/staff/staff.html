@@ -1,0 +1,14 @@
+<p-toast />
+<p-confirmdialog [style]="{ width: '450px' }" />
+<div class="card">
+    @if (!allowed) {
+        <p class="text-muted-color m-0"><i class="pi pi-lock mr-2"></i>Only super-admin can manage staff.</p>
+    } @else {
+        @if (error()) {
+            <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+        }
+        <app-staff-table [rows]="rows()" [loading]="loading()" [me]="me" (create)="dialog().open()" (editRoles)="dialog().open($event)" (toggleStatus)="confirmStatus($event)" />
+    }
+</div>
+
+<app-staff-dialog [busy]="busy()" (create)="create($event)" (saveRoles)="saveRoles($event)" />

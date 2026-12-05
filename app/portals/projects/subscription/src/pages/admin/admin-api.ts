@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
-import { CatalogModule, Pack, Provisioned, Subscription, Tenant, UnassignedFeature } from './admin.models';
+import { CatalogModule, NewStaff, Pack, PlatformRole, Provisioned, StaffUser, Subscription, Tenant, UnassignedFeature } from './admin.models';
 
 /** Staff calls. The gateway only honours the acting-on header for staff; the backend checks it matches the path. */
 @Injectable({ providedIn: 'root' })
@@ -38,6 +38,11 @@ export class AdminApi {
         return firstValueFrom(this.http.post<Provisioned>(`${GATEWAY_URL}/admin/tenants/provision`, body));
     }
 
+    /** Every tenant (name and status only); opening one goes through tenant(id). */
+    tenants() {
+        return firstValueFrom(this.http.get<Tenant[]>(`${GATEWAY_URL}/admin/tenants`));
+    }
+
     tenant(id: string) {
         return firstValueFrom(this.http.get<Tenant>(`${GATEWAY_URL}/admin/tenants/${id}`, { headers: actingOn(id) }));
     }
@@ -56,6 +61,22 @@ export class AdminApi {
         const body = { packVersionId };
         const headers = actingOn(tenantId);
         return firstValueFrom(exists ? this.http.put<Subscription>(url, body, { headers }) : this.http.post<Subscription>(url, body, { headers }));
+    }
+
+    staff() {
+        return firstValueFrom(this.http.get<StaffUser[]>(`${GATEWAY_URL}/admin/staff`));
+    }
+
+    createStaff(body: NewStaff) {
+        return firstValueFrom(this.http.post<StaffUser>(`${GATEWAY_URL}/admin/staff`, body));
+    }
+
+    setStaffRoles(id: string, roles: PlatformRole[]) {
+        return firstValueFrom(this.http.put<StaffUser>(`${GATEWAY_URL}/admin/staff/${id}/roles`, { roles }));
+    }
+
+    setStaffStatus(id: string, status: 'active' | 'disabled') {
+        return firstValueFrom(this.http.put<StaffUser>(`${GATEWAY_URL}/admin/staff/${id}/status`, { status }));
     }
 }
 

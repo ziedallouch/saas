@@ -1,4 +1,22 @@
-export interface Tenant { id: string; name: string; status: string }
+export type TenantStatus = 'active' | 'suspended' | 'soft_deleted';
+export interface Tenant { id: string; name: string; status: TenantStatus; createdAt: string }
+
+export const STATUS_LABEL: Record<TenantStatus, string> = { active: 'Active', suspended: 'Suspended', soft_deleted: 'Deleted' };
+export const STATUS_SEVERITY: Record<TenantStatus, 'success' | 'warn' | 'danger'> = { active: 'success', suspended: 'warn', soft_deleted: 'danger' };
+
+export type PlatformRole = 'super-admin' | 'product-admin' | 'pricing-admin' | 'support' | 'support-write';
+/** What each role may do here, as the backend enforces it. */
+export const PLATFORM_ROLES: { code: PlatformRole; label: string; hint: string }[] = [
+    { code: 'super-admin', label: 'Super admin', hint: 'Everything: tenants, subscriptions, packs and staff' },
+    { code: 'product-admin', label: 'Product admin', hint: 'Pack features' },
+    { code: 'pricing-admin', label: 'Pricing admin', hint: 'Pack prices' },
+    { code: 'support', label: 'Support', hint: 'Read tenants and subscriptions' },
+    { code: 'support-write', label: 'Support (write)', hint: 'Also suspends and reactivates tenants' }
+];
+export const roleLabel = (r: PlatformRole) => PLATFORM_ROLES.find((x) => x.code === r)?.label ?? r;
+
+export interface StaffUser { id: string; email: string; firstName: string; lastName: string; enabled: boolean; roles: PlatformRole[] }
+export interface NewStaff { email: string; firstName: string; lastName: string; password: string; roles: PlatformRole[] }
 
 export interface Subscription {
     status: string;
@@ -20,8 +38,6 @@ export interface Provisioned {
 }
 
 export interface PackOption { id: string; label: string }
-
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Only the latest published version of each pack is sold — the backend's `sellable` rule. */
 export function sellable(packs: Pack[]): PackOption[] {

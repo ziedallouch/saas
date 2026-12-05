@@ -24,3 +24,11 @@ export const tenantUser = platform.table('tenant_user', {
   status: text('status', { enum: ['active', 'disabled'] }).notNull().default('active'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// migrations/platform/0013. Every tenant's name and status for the staff list; no RLS, kept by a trigger.
+export const tenantDirectory = platform.table('tenant_directory', {
+  id: uuid('id').primaryKey(),
+  name: text('name').notNull(),
+  status: text('status', { enum: ['active', 'suspended', 'soft_deleted'] }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+});

@@ -22,9 +22,10 @@ bootstrapPortal({
             path: '/',
             items: [
                 { label: 'Home', icon: 'pi pi-fw pi-home', routerLink: ['/'] },
+                { label: 'Tenants', icon: 'pi pi-fw pi-building', routerLink: ['/tenants'] },
                 { label: 'New tenant', icon: 'pi pi-fw pi-plus', routerLink: ['/new-tenant'] },
-                { label: 'Tenant subscription', icon: 'pi pi-fw pi-id-card', routerLink: ['/tenant-subscription'] },
-                { label: 'Packs', icon: 'pi pi-fw pi-box', routerLink: ['/packs'] }
+                { label: 'Packs', icon: 'pi pi-fw pi-box', routerLink: ['/packs'] },
+                { label: 'Staff', icon: 'pi pi-fw pi-users', routerLink: ['/staff'] }
             ]
         }
     ]

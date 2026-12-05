@@ -1,0 +1,48 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '580px' }" [breakpoints]="{ '640px': '95vw' }" [header]="user ? 'Roles of ' + user.email : 'New staff user'" [modal]="true">
+    <ng-template #content>
+        <div class="grid grid-cols-12 gap-4">
+            @if (!user) {
+                <div class="col-span-12 sm:col-span-6">
+                    <label for="stf-first" class="block font-bold mb-2">First name</label>
+                    <input type="text" pInputText id="stf-first" [(ngModel)]="form.firstName" required autofocus fluid maxlength="100" />
+                    @if (submitted && !form.firstName.trim()) { <small class="text-red-500">Required.</small> }
+                </div>
+                <div class="col-span-12 sm:col-span-6">
+                    <label for="stf-last" class="block font-bold mb-2">Last name</label>
+                    <input type="text" pInputText id="stf-last" [(ngModel)]="form.lastName" required fluid maxlength="100" />
+                    @if (submitted && !form.lastName.trim()) { <small class="text-red-500">Required.</small> }
+                </div>
+                <div class="col-span-12">
+                    <label for="stf-email" class="block font-bold mb-2">Email</label>
+                    <input type="email" pInputText id="stf-email" [(ngModel)]="form.email" required fluid maxlength="254" />
+                    @if (submitted && !form.email.trim()) { <small class="text-red-500">Required.</small> }
+                </div>
+                <div class="col-span-12">
+                    <label for="stf-pass" class="block font-bold mb-2">Temporary password <span class="font-normal text-muted-color text-sm">(changed at first sign-in)</span></label>
+                    <p-password inputId="stf-pass" [(ngModel)]="form.password" [feedback]="false" [toggleMask]="true" fluid />
+                    @if (submitted && form.password.length < 8) { <small class="text-red-500">At least 8 characters.</small> }
+                </div>
+            }
+            <fieldset class="col-span-12 border-0 p-0 m-0">
+                <legend class="font-bold mb-2">Roles</legend>
+                <div class="flex flex-col gap-3">
+                    @for (r of roleOptions; track r.code) {
+                        <div class="flex items-start gap-3">
+                            <p-checkbox [inputId]="'stf-role-' + r.code" [value]="r.code" [(ngModel)]="form.roles" />
+                            <label [for]="'stf-role-' + r.code" class="leading-tight">
+                                <span class="font-medium">{{ r.label }}</span>
+                                <span class="block text-muted-color text-sm">{{ r.hint }}</span>
+                            </label>
+                        </div>
+                    }
+                </div>
+                @if (submitted && !form.roles.length) { <small class="text-red-500 block mt-2">Pick at least one role. To remove all access, disable the user.</small> }
+                @if (user) { <small class="text-muted-color block mt-3">Removing a role signs the user out.</small> }
+            </fieldset>
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        <p-button [label]="user ? 'Save roles' : 'Create'" icon="pi pi-check" [disabled]="busy()" [loading]="busy()" (onClick)="submit()" />
+    </ng-template>
+</p-dialog>

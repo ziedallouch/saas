@@ -35,6 +35,14 @@ describe('tenant service', () => {
     expect(r.body).toMatchObject({ id, name: 'Acme', status: 'active', isolationMode: 'shared' });
   });
 
+  it('lists tenants for any staff role, and to no tenant user', async () => {
+    const id = await newTenant('Listed');
+    await setStatus(id, 'suspended');
+    const r = await call('GET', '/admin/tenants', platform(['support']));
+    expect(r.body).toContainEqual({ id, name: 'Listed', status: 'suspended', createdAt: expect.any(String) });
+    expect((await call('GET', '/admin/tenants', tenant(id))).status).toBe(403);
+  });
+
   it('only a super-admin creates tenants', async () => {
     const r = await call('POST', '/admin/tenants', platform(['support-write']), { name: 'X' });
     expect(r).toMatchObject({ status: 403, body: { error: { code: 'PERMISSION_DENIED' } } });

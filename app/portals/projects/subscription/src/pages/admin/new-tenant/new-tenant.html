@@ -30,7 +30,7 @@
             <div>
                 <b>{{ d.tenant.name }}</b> created — id {{ d.tenant.id }}.
                 Admin {{ d.admin.username }} {{ d.admin.created ? 'created; Keycloak asks them to verify the email and set a password' : 'already existed and was added' }}.
-                <a class="underline ml-1" [routerLink]="['/tenant-subscription']" [queryParams]="{ id: d.tenant.id }">Open its subscription</a>
+                <a class="underline ml-1" [routerLink]="['/tenants', d.tenant.id]">Open its subscription</a>
             </div>
         </p-message>
     }
