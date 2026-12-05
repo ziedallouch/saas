@@ -1,0 +1,15 @@
+@if (features().length) {
+    <p-message severity="warn" styleClass="mb-6">
+        <div class="w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span><b>{{ features().length }} feature{{ features().length > 1 ? 's are' : ' is' }} in no published pack</b>, so no tenant can use {{ features().length > 1 ? 'them' : 'it' }}.</span>
+                <p-button [label]="showUnassigned() ? 'Hide' : 'Show'" [icon]="showUnassigned() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" size="small" [text]="true" severity="warn" (onClick)="showUnassigned.set(!showUnassigned())" />
+            </div>
+            @if (showUnassigned()) {
+                <div class="flex flex-wrap gap-1 mt-2 max-h-40 overflow-auto">
+                    @for (f of features(); track f.code) { <p-tag [value]="f.name" [pTooltip]="f.code" severity="warn" /> }
+                </div>
+            }
+        </div>
+    </p-message>
+}

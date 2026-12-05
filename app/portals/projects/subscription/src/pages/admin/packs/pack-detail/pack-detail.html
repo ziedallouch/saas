@@ -1,0 +1,61 @@
+<div class="card mb-0 h-full">
+    @if (version(); as v) {
+        <div class="flex flex-wrap items-start justify-between gap-4 pb-5 mb-5 border-b border-surface">
+            <div>
+                <div class="flex items-center gap-3">
+                    <h2 class="text-2xl font-semibold m-0">{{ name() }}</h2>
+                    <p-tag [value]="'v' + v.version + (v.publishedAt ? ' · published' : ' · draft')" [severity]="v.publishedAt ? 'success' : 'info'" />
+                </div>
+                <div class="text-muted-color mt-2">
+                    {{ v.price ?? 'No price' }} {{ v.currency ?? '' }} / {{ v.billingCycle }} · {{ selected().length }} feature{{ selected().length === 1 ? '' : 's' }}
+                </div>
+            </div>
+            @if (canEdit()) {
+                <div class="flex flex-wrap gap-2">
+                    @if (v.publishedAt) {
+                        <p-button label="New draft" icon="pi pi-copy" [disabled]="busy()" [loading]="busy()" (onClick)="newDraft.emit()" />
+                    } @else {
+                        <p-button label="Save features" icon="pi pi-save" severity="secondary" [outlined]="true" [disabled]="busy()" (onClick)="save.emit(v)" />
+                        <p-button label="Publish" icon="pi pi-send" [disabled]="busy()" [loading]="busy()" (onClick)="publish.emit(v)" />
+                    }
+                </div>
+            }
+        </div>
+
+        @if (!canEdit()) {
+            <p-message severity="secondary" styleClass="mb-5"><i class="pi pi-lock mr-2"></i>Only super-admin or product-admin can change a pack's features.</p-message>
+        } @else if (v.publishedAt) {
+            <p-message severity="info" styleClass="mb-5">A published version cannot change. Start a new draft to edit the features; publish it to sell it.</p-message>
+        }
+
+        <div class="grid grid-cols-12 gap-4">
+            @for (m of modules(); track m.code) {
+                @let shown = visible(m, v);
+                @if (shown.length && (editable() || count(shown))) {
+                    <div class="col-span-12 xl:col-span-6 border border-surface rounded-border p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="font-semibold">{{ m.name }}</span>
+                            <span class="text-muted-color text-sm">{{ count(shown) }} / {{ shown.length }}</span>
+                        </div>
+                        @for (f of shown; track f.code) {
+                            <div class="flex items-start gap-3 py-2">
+                                <p-checkbox [inputId]="f.code" [value]="f.code" [ngModel]="selected()" (ngModelChange)="selected.set($event)" [disabled]="!editable()" />
+                                <label [for]="f.code" class="leading-tight min-w-0">
+                                    <span class="font-medium">{{ f.name }}</span>
+                                    @if (f.status === 'deprecated') { <p-tag value="deprecated" severity="danger" styleClass="ml-2" /> }
+                                    <span class="block text-muted-color text-xs font-mono">{{ f.code }}</span>
+                                    @if (f.requires.length) { <span class="block text-muted-color text-xs mt-1">Requires {{ f.requires.join(', ') }}</span> }
+                                </label>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    } @else if (!loading()) {
+        <div class="flex flex-col items-center text-center text-muted-color py-16">
+            <i class="pi pi-box text-4xl mb-3"></i>
+            Choose a pack to see its features.
+        </div>
+    }
+</div>

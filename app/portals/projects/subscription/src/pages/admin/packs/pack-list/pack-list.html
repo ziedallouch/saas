@@ -1,0 +1,34 @@
+<div class="card mb-0 p-4 h-full">
+    <div class="flex items-center justify-between mb-3 px-1">
+        <span class="font-semibold text-xl">Packs</span>
+        <span class="text-muted-color text-sm">{{ packs().length }}</span>
+    </div>
+    <p-iconfield styleClass="mb-3">
+        <p-inputicon styleClass="pi pi-search" />
+        <input pInputText type="text" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Name or code" aria-label="Search packs" fluid />
+    </p-iconfield>
+    @if (loading()) {
+        @for (i of [1, 2, 3, 4]; track i) { <p-skeleton height="3.5rem" styleClass="mb-2" /> }
+    } @else {
+        <ul class="list-none p-0 m-0 flex flex-col gap-1 max-h-[32rem] overflow-auto" role="listbox" aria-label="Packs">
+            @for (p of shownPacks(); track p.id) {
+                @let v = p.versions.at(-1);
+                <li role="option" [attr.aria-selected]="p.id === selectedId()">
+                    <button type="button" (click)="select.emit(p.id)"
+                        class="w-full text-left flex items-center justify-between gap-2 p-3 rounded-border border-0 cursor-pointer text-color transition-colors"
+                        [class]="p.id === selectedId() ? 'bg-primary-50 dark:bg-primary-400/10' : 'bg-transparent hover:bg-emphasis'">
+                        <span class="min-w-0">
+                            <span class="block font-medium truncate" [class.text-primary]="p.id === selectedId()">{{ p.name }}</span>
+                            <span class="block text-muted-color text-xs font-mono truncate">{{ p.code }}</span>
+                        </span>
+                        @if (v) {
+                            <p-tag [value]="'v' + v.version" [severity]="v.publishedAt ? 'success' : 'info'" [pTooltip]="v.publishedAt ? 'Published' : 'Draft'" />
+                        }
+                    </button>
+                </li>
+            } @empty {
+                <li class="text-muted-color p-3">No packs match.</li>
+            }
+        </ul>
+    }
+</div>
