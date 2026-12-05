@@ -1,19 +1,18 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MessageModule } from 'primeng/message';
-import { SkeletonModule } from 'primeng/skeleton';
-import { TagModule } from 'primeng/tag';
 import { apiMessage } from '@/api/api-message';
 import { currentUser } from '@/auth/auth';
 import { AdminApi } from '../admin/admin-api';
-import { Pack, roleLabel, STATUS_LABEL, STATUS_SEVERITY, Tenant } from '../admin/admin.models';
+import { Pack, roleLabel, Tenant } from '../admin/admin.models';
+import { NewestTenants } from './newest-tenants/newest-tenants';
+import { Shortcut, Shortcuts } from './shortcuts/shortcuts';
+import { Stat, StatCards } from './stat-cards/stat-cards';
 
 // Landing page: headline counts, the newest tenants, and shortcuts to what the caller's roles allow.
 @Component({
     selector: 'app-home',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DatePipe, RouterLink, MessageModule, SkeletonModule, TagModule],
+    imports: [MessageModule, NewestTenants, Shortcuts, StatCards],
     templateUrl: './home.html'
 })
 export class Home implements OnInit {
@@ -21,15 +20,13 @@ export class Home implements OnInit {
     user = currentUser();
     roles = this.user.roles.map((r) => roleLabel(r as never)).join(', ');
     superAdmin = this.user.roles.includes('super-admin');
-    label = STATUS_LABEL;
-    severity = STATUS_SEVERITY;
 
     tenants = signal<Tenant[]>([]);
     packs = signal<Pack[]>([]);
     loading = signal(true);
     error = signal('');
 
-    stats = computed(() => {
+    stats = computed((): Stat[] => {
         const t = this.tenants();
         const published = this.packs().filter((p) => p.versions.some((v) => v.publishedAt)).length;
         return [
@@ -40,7 +37,7 @@ export class Home implements OnInit {
         ];
     });
     newest = computed(() => [...this.tenants()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5));
-    actions = [
+    actions: Shortcut[] = [
         ...(this.superAdmin ? [{ label: 'New tenant', hint: 'Create a tenant, its subscription and first admin', icon: 'pi-plus', link: '/new-tenant' }] : []),
         { label: 'Tenants', hint: 'Find a tenant and its subscription', icon: 'pi-building', link: '/tenants' },
         { label: 'Packs', hint: 'Features in each pack, drafts and publishing', icon: 'pi-box', link: '/packs' },

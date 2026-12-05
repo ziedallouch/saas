@@ -1,65 +1,10 @@
 @if (!canCreate) {
     <div class="card"><p class="text-muted-color m-0"><i class="pi pi-lock mr-2"></i>Only super-admin can create a tenant.</p></div>
 } @else if (done(); as d) {
-    <div class="card flex flex-col items-center text-center py-10">
-        <span class="flex items-center justify-center bg-green-100 dark:bg-green-400/10 rounded-full w-16 h-16 mb-4">
-            <i class="pi pi-check text-green-600 text-2xl"></i>
-        </span>
-        <h2 class="text-2xl font-semibold m-0">{{ d.tenant.name }} is ready</h2>
-        <p class="text-muted-color mt-2 mb-0 max-w-lg">
-            {{ d.admin.username }}
-            {{ d.admin.created ? 'was created as its admin. Keycloak emails them to verify the address and choose a password.' : 'already had an account and was made its admin.' }}
-        </p>
-        <div class="flex flex-wrap justify-center gap-2 mt-6">
-            <p-button label="Open tenant" icon="pi pi-arrow-right" iconPos="right" [routerLink]="['/tenants', d.tenant.id]" />
-            <p-button label="Create another" icon="pi pi-plus" severity="secondary" [outlined]="true" (onClick)="done.set(null)" />
-        </div>
-    </div>
+    <app-provisioned [result]="d" (again)="done.set(null)" />
 } @else {
     <div class="grid grid-cols-12 gap-6">
-        <div class="col-span-12 lg:col-span-8 card mb-0">
-            <div class="font-semibold text-xl mb-1">New tenant</div>
-            <p class="text-muted-color m-0 mb-6">One step: the tenant, its subscription and its first admin.</p>
-
-            @if (error()) {
-                <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
-            }
-
-            <form class="flex flex-col gap-5" (ngSubmit)="create()" #f="ngForm">
-                <div>
-                    <label for="nt-name" class="block font-semibold mb-2">Company name</label>
-                    <input pInputText id="nt-name" name="name" [(ngModel)]="name" maxlength="200" required fluid autofocus placeholder="Acme Ltd" />
-                </div>
-                <div>
-                    <label for="nt-pack" class="block font-semibold mb-2">Pack</label>
-                    <p-select inputId="nt-pack" name="pack" [options]="versions()" [(ngModel)]="packVersionId" optionLabel="label" optionValue="id"
-                        [filter]="true" filterBy="label" [loading]="loadingPacks()" placeholder="Choose a published pack version" fluid />
-                    <small class="text-muted-color block mt-1">Only the latest published version of each pack is for sale.</small>
-                </div>
-                <div>
-                    <label for="nt-email" class="block font-semibold mb-2">Admin email</label>
-                    <input pInputText id="nt-email" name="email" type="email" [(ngModel)]="adminEmail" required email fluid placeholder="admin@acme.com" #email="ngModel" />
-                    @if (email.invalid && email.touched && adminEmail) { <small class="text-red-500 block mt-1">Not a valid email.</small> }
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-surface">
-                    <p-button type="submit" label="Create tenant" icon="pi pi-check" [disabled]="f.invalid || !packVersionId || busy()" [loading]="busy()" styleClass="mt-4" />
-                </div>
-            </form>
-        </div>
-
-        <div class="col-span-12 lg:col-span-4 card mb-0">
-            <div class="font-semibold text-lg mb-4">What happens</div>
-            <ol class="list-none p-0 m-0 flex flex-col gap-4">
-                @for (s of steps; track s.title; let i = $index) {
-                    <li class="flex gap-3">
-                        <span class="flex items-center justify-center bg-primary-50 dark:bg-primary-400/10 text-primary font-semibold rounded-full w-7 h-7 shrink-0 text-sm">{{ i + 1 }}</span>
-                        <span>
-                            <span class="block font-medium">{{ s.title }}</span>
-                            <span class="block text-muted-color text-sm">{{ s.hint }}</span>
-                        </span>
-                    </li>
-                }
-            </ol>
-        </div>
+        <app-tenant-form class="col-span-12 lg:col-span-8 card mb-0" [versions]="versions()" [loadingPacks]="loadingPacks()" [busy]="busy()" [error]="error()" (create)="create($event)" />
+        <app-provision-steps class="col-span-12 lg:col-span-4 card mb-0" />
     </div>
 }

@@ -1,0 +1,14 @@
+<div class="card flex flex-col items-center text-center py-10">
+    <span class="flex items-center justify-center bg-green-100 dark:bg-green-400/10 rounded-full w-16 h-16 mb-4">
+        <i class="pi pi-check text-green-600 text-2xl"></i>
+    </span>
+    <h2 class="text-2xl font-semibold m-0">{{ result().tenant.name }} is ready</h2>
+    <p class="text-muted-color mt-2 mb-0 max-w-lg">
+        {{ result().admin.username }}
+        {{ result().admin.created ? 'was created as its admin. Keycloak emails them to verify the address and choose a password.' : 'already had an account and was made its admin.' }}
+    </p>
+    <div class="flex flex-wrap justify-center gap-2 mt-6">
+        <p-button label="Open tenant" icon="pi pi-arrow-right" iconPos="right" [routerLink]="['/tenants', result().tenant.id]" />
+        <p-button label="Create another" icon="pi pi-plus" severity="secondary" [outlined]="true" (onClick)="again.emit()" />
+    </div>
+</div>

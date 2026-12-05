@@ -1,0 +1,27 @@
+<div class="font-semibold text-xl mb-1">New tenant</div>
+<p class="text-muted-color m-0 mb-6">One step: the tenant, its subscription and its first admin.</p>
+
+@if (error()) {
+    <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+}
+
+<form class="flex flex-col gap-5" (ngSubmit)="submit()" #f="ngForm">
+    <div>
+        <label for="nt-name" class="block font-semibold mb-2">Company name</label>
+        <input pInputText id="nt-name" name="name" [(ngModel)]="name" maxlength="200" required fluid autofocus placeholder="Acme Ltd" />
+    </div>
+    <div>
+        <label for="nt-pack" class="block font-semibold mb-2">Pack</label>
+        <p-select inputId="nt-pack" name="pack" [options]="versions()" [(ngModel)]="packVersionId" optionLabel="label" optionValue="id"
+            [filter]="true" filterBy="label" [loading]="loadingPacks()" placeholder="Choose a published pack version" fluid />
+        <small class="text-muted-color block mt-1">Only the latest published version of each pack is for sale.</small>
+    </div>
+    <div>
+        <label for="nt-email" class="block font-semibold mb-2">Admin email</label>
+        <input pInputText id="nt-email" name="email" type="email" [(ngModel)]="adminEmail" required email fluid placeholder="admin@acme.com" #email="ngModel" />
+        @if (email.invalid && email.touched && adminEmail) { <small class="text-red-500 block mt-1">Not a valid email.</small> }
+    </div>
+    <div class="flex justify-end gap-2 pt-2 border-t border-surface">
+        <p-button type="submit" label="Create tenant" icon="pi pi-check" [disabled]="f.invalid || !packVersionId || busy()" [loading]="busy()" styleClass="mt-4" />
+    </div>
+</form>

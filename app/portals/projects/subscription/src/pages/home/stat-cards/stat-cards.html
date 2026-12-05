@@ -1,0 +1,19 @@
+<div class="grid grid-cols-12 gap-6 mb-6">
+    @for (s of stats(); track s.label) {
+        <a [routerLink]="s.link" class="col-span-12 sm:col-span-6 xl:col-span-3 card mb-0 no-underline text-color hover:shadow-md transition-shadow">
+            <div class="flex justify-between items-start">
+                <div>
+                    <div class="text-muted-color font-medium mb-3">{{ s.label }}</div>
+                    @if (loading()) {
+                        <p-skeleton width="4rem" height="1.75rem" />
+                    } @else {
+                        <div class="text-2xl font-semibold">{{ s.value }}</div>
+                    }
+                </div>
+                <div class="flex items-center justify-center bg-primary-50 dark:bg-primary-400/10 rounded-border w-10 h-10">
+                    <i class="pi {{ s.icon }} text-primary text-xl"></i>
+                </div>
+            </div>
+        </a>
+    }
+</div>

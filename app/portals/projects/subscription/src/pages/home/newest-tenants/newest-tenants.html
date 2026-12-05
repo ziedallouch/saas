@@ -1,0 +1,23 @@
+<div class="flex items-center justify-between mb-4">
+    <div class="font-semibold text-xl">Newest tenants</div>
+    <a routerLink="/tenants" class="text-primary font-medium no-underline">View all</a>
+</div>
+@if (loading()) {
+    @for (i of [1, 2, 3]; track i) { <p-skeleton height="2.5rem" styleClass="mb-2" /> }
+} @else {
+    <ul class="list-none p-0 m-0">
+        @for (t of tenants(); track t.id) {
+            <li>
+                <a [routerLink]="['/tenants', t.id]" class="flex items-center justify-between gap-3 py-3 border-b border-surface no-underline text-color hover:bg-emphasis px-2 rounded-border">
+                    <span class="font-medium truncate">{{ t.name }}</span>
+                    <span class="flex items-center gap-3 shrink-0">
+                        <span class="text-muted-color text-sm">{{ t.createdAt | date: 'mediumDate' }}</span>
+                        <p-tag [value]="label[t.status]" [severity]="severity[t.status]" />
+                    </span>
+                </a>
+            </li>
+        } @empty {
+            <li class="text-muted-color py-3">No tenants yet.</li>
+        }
+    </ul>
+}
