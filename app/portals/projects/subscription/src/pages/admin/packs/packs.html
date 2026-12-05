@@ -1,59 +1,121 @@
-<div class="card">
-    <div class="font-semibold text-xl mb-2">Unassigned features</div>
-    <p class="text-muted-color m-0 mb-3">Registered, active, and in no published pack — entitled to nobody.</p>
-    @for (f of unassigned(); track f.code) {
-        <p-tag [value]="f.name + ' (' + f.code + ')'" severity="warn" styleClass="mr-2 mb-2" />
-    } @empty {
-        <p class="m-0">None.</p>
-    }
-</div>
+<p-toast />
+@if (error()) {
+    <div class="card"><p-message severity="error">{{ error() }}</p-message></div>
+}
 
-<div class="card">
-    <div class="font-semibold text-xl mb-4">Pack features</div>
-    @if (error()) {
-        <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
-    }
-    @if (notice()) {
-        <p-message severity="success" styleClass="mb-4">{{ notice() }}</p-message>
-    }
-    <p-select [options]="packOptions()" [ngModel]="packId()" (ngModelChange)="select($event)" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Pack" class="w-96" />
-
-    @if (latest(); as v) {
-        <div class="flex flex-wrap items-center gap-3 mt-4">
-            <span class="text-lg font-semibold">v{{ v.version }}</span>
-            <p-tag [value]="v.publishedAt ? 'published' : 'draft'" [severity]="v.publishedAt ? 'success' : 'info'" />
-            <span class="text-muted-color">{{ v.price ?? 'no price' }} {{ v.currency ?? '' }} / {{ v.billingCycle }}</span>
+@if (unassigned().length) {
+    <p-message severity="warn" styleClass="mb-6">
+        <div class="w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span><b>{{ unassigned().length }} feature{{ unassigned().length > 1 ? 's are' : ' is' }} in no published pack</b>, so no tenant can use {{ unassigned().length > 1 ? 'them' : 'it' }}.</span>
+                <p-button [label]="showUnassigned() ? 'Hide' : 'Show'" [icon]="showUnassigned() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" size="small" [text]="true" severity="warn" (onClick)="showUnassigned.set(!showUnassigned())" />
+            </div>
+            @if (showUnassigned()) {
+                <div class="flex flex-wrap gap-1 mt-2 max-h-40 overflow-auto">
+                    @for (f of unassigned(); track f.code) { <p-tag [value]="f.name" [pTooltip]="f.code" severity="warn" /> }
+                </div>
+            }
         </div>
+    </p-message>
+}
 
-        @for (m of modules(); track m.code) {
-            <div class="font-semibold mt-4 mb-2">{{ m.name }}</div>
-            @for (f of m.features; track f.code) {
-                @if (f.status === 'active' || v.features.includes(f.code)) {
-                    <div class="flex items-center gap-2 py-1">
-                        <p-checkbox [inputId]="f.code" [value]="f.code" [(ngModel)]="selected" [disabled]="!editable()" />
-                        <label [for]="f.code">{{ f.name }} <span class="text-muted-color text-sm">{{ f.code }}</span></label>
-                        @if (f.status === 'deprecated') {
-                            <p-tag value="deprecated" severity="danger" />
-                        }
-                        @if (f.requires.length) {
-                            <span class="text-muted-color text-sm">requires {{ f.requires.join(', ') }}</span>
+<div class="grid grid-cols-12 gap-6">
+    <!-- Pack list -->
+    <div class="col-span-12 lg:col-span-4 xl:col-span-3 card mb-0 p-4">
+        <div class="flex items-center justify-between mb-3 px-1">
+            <span class="font-semibold text-xl">Packs</span>
+            <span class="text-muted-color text-sm">{{ packs().length }}</span>
+        </div>
+        <p-iconfield styleClass="mb-3">
+            <p-inputicon styleClass="pi pi-search" />
+            <input pInputText type="text" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Name or code" aria-label="Search packs" fluid />
+        </p-iconfield>
+        @if (loading()) {
+            @for (i of [1, 2, 3, 4]; track i) { <p-skeleton height="3.5rem" styleClass="mb-2" /> }
+        } @else {
+            <ul class="list-none p-0 m-0 flex flex-col gap-1 max-h-[32rem] overflow-auto" role="listbox" aria-label="Packs">
+                @for (p of shownPacks(); track p.id) {
+                    @let v = p.versions.at(-1);
+                    <li role="option" [attr.aria-selected]="p.id === packId()">
+                        <button type="button" (click)="select(p.id)"
+                            class="w-full text-left flex items-center justify-between gap-2 p-3 rounded-border border-0 cursor-pointer text-color transition-colors"
+                            [class]="p.id === packId() ? 'bg-primary-50 dark:bg-primary-400/10' : 'bg-transparent hover:bg-emphasis'">
+                            <span class="min-w-0">
+                                <span class="block font-medium truncate" [class.text-primary]="p.id === packId()">{{ p.name }}</span>
+                                <span class="block text-muted-color text-xs font-mono truncate">{{ p.code }}</span>
+                            </span>
+                            @if (v) {
+                                <p-tag [value]="'v' + v.version" [severity]="v.publishedAt ? 'success' : 'info'" [pTooltip]="v.publishedAt ? 'Published' : 'Draft'" />
+                            }
+                        </button>
+                    </li>
+                } @empty {
+                    <li class="text-muted-color p-3">No packs match.</li>
+                }
+            </ul>
+        }
+    </div>
+
+    <!-- Selected pack -->
+    <div class="col-span-12 lg:col-span-8 xl:col-span-9 card mb-0">
+        @if (latest(); as v) {
+            <div class="flex flex-wrap items-start justify-between gap-4 pb-5 mb-5 border-b border-surface">
+                <div>
+                    <div class="flex items-center gap-3">
+                        <h2 class="text-2xl font-semibold m-0">{{ pack()?.name }}</h2>
+                        <p-tag [value]="'v' + v.version + (v.publishedAt ? ' · published' : ' · draft')" [severity]="v.publishedAt ? 'success' : 'info'" />
+                    </div>
+                    <div class="text-muted-color mt-2">
+                        {{ v.price ?? 'No price' }} {{ v.currency ?? '' }} / {{ v.billingCycle }} · {{ selected.length }} feature{{ selected.length === 1 ? '' : 's' }}
+                    </div>
+                </div>
+                @if (canEdit) {
+                    <div class="flex flex-wrap gap-2">
+                        @if (v.publishedAt) {
+                            <p-button label="New draft" icon="pi pi-copy" [disabled]="busy()" [loading]="busy()" (onClick)="newDraft()" />
+                        } @else {
+                            <p-button label="Save features" icon="pi pi-save" severity="secondary" [outlined]="true" [disabled]="busy()" (onClick)="save(v)" />
+                            <p-button label="Publish" icon="pi pi-send" [disabled]="busy()" [loading]="busy()" (onClick)="publish(v)" />
                         }
                     </div>
                 }
-            }
-        }
+            </div>
 
-        @if (canEdit) {
-            <div class="flex flex-wrap gap-2 mt-4">
-                @if (v.publishedAt) {
-                    <p-button label="New draft" icon="pi pi-copy" [disabled]="busy()" (onClick)="newDraft()" />
-                } @else {
-                    <p-button label="Save features" icon="pi pi-save" [disabled]="busy()" (onClick)="save(v)" />
-                    <p-button label="Publish" icon="pi pi-send" severity="secondary" [disabled]="busy()" (onClick)="publish(v)" />
+            @if (!canEdit) {
+                <p-message severity="secondary" styleClass="mb-5"><i class="pi pi-lock mr-2"></i>Only super-admin or product-admin can change a pack's features.</p-message>
+            } @else if (v.publishedAt) {
+                <p-message severity="info" styleClass="mb-5">A published version cannot change. Start a new draft to edit the features; publish it to sell it.</p-message>
+            }
+
+            <div class="grid grid-cols-12 gap-4">
+                @for (m of modules(); track m.code) {
+                    @let shown = visible(m, v);
+                    @if (shown.length && (editable() || count(shown))) {
+                        <div class="col-span-12 xl:col-span-6 border border-surface rounded-border p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="font-semibold">{{ m.name }}</span>
+                                <span class="text-muted-color text-sm">{{ count(shown) }} / {{ shown.length }}</span>
+                            </div>
+                            @for (f of shown; track f.code) {
+                                <div class="flex items-start gap-3 py-2">
+                                    <p-checkbox [inputId]="f.code" [value]="f.code" [(ngModel)]="selected" [disabled]="!editable()" />
+                                    <label [for]="f.code" class="leading-tight min-w-0">
+                                        <span class="font-medium">{{ f.name }}</span>
+                                        @if (f.status === 'deprecated') { <p-tag value="deprecated" severity="danger" styleClass="ml-2" /> }
+                                        <span class="block text-muted-color text-xs font-mono">{{ f.code }}</span>
+                                        @if (f.requires.length) { <span class="block text-muted-color text-xs mt-1">Requires {{ f.requires.join(', ') }}</span> }
+                                    </label>
+                                </div>
+                            }
+                        </div>
+                    }
                 }
             </div>
-        } @else {
-            <p class="text-muted-color mt-4">Only super-admin or product-admin can change a pack's features.</p>
+        } @else if (!loading()) {
+            <div class="flex flex-col items-center text-center text-muted-color py-16">
+                <i class="pi pi-box text-4xl mb-3"></i>
+                Choose a pack to see its features.
+            </div>
         }
-    }
+    </div>
 </div>

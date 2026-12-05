@@ -26,20 +26,25 @@ export class NewTenant {
     adminEmail = '';
     versions = signal<PackOption[]>([]);
     busy = signal(false);
+    loadingPacks = signal(true);
     error = signal('');
     done = signal<Provisioned | null>(null);
+    steps = [
+        { title: 'Tenant created', hint: 'Active, with the default roles.' },
+        { title: 'Subscription started', hint: 'On the pack version you choose.' },
+        { title: 'Admin invited', hint: 'Keycloak asks them to verify the email and set a password. An existing account is reused.' }
+    ];
 
     constructor() {
         this.api.packs().then(
             (packs) => this.versions.set(sellable(packs)),
             (e) => this.error.set(apiMessage(e))
-        );
+        ).finally(() => this.loadingPacks.set(false));
     }
 
     async create() {
         this.busy.set(true);
         this.error.set('');
-        this.done.set(null);
         try {
             this.done.set(await this.api.provisionTenant({ name: this.name.trim(), packVersionId: this.packVersionId, adminEmail: this.adminEmail.trim() }));
             this.name = '';
