@@ -1,0 +1,30 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '640px' }" [breakpoints]="{ '700px': '95vw' }" [header]="readOnly ? 'Role (system, read-only)' : id ? 'Edit role' : 'New role'" [modal]="true">
+    <ng-template #content>
+        <label for="role-name" class="block font-bold mb-2">Name</label>
+        <input type="text" pInputText id="role-name" [(ngModel)]="name" [disabled]="readOnly" required autofocus fluid maxlength="100" />
+        @if (submitted && !name.trim()) { <small class="text-red-500">Required.</small> }
+
+        <div class="font-bold mt-6 mb-2">Permissions</div>
+        @for (g of groups(); track g.code) {
+            <div class="mb-4">
+                <div class="font-semibold mb-2">{{ g.name }}</div>
+                <div class="grid grid-cols-12 gap-2">
+                    @for (p of g.permissions; track p) {
+                        <div class="col-span-12 sm:col-span-6 flex items-center gap-2">
+                            <p-checkbox [inputId]="'perm-' + p" [value]="p" [(ngModel)]="selected" [disabled]="readOnly" />
+                            <label [for]="'perm-' + p">{{ p }}</label>
+                        </div>
+                    }
+                </div>
+            </div>
+        } @empty {
+            <p class="text-muted-color">No permissions available.</p>
+        }
+    </ng-template>
+    <ng-template #footer>
+        <p-button [label]="readOnly ? 'Close' : 'Cancel'" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        @if (!readOnly) {
+            <p-button label="Save" icon="pi pi-check" [disabled]="busy()" (onClick)="submit()" />
+        }
+    </ng-template>
+</p-dialog>

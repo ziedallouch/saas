@@ -1,0 +1,25 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '560px' }" [breakpoints]="{ '640px': '95vw' }" [header]="'Roles — ' + (user?.name ?? '')" [modal]="true">
+    <ng-template #content>
+        @for (r of assignments; track r; let i = $index) {
+            <div class="flex items-end gap-2 mb-3">
+                <div class="flex-1">
+                    <label [for]="'as-role-' + i" class="block font-bold mb-2">Role</label>
+                    <p-select [(ngModel)]="r.roleId" [inputId]="'as-role-' + i" [options]="roleOptions(r)" optionLabel="name" optionValue="id" placeholder="Select a role" appendTo="body" fluid />
+                </div>
+                <div class="flex-1">
+                    <label [for]="'as-scope-' + i" class="block font-bold mb-2">Scope</label>
+                    <p-select [(ngModel)]="r.scope" [inputId]="'as-scope-' + i" [options]="scopes" optionLabel="label" optionValue="value" appendTo="body" fluid />
+                </div>
+                <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true" (onClick)="assignments.splice(i, 1)" [ariaLabel]="'Remove assignment ' + (i + 1)" />
+            </div>
+        } @empty {
+            <p class="text-muted-color">No roles assigned.</p>
+        }
+        <p-button label="Add role" icon="pi pi-plus" severity="secondary" [outlined]="true" [disabled]="assignments.length >= roles().length" (onClick)="assignments.push({ roleId: null, scope: 'self' })" />
+        @if (submitted && hasEmptyRow()) { <div><small class="text-red-500">Pick a role for every row.</small></div> }
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        <p-button label="Save" icon="pi pi-check" [disabled]="busy()" (onClick)="submit()" />
+    </ng-template>
+</p-dialog>

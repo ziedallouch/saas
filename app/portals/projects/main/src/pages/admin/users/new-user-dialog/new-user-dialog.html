@@ -1,0 +1,30 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '560px' }" [breakpoints]="{ '640px': '95vw' }" header="New user" [modal]="true">
+    <ng-template #content>
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-12 sm:col-span-6">
+                <label for="usr-first" class="block font-bold mb-2">First name</label>
+                <input type="text" pInputText id="usr-first" [(ngModel)]="form.firstName" required autofocus fluid maxlength="100" />
+                @if (submitted && !form.firstName.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="usr-last" class="block font-bold mb-2">Last name</label>
+                <input type="text" pInputText id="usr-last" [(ngModel)]="form.lastName" required fluid maxlength="100" />
+                @if (submitted && !form.lastName.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12">
+                <label for="usr-email" class="block font-bold mb-2">Email</label>
+                <input type="email" pInputText id="usr-email" [(ngModel)]="form.email" required fluid maxlength="254" />
+                @if (submitted && !form.email.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12">
+                <label for="usr-pass" class="block font-bold mb-2">Temporary password <span class="font-normal text-muted-color text-sm">(the user must change it at first sign-in)</span></label>
+                <p-password inputId="usr-pass" [(ngModel)]="form.password" [feedback]="false" [toggleMask]="true" fluid />
+                @if (submitted && form.password.length < 8) { <small class="text-red-500">At least 8 characters.</small> }
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        <p-button label="Create" icon="pi pi-check" [disabled]="busy()" (onClick)="submit()" />
+    </ng-template>
+</p-dialog>
