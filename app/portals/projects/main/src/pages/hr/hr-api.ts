@@ -33,6 +33,8 @@ export class HrApi {
     addContract = (id: string, body: { type: ContractType; startDate: string; endDate: string | null }) =>
         firstValueFrom(this.http.post<Contract>(`${this.url}/employees/${id}/contracts`, body));
     me = () => firstValueFrom(this.http.get<Employee>(`${this.url}/me`));
+    /** The tenant's sign-in accounts an employee can be linked to (needs hr.employee.write). */
+    logins = () => firstValueFrom(this.http.get<{ id: string; email: string; firstName: string; lastName: string; status: 'active' | 'disabled' }[]>(`${this.url}/logins`));
 
     leaveTypes = () => firstValueFrom(this.http.get<LeaveType[]>(`${this.url}/leave/types`));
     createLeaveType = (body: { name: string; paid: boolean; annualDays: number | null }) => firstValueFrom(this.http.post<LeaveType>(`${this.url}/leave/types`, body));

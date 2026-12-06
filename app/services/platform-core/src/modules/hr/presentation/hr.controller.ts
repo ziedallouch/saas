@@ -86,6 +86,13 @@ export class EmployeeController {
     return this.employees.me(currentContext());
   }
 
+  /** Sign-in accounts to link an employee to: whoever may write employees, not only the tenant-admin. */
+  @Get('logins')
+  @RequirePermission('hr.employee.write')
+  logins() {
+    return this.employees.logins(currentContext());
+  }
+
   @Get('employees')
   @RequirePermission('hr.employee.read')
   list() {

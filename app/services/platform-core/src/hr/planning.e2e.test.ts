@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Scope } from '@erp/contracts';
 import { describe, expect, it } from 'vitest';
-import { call, envelope, platform, startApp } from '../e2e-harness';
+import { call, envelope, login, platform, startApp } from '../e2e-harness';
 
 // hr.planning over HTTP: patterns, the department-manager relationship (whole subtree, never oneself),
 // confirmed weeks as snapshots, the lock and the manager's override.
@@ -41,7 +41,7 @@ describe('hr.planning over HTTP', () => {
     const admin = user(t);
     const company = (await call('POST', '/hr/departments', admin, { name: 'Company' })).body;
     const ops = (await call('POST', '/hr/departments', admin, { name: 'Ops', parentId: company.id })).body;
-    const [bossLogin, miaLogin] = [randomUUID(), randomUUID()];
+    const [bossLogin, miaLogin] = [await login(t), await login(t)];
     const hire = (firstName: string, departmentId: string, userId?: string) =>
       call('POST', '/hr/employees', admin, { firstName, lastName: 'L', email: 'p@t.test', departmentId, hireDate: '2026-01-05', userId }).then((x) => x.body);
     const boss = await hire('Boss', company.id, bossLogin);

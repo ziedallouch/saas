@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Scope } from '@erp/contracts';
 import { describe, expect, it } from 'vitest';
-import { call, envelope, platform, startApp } from '../e2e-harness';
+import { call, envelope, login, platform, startApp } from '../e2e-harness';
 
 // hr.leave over HTTP: the guards, and the JSON shapes the portal's Leave page reads.
 startApp();
@@ -33,7 +33,7 @@ describe('hr.leave over HTTP', () => {
     const t = await newTenant();
     const admin = user(t);
     const dept = (await call('POST', '/hr/departments', admin, { name: 'Company' })).body;
-    const [bossLogin, adaLogin] = [randomUUID(), randomUUID()];
+    const [bossLogin, adaLogin] = [await login(t), await login(t)];
     const person = (firstName: string, userId: string, managerId?: string) =>
       call('POST', '/hr/employees', admin, { firstName, lastName: 'L', email: 'p@t.test', departmentId: dept.id, hireDate: '2026-01-05', userId, managerId });
     const boss = (await person('Boss', bossLogin)).body;

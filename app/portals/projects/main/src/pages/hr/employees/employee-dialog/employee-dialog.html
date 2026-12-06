@@ -42,9 +42,9 @@
                     placeholder="Company default" appendTo="body" fluid />
             </div>
             <div class="col-span-12">
-                <label for="emp-user" class="block font-bold mb-2">Login id <span class="font-normal text-muted-color text-sm">(optional: links the person's sign-in to this record)</span></label>
-                <input type="text" pInputText id="emp-user" [(ngModel)]="form.userId" fluid placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-                @if (submitted && form.userId.trim() && !uuid(form.userId.trim())) { <small class="text-red-500">Must be the user's id (a UUID).</small> }
+                <label for="emp-user" class="block font-bold mb-2">User account <span class="font-normal text-muted-color text-sm">(optional: links the person's sign-in to this record)</span></label>
+                <p-select [(ngModel)]="form.userId" inputId="emp-user" [options]="logins()" optionLabel="label" optionValue="id" optionDisabled="disabled"
+                    [showClear]="true" [filter]="true" filterBy="label" placeholder="Not linked" appendTo="body" fluid />
             </div>
             @if (form.id) {
                 <div class="col-span-12 sm:col-span-6">

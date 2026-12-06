@@ -7,5 +7,5 @@
         (create)="open(null)" (edit)="open($event)" (showContracts)="openContracts($event)" />
 </div>
 
-<app-employee-dialog [departments]="departments()" [managers]="managerOptions()" [busy]="busy()" (save)="save($event)" />
+<app-employee-dialog [departments]="departments()" [managers]="managerOptions()" [employees]="rows()" [busy]="busy()" (save)="save($event)" />
 <app-contracts-dialog [employee]="contractsOf()" [contracts]="contracts()" [loading]="contractsLoading()" [canWrite]="canWrite()" [busy]="busy()" (add)="addContract($event)" />

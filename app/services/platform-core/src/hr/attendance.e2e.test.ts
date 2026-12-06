@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Scope } from '@erp/contracts';
 import { describe, expect, it } from 'vitest';
-import { call, envelope, platform, startApp } from '../e2e-harness';
+import { call, envelope, login, platform, startApp } from '../e2e-harness';
 
 // hr.attendance over HTTP: guards, punches, the manager's corrections, and who sees where a punch came from.
 startApp();
@@ -41,7 +41,7 @@ describe('hr.attendance over HTTP', () => {
     expect((await call('PUT', '/hr/attendance/settings', admin, { timezone: 'Africa/Tunis', requireLocation: true, lateGraceMinutes: 5 })).status).toBe(200);
 
     const dept = (await call('POST', '/hr/departments', admin, { name: 'Company' })).body;
-    const [bossLogin, adaLogin, peerLogin] = [randomUUID(), randomUUID(), randomUUID()];
+    const [bossLogin, adaLogin, peerLogin] = [await login(t), await login(t), await login(t)];
     const person = (firstName: string, userId: string, managerId?: string, timezone?: string) =>
       call('POST', '/hr/employees', admin, { firstName, lastName: 'L', email: 'p@t.test', departmentId: dept.id, hireDate: '2026-01-05', userId, managerId, timezone });
     const boss = (await person('Boss', bossLogin)).body;

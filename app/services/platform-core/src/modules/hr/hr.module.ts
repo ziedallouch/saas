@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { PEOPLE_DIRECTORY } from '@erp/contracts';
+import { PEOPLE_DIRECTORY, TENANCY_API } from '@erp/contracts';
 import { CACHE_BUSTER } from '../../shared/cache-buster';
 import { TENANT_TX } from '../../shared/tenant-tx';
 import { ATTENDANCE, attendance } from './application/attendance';
@@ -33,7 +33,7 @@ import { ReportController } from './presentation/report.controller';
   providers: [
     { provide: HR_REPOSITORY, useValue: new DrizzleHrRepository() },
     { provide: DEPARTMENTS, useFactory: departments, inject: [TENANT_TX, HR_REPOSITORY] },
-    { provide: EMPLOYEES, useFactory: employees, inject: [TENANT_TX, HR_REPOSITORY, CACHE_BUSTER] },
+    { provide: EMPLOYEES, useFactory: employees, inject: [TENANT_TX, HR_REPOSITORY, CACHE_BUSTER, TENANCY_API] },
     { provide: LEAVE_REPOSITORY, useValue: new DrizzleLeaveRepository() },
     { provide: LEAVE, useFactory: leave, inject: [TENANT_TX, HR_REPOSITORY, LEAVE_REPOSITORY] },
     { provide: ATTENDANCE_REPOSITORY, useValue: new DrizzleAttendanceRepository() },

@@ -19,6 +19,9 @@ process.env.ERP_REDIS_URL = REDIS_URL;
 let app: INestApplication;
 let base: string;
 
+/** A tenant login for employee links (the SQL lives in @erp/testing, the SQL allowlist). */
+export { insertLogin as login } from '@erp/testing';
+
 /** Call at the top of a test file: one app per file, closed after it. */
 export function startApp() {
   beforeAll(async () => {

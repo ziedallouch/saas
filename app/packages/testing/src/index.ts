@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 
 // The cross-tenant harness (Server_Architecture §2.3). One implementation, imported by
@@ -13,6 +14,18 @@ export async function connect(url: string): Promise<Client> {
   const c = new Client({ connectionString: url });
   await c.connect();
   return c;
+}
+
+/** A new sign-in account of the tenant (a platform.tenant_user row, no Keycloak); returns its id. */
+export async function insertLogin(tenantId: string, firstName = 'Log', lastName = 'In'): Promise<string> {
+  const id = randomUUID();
+  const c = await connect(urls.app);
+  try {
+    await asTenant(c, tenantId, () => c.query(
+      'INSERT INTO platform.tenant_user (tenant_id, id, email, first_name, last_name) VALUES ($1, $2, $3, $4, $5)',
+      [tenantId, id, `${id}@t.test`, firstName, lastName]));
+  } finally { await c.end(); }
+  return id;
 }
 
 /** Runs fn in a transaction with app.tenant_id SET LOCAL — the only way the app may set it. */

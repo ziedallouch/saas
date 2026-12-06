@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { permissionsKey, type Scope } from '@erp/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, envelope, platform, REDIS_URL, startApp } from '../e2e-harness';
+import { call, envelope, login as newLogin, platform, REDIS_URL, startApp } from '../e2e-harness';
 import { createRedis } from '../shared/infrastructure/entitlement-cache';
 
 startApp();
@@ -42,6 +42,53 @@ describe('HR guards', () => {
   });
 });
 
+describe('HR logins', () => {
+  it('lists the tenant sign-in accounts to whoever may write employees, not only the tenant-admin', async () => {
+    const t = await newTenant();
+    const id = await newLogin(t, 'Ada', 'Lovelace');
+    expect(await call('GET', '/hr/logins', user(t))).toMatchObject({
+      status: 200, body: [{ id, email: `${id}@t.test`, firstName: 'Ada', lastName: 'Lovelace', status: 'active' }],
+    });
+    expect((await call('GET', '/hr/logins', user(t, { permissions: ['hr.employee.read'] }))).status).toBe(403);
+    expect((await call('GET', '/hr/logins', user(t, { scope: 'self' }))).status).toBe(403);
+    expect((await call('GET', '/hr/logins', user(await newTenant()))).body).toEqual([]); // RLS: another tenant's logins are invisible
+  });
+
+  it('a link must name one of this tenant\'s logins: unknown or another tenant\'s → 400, on create and on update', async () => {
+    const [t, t2] = [await newTenant(), await newTenant()];
+    const admin = user(t);
+    const d = (await call('POST', '/hr/departments', admin, { name: 'D' })).body;
+    const notFound = { status: 400, body: { error: { message: 'login not found' } } };
+    for (const userId of [randomUUID(), await newLogin(t2)]) {
+      expect(await call('POST', '/hr/employees', admin, person(d.id, { userId }))).toMatchObject(notFound);
+    }
+    const ada = (await call('POST', '/hr/employees', admin, person(d.id))).body;
+    expect(await call('PATCH', `/hr/employees/${ada.id}`, admin, { userId: randomUUID() })).toMatchObject(notFound);
+    expect((await call('PATCH', `/hr/employees/${ada.id}`, admin, { userId: null })).status).toBe(200);
+  });
+
+  it('one login links to at most one employee: create and relink → 409; unlink frees it for a rehire', async () => {
+    const t = await newTenant();
+    const admin = user(t);
+    const d = (await call('POST', '/hr/departments', admin, { name: 'D' })).body;
+    const login = await newLogin(t);
+    const ada = (await call('POST', '/hr/employees', admin, person(d.id, { userId: login }))).body;
+    const linked = { status: 409, body: { error: { message: 'this login is already linked to another employee' } } };
+
+    expect(await call('POST', '/hr/employees', admin, person(d.id, { userId: login }))).toMatchObject(linked);
+    const bob = (await call('POST', '/hr/employees', admin, person(d.id, { firstName: 'Bob' }))).body;
+    expect(await call('PATCH', `/hr/employees/${bob.id}`, admin, { userId: login })).toMatchObject(linked);
+    expect((await call('PATCH', `/hr/employees/${ada.id}`, admin, { userId: login })).status).toBe(200); // same record: no-op
+
+    // Rehire: the person left, the old record keeps the login until it is unlinked.
+    await call('PATCH', `/hr/employees/${ada.id}`, admin, { status: 'left', leftOn: '2026-06-30' });
+    expect(await call('PATCH', `/hr/employees/${bob.id}`, admin, { userId: login })).toMatchObject(linked);
+    expect((await call('PATCH', `/hr/employees/${ada.id}`, admin, { userId: null })).body.userId).toBeNull();
+    expect((await call('PATCH', `/hr/employees/${bob.id}`, admin, { userId: login })).body.userId).toBe(login);
+    expect(await call('GET', '/hr/me', user(t, { userId: login, permissions: [] }))).toMatchObject({ status: 200, body: { id: bob.id } });
+  });
+});
+
 describe('HR happy path', () => {
   it('department → employee → contract, then /hr/me and /permissions for the linked login', async () => {
     const t = await newTenant();
@@ -51,7 +98,7 @@ describe('HR happy path', () => {
     const eng = (await call('POST', '/hr/departments', admin, { name: 'Engineering', parentId: root.body.id })).body;
     expect((await call('GET', '/hr/departments', admin)).body.map((d: { name: string }) => d.name)).toEqual(['Company', 'Engineering']);
 
-    const login = randomUUID();
+    const login = await newLogin(t);
     const ada = await call('POST', '/hr/employees', admin, person(eng.id, { userId: login }));
     expect(ada).toMatchObject({ status: 201, body: { userId: login, departmentId: eng.id, status: 'active', leftOn: null, hireDate: '2026-01-05' } });
 
@@ -142,7 +189,7 @@ describe('HR rules over HTTP', () => {
     const t = await newTenant();
     const admin = user(t);
     const [d1, d2] = [(await call('POST', '/hr/departments', admin, { name: 'D1' })).body, (await call('POST', '/hr/departments', admin, { name: 'D2' })).body];
-    const login = randomUUID();
+    const login = await newLogin(t);
     const emp = (await call('POST', '/hr/employees', admin, person(d1.id, { userId: login }))).body;
     const key = permissionsKey(t, login);
 
@@ -152,7 +199,7 @@ describe('HR rules over HTTP', () => {
     await call('PATCH', `/hr/employees/${emp.id}`, admin, { departmentId: d2.id });
     expect(await redis.exists(key)).toBe(0);
 
-    const next = randomUUID();
+    const next = await newLogin(t);
     await redis.mset(key, 'stale', permissionsKey(t, next), 'stale');
     await call('PATCH', `/hr/employees/${emp.id}`, admin, { userId: next });
     expect([await redis.exists(key), await redis.exists(permissionsKey(t, next))]).toEqual([0, 0]);
@@ -182,7 +229,7 @@ describe('HR rules over HTTP', () => {
     const admin = user(t);
     const [d1, d2] = [(await call('POST', '/hr/departments', admin, { name: 'D1' })).body, (await call('POST', '/hr/departments', admin, { name: 'D2' })).body];
     const boss = (await call('POST', '/hr/employees', admin, person(d2.id))).body;
-    const login = randomUUID();
+    const login = await newLogin(t);
     const me = (await call('POST', '/hr/employees', admin, person(d1.id, { userId: login }))).body;
     const self = user(t, { scope: 'self', userId: login, employeeId: me.id, departmentId: d1.id });
 

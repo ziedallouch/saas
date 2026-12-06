@@ -1,4 +1,4 @@
-import type { ErpContext, PeopleDirectory, TxHandle } from '@erp/contracts';
+import type { ErpContext, PeopleDirectory, TenancyApi, TenantLogin, TxHandle } from '@erp/contracts';
 import type { CacheBuster } from '../../../shared/cache-buster';
 import { apiError } from '../../../shared/errors';
 import type { TenantTx } from '../../../shared/tenant-tx';
@@ -30,6 +30,8 @@ export interface Employees {
   addContract(ctx: ErpContext, id: string, c: { type: ContractType; startDate: string; endDate: string | null }): Promise<Contract>;
   /** The caller's own record: the self-access rule, which needs no permission beyond the feature. */
   me(ctx: ErpContext): Promise<Employee>;
+  /** The tenant's sign-in accounts an employee record can be linked to (the employee dialog's picker). */
+  logins(ctx: ErpContext): Promise<TenantLogin[]>;
 }
 export const EMPLOYEES = Symbol('EMPLOYEES');
 
@@ -121,7 +123,7 @@ export function departments(tenantTx: TenantTx, repo: HrRepository): Departments
   };
 }
 
-export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBuster): Employees {
+export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBuster, tenancy: TenancyApi): Employees {
   const run = runner(tenantTx);
   const scope = (ctx: ErpContext, permission: string) => ({ ctx, permission });
 
@@ -140,10 +142,12 @@ export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBu
    * The department and manager an employee write points at must be in the caller's write scope
    * (tenant scope: anyone in the tenant); otherwise the same 400 as a nonexistent id, so nothing leaks.
    */
-  const assertReferences = async (tx: TxHandle, ctx: ErpContext, e: { departmentId?: string; managerId?: string | null }) => {
+  const assertReferences = async (tx: TxHandle, ctx: ErpContext, e: { departmentId?: string; managerId?: string | null; userId?: string | null }) => {
     const w = scope(ctx, 'hr.employee.write');
     if (e.departmentId && !(await repo.departments(tx, w, e.departmentId)).length) throw new HrInvalid('department not found');
     if (e.managerId && !(await repo.employees(tx, w, e.managerId)).length) throw new HrInvalid('manager not found');
+    // No FK can reach platform.tenant_user from here (module boundary): a link must name one of this tenant's logins.
+    if (e.userId && !(await tenancy.hasLogin(tx, e.userId))) throw new HrInvalid('login not found');
   };
   /** PeopleDirectory feeds the gateway's cached permissions: bust whoever's link changed, after commit. */
   const bust = (ctx: ErpContext, ...users: (string | null)[]) =>
@@ -196,6 +200,11 @@ export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBu
       assertContractDates(c);
       return repo.insertContract(tx, { employeeId: id, ...c });
     }),
+
+    logins(ctx) {
+      if (writeScope(ctx) === 'self') throw outOfScope('hr.employee.write'); // self scope may not relink anyone
+      return run(ctx, (tx) => tenancy.logins(tx));
+    },
 
     me: (ctx) => run(ctx, async (tx) => {
       const e = UUID.test(ctx.subject.userId) ? await repo.employeeByUser(tx, ctx.subject.userId) : undefined;
