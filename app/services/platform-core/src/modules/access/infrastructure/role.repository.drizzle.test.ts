@@ -83,3 +83,28 @@ describe('DrizzleRoleRepository under RLS', () => {
     expect(await rows(b)).toEqual([]);
   });
 });
+
+describe('seedSystemRoles rerun (the deploy step on existing tenants)', () => {
+  it('adds what the templates gained, keeps what they had, and leaves a custom role of the same name alone', async () => {
+    const grown = [
+      { name: `${S} Employee`, permissions: [`${S}.leave.read`, `${S}.leave.request`] },
+      { name: `${S} Manager`, permissions: [`${S}.leave.approve`, `${S}.leave.read`] },
+      { name: `${S} Viewer`, permissions: [`${S}.leave.read`] },
+    ];
+    await tenantTx.run(tenantCtx(b), (tx) => repo.insert(tx, `${S} Employee`));
+    for (const t of [a, b, a]) await tenantTx.run(tenantCtx(t), (tx) => repo.seedSystemRoles(tx, t, grown));
+
+    expect(await rows(a)).toEqual([
+      { name: `${S} Employee`, is_system: true, permissions: [`${S}.leave.read`, `${S}.leave.request`] },
+      { name: `${S} Manager`, is_system: true, permissions: [`${S}.leave.approve`, `${S}.leave.read`] },
+      { name: `${S} Viewer`, is_system: true, permissions: [`${S}.leave.read`] },
+    ]);
+    // b's own "Employee" is not a system role: it gets no grants and no system twin.
+    expect(await rows(b)).toEqual([
+      { name: `${S} Manager`, is_system: true, permissions: [`${S}.leave.approve`, `${S}.leave.read`] },
+      { name: `${S} Viewer`, is_system: true, permissions: [`${S}.leave.read`] },
+    ]);
+    const bRoles = (await tenantTx.run(tenantCtx(b), (tx) => repo.list(tx))).filter((r) => r.name === `${S} Employee`);
+    expect(bRoles).toEqual([expect.objectContaining({ isSystem: false, permissions: [] })]);
+  });
+});

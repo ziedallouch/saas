@@ -3,11 +3,18 @@
 //   DATABASE_URL=postgres://erp_migrator@…/erp npm run catalog:sync -- services/platform-core/src/modules/hr/manifest.json [...]
 //
 // One transaction per manifest: a manifest that fails a check changes nothing, and the
-// deploy fails with the reason.
+// deploy fails with the reason. Then, if every manifest synced, every existing tenant's
+// system roles receive what the templates gained: a tenant is seeded only when it is created,
+// so without this a permission added to a manifest never reaches it. One transaction per tenant,
+// under its own app.tenant_id (the role tables force RLS, even for erp_migrator).
 import { readFileSync } from 'node:fs';
+import type { TxHandle } from '@erp/contracts';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { DrizzleRoleRepository } from '../services/platform-core/src/modules/access/infrastructure/role.repository.drizzle';
 import { ManifestError } from '../services/platform-core/src/modules/catalog/domain/manifest';
-import { syncManifestOn } from '../services/platform-core/src/modules/catalog/infrastructure/catalog.repository.drizzle';
+import { DrizzleCatalogRepository, syncManifestOn } from '../services/platform-core/src/modules/catalog/infrastructure/catalog.repository.drizzle';
+import { DrizzleTenantDirectory } from '../services/platform-core/src/modules/tenancy/infrastructure/tenant-directory.drizzle';
 
 const files = process.argv.slice(2).filter((a) => a !== '--');
 if (!process.env.DATABASE_URL || !files.length) {
@@ -30,6 +37,25 @@ try {
       process.exitCode = 1;
       break;
     }
+  }
+  if (!process.exitCode) {
+    const orm = drizzle(db);
+    const templates = await new DrizzleCatalogRepository(orm).systemRoles();
+    const tenants = await new DrizzleTenantDirectory(orm).list();
+    const roles = new DrizzleRoleRepository();
+    for (const t of tenants) {
+      await db.query('BEGIN');
+      try {
+        await db.query("SELECT set_config('app.tenant_id', $1, true)", [t.id]);
+        await roles.seedSystemRoles(db as unknown as TxHandle, t.id, templates);
+        await db.query('COMMIT');
+      } catch (e) {
+        await db.query('ROLLBACK');
+        console.error(`system roles, tenant ${t.id}: ${e}`);
+        process.exitCode = 1;
+      }
+    }
+    console.log(`system roles: ${tenants.length} tenants brought up to ${templates.length} templates`);
   }
 } finally {
   await db.end();

@@ -91,11 +91,15 @@ export class DrizzleRoleRepository implements RoleRepository {
   async seedSystemRoles(tx: TxHandle, tenantId: string, roles: SystemRoleDef[]): Promise<void> {
     if (!roles.length) return;
     const db = dbOf(tx);
-    const made = await db.insert(role).values(roles.map((r) => ({ tenantId, name: r.name, isSystem: true })))
-      .returning({ id: role.id, name: role.name });
-    const ids = new Map(made.map((r) => [r.name, r.id]));
-    const grants = roles.flatMap((r) => r.permissions.map((permission) => ({ tenantId, roleId: ids.get(r.name)!, permission })));
-    if (grants.length) await db.insert(rolePermission).values(grants);
+    // Additive, so the deploy step can rerun it on existing tenants. A custom role that already took
+    // a template's name keeps it and gets nothing.
+    await db.insert(role).values(roles.map((r) => ({ tenantId, name: r.name, isSystem: true }))).onConflictDoNothing();
+    const system = await db.select({ id: role.id, name: role.name }).from(role)
+      .where(and(eq(role.isSystem, true), inArray(role.name, roles.map((r) => r.name))));
+    const ids = new Map(system.map((r) => [r.name, r.id]));
+    const grants = roles.filter((r) => ids.has(r.name))
+      .flatMap((r) => r.permissions.map((permission) => ({ tenantId, roleId: ids.get(r.name)!, permission })));
+    if (grants.length) await db.insert(rolePermission).values(grants).onConflictDoNothing();
   }
 }
 

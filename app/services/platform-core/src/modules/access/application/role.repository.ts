@@ -26,7 +26,7 @@ export interface RoleRepository {
   /** Every assignment in the tenant, with its role name, ordered by role name. */
   assignments(tx: TxHandle): Promise<RoleAssignment[]>;
   recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void>;
-  /** Copies the templates into the tenant as system roles, with their permissions. */
+  /** Copies the templates into the tenant as system roles, with their permissions; adds only what is missing, so it can be rerun. */
   seedSystemRoles(tx: TxHandle, tenantId: string, roles: SystemRoleDef[]): Promise<void>;
 }
 export const ROLE_REPOSITORY = Symbol('ROLE_REPOSITORY');
