@@ -35,7 +35,7 @@ const departmentCols = { id: department.id, name: department.name, parentId: dep
 const employeeCols = {
   id: employee.id, userId: employee.userId, firstName: employee.firstName, lastName: employee.lastName, email: employee.email,
   jobTitle: employee.jobTitle, departmentId: employee.departmentId, managerId: employee.managerId, hireDate: employee.hireDate,
-  status: employee.status, leftOn: employee.leftOn, createdAt: employee.createdAt,
+  status: employee.status, leftOn: employee.leftOn, timezone: employee.timezone, createdAt: employee.createdAt,
 };
 const contractCols = {
   id: contract.id, employeeId: contract.employeeId, type: contract.type, startDate: contract.startDate, endDate: contract.endDate, createdAt: contract.createdAt,

@@ -5,7 +5,7 @@
 - **Branch:** everything is on `main` (the `hr-module` work was merged; the branch is gone). Last commit
   `a18a831`. A git worktree under `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the
   main checkout.
-- **Next task:** `hr.attendance` (Task_Plan Phase 6) — brainstorm its scope with the owner first.
+- **Next task:** `hr.attendance` step 1 (presence) is built on `claude/hr-attendance-task-84247a`, not yet checked in the browser or merged; then step 2 (planning). Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
   Smaller follow-ups are listed under Phase 7 (grantable-permissions endpoint, tenant-user polish).
 - **Run locally:** Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` up; `app/dev/.env` present
   (gitignored; copy it into a new worktree or user and staff creation answer 503). Then `cd app && npm run migrate`
@@ -499,6 +499,25 @@ Mine / To decide / All, request dialog (another employee when the caller can see
 cancel, and a Leave types dialog for `hr.leave.approve`. Checked in the browser as acme-admin: request for Amira,
 5 working days, approved with a note. Local dev data: acme has types "Annual leave" (25 days) and "Sick leave" (no
 balance); acme-user holds HR Employee at self scope.
+
+**Update 2026-12-06 (HR attendance, step 1 of 3 — presence, branch `claude/hr-attendance-task-84247a`):** design agreed
+with the owner in `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md` (two features `hr.attendance` +
+`hr.planning`; step 2 planning, step 3 holidays + overtime/absence report). Migration `hr/0003_attendance.sql`:
+`hr.settings` (one row per tenant: default IANA `timezone` 'Africa/Tunis', `require_location`), `hr.employee.timezone`
+(NULL = tenant default), `hr.attendance_entry` (clock_in/out as timestamptz, a snapshot of `timezone` and local
+`work_date` at clock-in, source clock|manual, IP + lat/lng/accuracy per punch, created/updated by; at most one open
+entry per employee via a partial unique index; overlaps refused in the app under the employee row lock; shift ≤ 24 h).
+The gateway now puts `clientIp` (socket peer) in the signed context — **shortcut**: behind ingress-nginx that is the
+ingress pod; read X-Forwarded-For when the gateway is deployed. Routes `/hr/attendance`: `GET/PUT settings` (PUT: tenant
+scope on the new `hr.attendance.manage`), `GET entries?from&to[&employeeId]` (≤ 92 days), `POST clock-in|clock-out`
+(`hr.attendance.write`, oneself, server time), `POST entries`, `PATCH/DELETE entries/:id` (direct manager or
+`hr.attendance.manage` over the employee, never oneself). IP/location shown only to the employee and to who may correct.
+Manifest: `hr.attendance.manage` (HR Manager), nav item Attendance; synced to the local catalog; 0003 applied locally.
+Portal: `pages/hr/attendance/` (punch card, entries grouped by day and employee with day totals, add/correct dialog,
+settings dialog) and a Time zone field in the employee dialog. Location is asked when the tenant requires it, or read
+silently when the browser already allows it. Tests: domain + `src/hr/attendance.e2e.test.ts`; `ng build main` passes.
+**Not checked in the browser** (needs the owner's sign-in). Pre-existing failures, not from this work:
+`architecture.test.ts` → `tenancy.module.ts` imports `pg`, and `platform.tenant_directory` defined by tenancy.
 
 **Update 2026-12-01 (tenant users and access, branch `hr-module`):** design
 `docs/superpowers/specs/2026-12-01-tenant-users-design.md`, plan `docs/superpowers/plans/2026-12-01-tenant-users.md`.

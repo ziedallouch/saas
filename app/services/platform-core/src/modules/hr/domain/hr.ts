@@ -10,7 +10,9 @@ export interface Department { id: string; name: string; parentId: string | null;
 export type EmployeeStatus = 'active' | 'left';
 export interface Employee {
   id: string; userId: string | null; firstName: string; lastName: string; email: string; jobTitle: string | null;
-  departmentId: string; managerId: string | null; hireDate: string; status: EmployeeStatus; leftOn: string | null; createdAt: Date;
+  departmentId: string; managerId: string | null; hireDate: string; status: EmployeeStatus; leftOn: string | null;
+  /** IANA zone; null = the tenant default (hr.settings). */
+  timezone: string | null; createdAt: Date;
 }
 export type ContractType = 'permanent' | 'fixed_term' | 'internship' | 'freelance';
 export interface Contract { id: string; employeeId: string; type: ContractType; startDate: string; endDate: string | null; createdAt: Date }

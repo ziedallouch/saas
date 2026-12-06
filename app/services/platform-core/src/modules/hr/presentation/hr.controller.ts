@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post } f
 import { currentContext, RequireFeature, RequirePermission } from '@erp/nest-platform';
 import { z } from 'zod';
 import { parse } from '../../../shared/errors';
+import { isTimeZone } from '../domain/attendance';
 import { DEPARTMENTS, type Departments, EMPLOYEES, type Employees } from '../application/hr';
 
 export const Id = z.string().uuid();
@@ -9,6 +10,7 @@ export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)// Round trip, not Dat
   .refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d, 'invalid date');
 export const Name = z.string().trim().min(1).max(200);
 export const atLeastOne = (o: object) => Object.keys(o).length > 0;
+export const TimeZone = z.string().trim().min(1).max(64).refine(isTimeZone, 'unknown time zone (an IANA name such as Africa/Tunis)');
 
 const NewDepartment = z.object({ name: Name, parentId: Id.nullable().default(null) }).strict();
 const DepartmentChanges = z.object({ name: Name, parentId: Id.nullable() }).partial().strict().refine(atLeastOne, 'nothing to change');
@@ -22,9 +24,11 @@ const EmployeeFields = z.object({
   departmentId: Id,
   managerId: Id.nullable(),
   hireDate: Day,
+  timezone: TimeZone.nullable(),
 });
 const NewEmployee = EmployeeFields.extend({
   userId: Id.nullable().default(null), jobTitle: Name.nullable().default(null), managerId: Id.nullable().default(null),
+  timezone: TimeZone.nullable().default(null),
 }).strict();
 const EmployeeChanges = EmployeeFields.extend({ status: z.enum(['active', 'left']), leftOn: Day.nullable() })
   .partial().strict().refine(atLeastOne, 'nothing to change');

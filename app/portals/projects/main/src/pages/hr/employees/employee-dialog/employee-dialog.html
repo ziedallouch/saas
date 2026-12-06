@@ -36,6 +36,11 @@
                 <p-select [(ngModel)]="form.managerId" inputId="emp-manager" [options]="managers()" optionLabel="name" optionValue="id"
                     [showClear]="true" [filter]="true" filterBy="name" placeholder="None" appendTo="body" fluid />
             </div>
+            <div class="col-span-12 sm:col-span-6">
+                <label for="emp-tz" class="block font-bold mb-2">Time zone <span class="font-normal text-muted-color text-sm">(empty: company default)</span></label>
+                <p-select [(ngModel)]="form.timezone" inputId="emp-tz" [options]="zones" [showClear]="true" [filter]="true"
+                    placeholder="Company default" appendTo="body" fluid />
+            </div>
             <div class="col-span-12">
                 <label for="emp-user" class="block font-bold mb-2">Login id <span class="font-normal text-muted-color text-sm">(optional: links the person's sign-in to this record)</span></label>
                 <input type="text" pInputText id="emp-user" [(ngModel)]="form.userId" fluid placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />

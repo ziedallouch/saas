@@ -15,14 +15,15 @@
     "hr.leave.write",
     "hr.leave.approve",
     "hr.attendance.read",
-    "hr.attendance.write"
+    "hr.attendance.write",
+    "hr.attendance.manage"
   ],
   "roles": [
     {
       "name": "HR Manager",
       "permissions": [
         "hr.employee.read", "hr.employee.write", "hr.department.read", "hr.department.write",
-        "hr.leave.read", "hr.leave.write", "hr.leave.approve", "hr.attendance.read", "hr.attendance.write"
+        "hr.leave.read", "hr.leave.write", "hr.leave.approve", "hr.attendance.read", "hr.attendance.write", "hr.attendance.manage"
       ]
     },
     {
@@ -33,6 +34,7 @@
   "navigation": [
     { "code": "employees", "label": "Employees", "route": "/hr/employees", "feature": "hr.employee", "permission": "hr.employee.read" },
     { "code": "departments", "label": "Departments", "route": "/hr/departments", "feature": "hr.employee", "permission": "hr.department.read" },
-    { "code": "leave", "label": "Leave", "route": "/hr/leave", "feature": "hr.leave", "permission": "hr.leave.read" }
+    { "code": "leave", "label": "Leave", "route": "/hr/leave", "feature": "hr.leave", "permission": "hr.leave.read" },
+    { "code": "attendance", "label": "Attendance", "route": "/hr/attendance", "feature": "hr.attendance", "permission": "hr.attendance.read" }
   ]
 }

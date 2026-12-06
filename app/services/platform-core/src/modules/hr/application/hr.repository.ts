@@ -1,7 +1,7 @@
 import type { ErpContext, TxHandle } from '@erp/contracts';
 import type { Contract, ContractType, Department, Employee } from '../domain/hr';
 
-export type NewEmployee = Omit<Employee, 'id' | 'status' | 'leftOn' | 'createdAt'>;
+export type NewEmployee = Omit<Employee, 'id' | 'status' | 'leftOn' | 'timezone' | 'createdAt'> & { timezone?: string | null };
 export type EmployeeChanges = Partial<Omit<Employee, 'id' | 'createdAt'>>;
 
 /**

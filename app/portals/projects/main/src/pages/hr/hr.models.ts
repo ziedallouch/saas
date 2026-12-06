@@ -3,6 +3,8 @@ export type EmployeeStatus = 'active' | 'left';
 export interface Employee {
     id: string; userId: string | null; firstName: string; lastName: string; email: string; jobTitle: string | null;
     departmentId: string; managerId: string | null; hireDate: string; status: EmployeeStatus; leftOn: string | null;
+    /** IANA zone; null = the company default from the Attendance settings. */
+    timezone: string | null;
 }
 /** An employee as the Employees table shows it: names resolved for display and search. */
 export interface EmployeeRow extends Employee { name: string; department: string; manager: string }
@@ -27,3 +29,16 @@ export interface LeaveRequest {
 }
 export interface LeaveBalance { leaveTypeId: string; leaveTypeName: string; year: number; allowance: number; taken: number; pending: number; remaining: number }
 export interface DepartmentRow extends Department { path: string; employees: number }
+
+export interface AttendanceSettings { timezone: string; requireLocation: boolean }
+export interface GeoLocation { latitude: number; longitude: number; accuracy: number | null }
+/** Where a punch came from; null on entries the caller may only read. */
+export interface Punch { ip: string | null; location: GeoLocation | null }
+export interface AttendanceEntry {
+    id: string; employeeId: string; employeeName: string; clockIn: string; clockOut: string | null;
+    /** The zone the entry was punched in; its times are shown in it. */
+    timezone: string; workDate: string; source: 'clock' | 'manual'; note: string | null;
+    punchIn: Punch | null; punchOut: Punch | null; minutes: number | null; canEdit: boolean;
+    updatedBy: string | null; updatedAt: string | null;
+}
+export type AttendanceView = 'mine' | 'team';

@@ -39,6 +39,8 @@ export function createGateway(o: GatewayOptions) {
       throw new Fail(401, 'UNAUTHENTICATED', e.message);
     });
     const subject = { userId: id.userId, username: id.username };
+    // shortcut: the socket's peer; behind ingress-nginx that is the ingress pod, so read its X-Forwarded-For hop once the gateway is deployed.
+    const clientIp = req.socket.remoteAddress?.replace(/^::ffff:(?=\d+\.)/, '');
 
     if (id.kind === 'platform') {
       const raw = req.headers[ACTING_ON_HEADER];
@@ -46,7 +48,7 @@ export function createGateway(o: GatewayOptions) {
       if (on && !on.success) throw new Fail(400, 'INVALID_REQUEST', `${ACTING_ON_HEADER} must be one uuid`);
       const now = Date.now();
       return {
-        v: 1, requestId, issuedAt: now, expiresAt: now + 30_000, subject,
+        v: 1, requestId, issuedAt: now, expiresAt: now + 30_000, subject, clientIp,
         platform: { roles: id.roles, actingOnTenantId: on?.data },
       };
     }
@@ -57,7 +59,7 @@ export function createGateway(o: GatewayOptions) {
       throw e;
     });
     if (!r) throw new Fail(403, 'CONTEXT_INVALID', 'unknown tenant');
-    return mintTenantContext(subject, id.tenantId, r.entitlement, r.permissions, id.admin, requestId);
+    return { ...mintTenantContext(subject, id.tenantId, r.entitlement, r.permissions, id.admin, requestId), clientIp };
   }
 
   async function body(req: IncomingMessage) {

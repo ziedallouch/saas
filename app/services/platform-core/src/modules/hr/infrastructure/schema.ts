@@ -1,6 +1,6 @@
-import { boolean, date, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, date, inet, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
-// The hr tables (migrations/hr/0001, 0002). Tenant-scoped: tenant_id on every row, FORCE ROW LEVEL
+// The hr tables (migrations/hr/0001–0003). Tenant-scoped: tenant_id on every row, FORCE ROW LEVEL
 // SECURITY, composite FKs (tenant_id, x_id). Migrations stay the only way to change them.
 const hr = pgSchema('hr');
 
@@ -25,6 +25,7 @@ export const employee = hr.table('employee', {
   hireDate: date('hire_date').notNull(), // 'YYYY-MM-DD' string
   status: text('status', { enum: ['active', 'left'] }).notNull().default('active'),
   leftOn: date('left_on'),
+  timezone: text('timezone'), // IANA; null = the tenant default (hr.settings)
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -61,4 +62,36 @@ export const leaveRequest = hr.table('leave_request', {
   decidedAt: timestamp('decided_at', { withTimezone: true }),
   decisionNote: text('decision_note'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const settings = hr.table('settings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull().unique(),
+  timezone: text('timezone').notNull(),
+  requireLocation: boolean('require_location').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const attendanceEntry = hr.table('attendance_entry', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  employeeId: uuid('employee_id').notNull(),
+  clockIn: timestamp('clock_in', { withTimezone: true }).notNull(),
+  clockOut: timestamp('clock_out', { withTimezone: true }),
+  timezone: text('timezone').notNull(),
+  workDate: date('work_date').notNull(),
+  source: text('source', { enum: ['clock', 'manual'] }).notNull(),
+  note: text('note'),
+  inIp: inet('in_ip'),
+  inLatitude: numeric('in_latitude', { precision: 9, scale: 6 }),
+  inLongitude: numeric('in_longitude', { precision: 9, scale: 6 }),
+  inAccuracy: numeric('in_accuracy', { precision: 8, scale: 1 }),
+  outIp: inet('out_ip'),
+  outLatitude: numeric('out_latitude', { precision: 9, scale: 6 }),
+  outLongitude: numeric('out_longitude', { precision: 9, scale: 6 }),
+  outAccuracy: numeric('out_accuracy', { precision: 8, scale: 1 }),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
 });

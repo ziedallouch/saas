@@ -290,10 +290,14 @@ any of it onto a live system is significantly harder.
         — migration `hr/0002_leave.sql`; leave types with an annual allowance, Mon–Fri day count, overlap and balance
         refused under a per-employee lock; the direct manager decides without a permission, else `hr.leave.approve`
         over the employee; never one's own. Portal: Leave page. Not done: half days, holidays, carry-over, multi-level chains
-  - [ ] `hr.attendance`: time and attendance tracking — **next task** (owner paused HR on 2026-12-01 to do
-        tenant user management first; that is done, so resume here). Same shape as `hr.leave`: migration
-        `hr/0003_attendance.sql`, domain/application/infrastructure/presentation under `modules/hr`, manifest nav item,
-        portal page in the main app. Brainstorm the scope with the owner first (clock-in/out vs timesheets, who approves)
+  - `hr.attendance` + `hr.planning` — design agreed 2026-12-06:
+    `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`. Three steps:
+    - [x] Step 1 presence (built 2026-12-06; browser check pending): `hr/0003_attendance.sql` — `hr.settings` (default timezone, require_location),
+          employee timezone, clock in/out with timezone + work-date snapshot, IP (gateway) and location,
+          corrections by direct manager / `hr.attendance.manage`, portal Attendance page
+    - [ ] Step 2 planning: feature `hr.planning`, weekly patterns + day overrides, `department.manager_id`,
+          week confirmation per department (manager covers the subtree), lock + manager override
+    - [ ] Step 3 report: tenant holidays; planned vs worked, lateness, overtime, absence (computed on read)
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access
       exceptions derived from org structure, NOT expressible as roles
 - [ ] **Payroll deferred** — most locale-specific, largest scope risk for MVP

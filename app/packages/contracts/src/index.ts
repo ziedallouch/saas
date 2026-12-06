@@ -123,6 +123,8 @@ export const ErpContextSchema = z
       userId: z.string().min(1),
       username: z.string(),
     }),
+    // The caller's address as the gateway saw it; never taken from a client header. Absent for jobs.
+    clientIp: z.string().ip().optional(),
     tenant: z
       .object({
         tenantId: z.string().uuid(),

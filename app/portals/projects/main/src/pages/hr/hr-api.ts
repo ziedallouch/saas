@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
-import { Contract, ContractType, Department, Employee, LeaveBalance, LeaveRequest, LeaveType } from './hr.models';
+import { AttendanceEntry, AttendanceSettings, Contract, ContractType, GeoLocation, Department, Employee, LeaveBalance, LeaveRequest, LeaveType } from './hr.models';
 
 /** HR calls through the gateway. The backend enforces feature, permission and scope; the UI only hides what would be refused. */
 @Injectable({ providedIn: 'root' })
@@ -44,6 +44,18 @@ export class HrApi {
     /** Own balances when employeeId is omitted. */
     leaveBalances = (employeeId?: string) =>
         firstValueFrom(this.http.get<LeaveBalance[]>(`${this.url}/leave/balances`, { params: employeeId ? { employeeId } : {} }));
+
+    attendanceSettings = () => firstValueFrom(this.http.get<AttendanceSettings>(`${this.url}/attendance/settings`));
+    saveAttendanceSettings = (body: AttendanceSettings) => firstValueFrom(this.http.put<AttendanceSettings>(`${this.url}/attendance/settings`, body));
+    /** Every entry the caller may read whose work date is in [from, to] (at most 92 days). */
+    attendance = (from: string, to: string) => firstValueFrom(this.http.get<AttendanceEntry[]>(`${this.url}/attendance/entries`, { params: { from, to } }));
+    punch = (kind: 'clock-in' | 'clock-out', location: GeoLocation | null) =>
+        firstValueFrom(this.http.post<AttendanceEntry>(`${this.url}/attendance/${kind}`, { location }));
+    addAttendance = (body: { employeeId: string; clockIn: string; clockOut: string; note: string | null }) =>
+        firstValueFrom(this.http.post<AttendanceEntry>(`${this.url}/attendance/entries`, body));
+    correctAttendance = (id: string, body: { clockIn: string; clockOut: string; note: string | null }) =>
+        firstValueFrom(this.http.patch<AttendanceEntry>(`${this.url}/attendance/entries/${id}`, body));
+    deleteAttendance = (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/attendance/entries/${id}`));
 }
 
 /** The API's own message, as-is: 400/403/404/409 explain themselves. A missing feature gets a plain sentence. */

@@ -1,0 +1,75 @@
+<p-toolbar styleClass="mb-6">
+    <ng-template #start>
+        @if (canAdd()) {
+            <p-button label="Add entry" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="add.emit()" />
+        }
+        @if (canConfigure()) {
+            <p-button label="Settings" icon="pi pi-cog" severity="secondary" [outlined]="true" (onClick)="configure.emit()" />
+        }
+    </ng-template>
+    <ng-template #end>
+        <p-button label="Export" icon="pi pi-upload" severity="secondary" (onClick)="dt.exportCSV()" />
+    </ng-template>
+</p-toolbar>
+
+<p-table #dt [value]="rows()" [columns]="cols" [loading]="loading()" dataKey="id" rowGroupMode="subheader" groupRowsBy="group" [rowHover]="true"
+    exportFilename="attendance" [tableStyle]="{ 'min-width': '50rem' }">
+    <ng-template #caption>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p-selectbutton [options]="views()" [ngModel]="view()" (ngModelChange)="view.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" aria-label="Whose entries" />
+            <div class="flex items-center gap-2">
+                <label for="att-from">From</label>
+                <input pInputText type="date" id="att-from" [ngModel]="from()" (ngModelChange)="from.set($event)" />
+                <label for="att-to">to</label>
+                <input pInputText type="date" id="att-to" [ngModel]="to()" (ngModelChange)="to.set($event)" />
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #header>
+        <tr>
+            <th>In</th>
+            <th>Out</th>
+            <th>Worked</th>
+            <th>Source</th>
+            <th>Note</th>
+            <th style="width: 8rem"></th>
+        </tr>
+    </ng-template>
+    <ng-template #groupheader let-r>
+        <tr pRowGroupHeader>
+            <td colspan="6" class="font-semibold">{{ r.group }} <span class="text-muted-color font-normal">— total {{ r.dayTotal }}</span></td>
+        </tr>
+    </ng-template>
+    <ng-template #body let-r>
+        <tr>
+            <td>
+                {{ r.inTime }}
+                @if (r.punchIn?.location) {
+                    <a [href]="mapUrl(r.punchIn)" target="_blank" rel="noopener" [pTooltip]="origin(r.punchIn)" [attr.aria-label]="'Clock-in location: ' + origin(r.punchIn)"><i class="pi pi-map-marker ml-1"></i></a>
+                } @else if (r.punchIn?.ip) {
+                    <i class="pi pi-globe ml-1 text-muted-color" [pTooltip]="origin(r.punchIn)" [attr.aria-label]="'Clock-in origin: ' + origin(r.punchIn)"></i>
+                }
+            </td>
+            <td>
+                {{ r.outTime }}
+                @if (r.punchOut?.location) {
+                    <a [href]="mapUrl(r.punchOut)" target="_blank" rel="noopener" [pTooltip]="origin(r.punchOut)" [attr.aria-label]="'Clock-out location: ' + origin(r.punchOut)"><i class="pi pi-map-marker ml-1"></i></a>
+                } @else if (r.punchOut?.ip) {
+                    <i class="pi pi-globe ml-1 text-muted-color" [pTooltip]="origin(r.punchOut)" [attr.aria-label]="'Clock-out origin: ' + origin(r.punchOut)"></i>
+                }
+            </td>
+            <td>{{ r.duration }}</td>
+            <td><p-tag [value]="r.source === 'clock' ? 'Clock' : 'Corrected'" [severity]="r.source === 'clock' ? 'success' : 'warn'" /></td>
+            <td>{{ r.note ?? '' }}</td>
+            <td>
+                @if (r.canEdit) {
+                    <p-button icon="pi pi-pencil" class="mr-2" [rounded]="true" [outlined]="true" (onClick)="edit.emit(r)" [ariaLabel]="'Correct entry of ' + r.employeeName" />
+                    <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true" (onClick)="remove.emit(r)" [ariaLabel]="'Delete entry of ' + r.employeeName" />
+                }
+            </td>
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr><td colspan="6">No attendance in this period.</td></tr>
+    </ng-template>
+</p-table>

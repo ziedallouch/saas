@@ -1,0 +1,18 @@
+<p-toast />
+<p-confirmdialog [style]="{ width: '450px' }" />
+
+@if (canPunch()) {
+    <app-attendance-clock [open]="open()" [today]="today()" [requireLocation]="settings().requireLocation" [busy]="busy()" (punch)="punch($event)" />
+}
+
+<div class="card">
+    @if (error()) {
+        <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+    }
+    <app-attendance-table [rows]="rows()" [loading]="loading()" [views]="views()" [(view)]="view" [(from)]="from" [(to)]="to"
+        [canAdd]="addable().length > 0" [canConfigure]="canConfigure()"
+        (add)="openEntry(null)" (configure)="settingsDialog().open(settings())" (edit)="openEntry($event)" (remove)="remove($event)" />
+</div>
+
+<app-attendance-entry-dialog [employees]="addable()" [busy]="busy()" (save)="saveEntry($event)" />
+<app-attendance-settings-dialog [busy]="busy()" (save)="saveSettings($event)" />

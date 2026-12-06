@@ -89,6 +89,7 @@ describe('HTTP gateway', () => {
     const ctx = verifyContext(got.headers, [SECRET]);
     expect(ctx?.tenant).toMatchObject({ tenantId: acme, admin: true, permissions: ['hr.employee.read'] });
     expect(ctx?.platform).toBeUndefined();
+    expect(ctx?.clientIp).toBe('127.0.0.1'); // the socket peer, not a client header
   });
 
   it('the acting-on header is ignored for a tenant token: no envelope for another tenant', async () => {
