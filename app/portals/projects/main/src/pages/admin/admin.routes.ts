@@ -6,7 +6,7 @@ import { authReady, currentUser } from '@/auth/auth';
 const tenantAdmin: CanActivateFn = async () => {
     const router = inject(Router);
     await authReady();
-    return currentUser().admin || router.parseUrl('/accessdenied');
+    return currentUser().admin || router.parseUrl('/accessdenied?reason=admin');
 };
 
 export const ADMIN_ROUTES: Routes = [
