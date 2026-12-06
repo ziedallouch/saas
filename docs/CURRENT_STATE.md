@@ -604,3 +604,9 @@ self) and `lina@acme.local` (HR Manager, department) and custom role "Leave cler
   transaction (the `frozen` triggers on `pack_feature`/`pack_version` disabled inside it and re-enabled); Dev HR v1
   and a v3 draft removed; test tenant groups and test users (`owner-db7bfe@example.test`, `test.support@erp.local`)
   removed from Keycloak. The realm-import group `/tenants/acme` stays: it holds `acme-admin` and `acme-user`.
+
+**Update 2026-12-06 (Phase 6 module guarantees):** `architecture.test.ts` gains a "module contract" check for every module
+that ships a `manifest.json`: each controller has a class-level `@RequireFeature` naming one of its own features, and module
+code never imports `pg` or calls `dbOfPool` (tenant transaction only). Three fixtures break it on purpose. The two earlier
+architecture failures are fixed: the tenant-directory pool provider moved into `tenancy/infrastructure/`, and
+`tenant_directory` is listed as a tenancy table. `npm test`: 314 passed. HR approval chains parked as Q16; second module waits on Q3.

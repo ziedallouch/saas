@@ -1,5 +1,4 @@
 import { Global, Logger, Module } from '@nestjs/common';
-import { Pool } from 'pg';
 import { ACCESS_API, type AccessApi, COMMERCE_API, TENANCY_API } from '@erp/contracts';
 import { CACHE_BUSTER, type CacheBuster } from '../../shared/cache-buster';
 import { TENANT_TX, type TenantTx } from '../../shared/tenant-tx';
@@ -13,9 +12,8 @@ import { STAFF, staff } from './application/staff';
 import { TENANT_DIRECTORY, TENANT_DIRECTORY_REPOSITORY, tenantDirectory } from './application/tenant-directory';
 import { TENANTS, tenants } from './application/tenants';
 import { KeycloakAdmin } from './infrastructure/keycloak-admin';
-import { DrizzleTenantDirectory } from './infrastructure/tenant-directory.drizzle';
+import { tenantDirectoryRepositoryProvider } from './infrastructure/tenant-directory.drizzle';
 import { DrizzleTenantRepository } from './infrastructure/tenant.repository.drizzle';
-import { dbOfPool } from '../../shared/infrastructure/db';
 import { ExportController } from './presentation/export.controller';
 import { StaffController } from './presentation/staff.controller';
 import { TenantController } from './presentation/tenant.controller';
@@ -52,7 +50,7 @@ function env(name: string): string {
         tenantUsers(tx, repo, idp, access, cache, new Logger('TenantUsers')),
       inject: [TENANT_TX, TENANT_REPOSITORY, IDENTITY_PROVIDER, ACCESS_API, CACHE_BUSTER],
     },
-    { provide: TENANT_DIRECTORY_REPOSITORY, useFactory: (pool: Pool) => new DrizzleTenantDirectory(dbOfPool(pool)), inject: [Pool] },
+    tenantDirectoryRepositoryProvider,
     { provide: TENANT_DIRECTORY, useFactory: tenantDirectory, inject: [TENANT_DIRECTORY_REPOSITORY] },
     { provide: STAFF, useFactory: staff, inject: [IDENTITY_PROVIDER] },
     { provide: TENANCY_API, useFactory: tenancyApi, inject: [TENANT_REPOSITORY] },

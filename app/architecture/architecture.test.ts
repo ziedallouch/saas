@@ -23,7 +23,7 @@ async function cruise(paths: string[]) {
 
 // Spec §4: the only module allowed to define each table in schema `platform`.
 const OWNERS: Record<string, string[]> = {
-  tenancy: ['tenant', 'tenant_user', 'admin_access_log', 'retained_record'],
+  tenancy: ['tenant', 'tenant_user', 'admin_access_log', 'retained_record', 'tenant_directory'],
   catalog: ['module', 'feature', 'feature_prerequisite', 'permission', 'navigation_item', 'system_role'],
   commerce: ['pack', 'pack_version', 'pack_feature', 'pack_change_audit', 'subscription', 'subscription_change'],
   access: ['role', 'role_permission', 'user_role', 'security_event'],
@@ -60,6 +60,34 @@ function tableOwnershipViolations(base = APP, schemaOwners = SCHEMA_OWNERS): str
   return out;
 }
 
+/**
+ * MODULE_CONTRACT §3-§4, for every module that ships a manifest (an ERP module, not the platform):
+ * each controller is gated at class level by `@RequireFeature` naming one of its own manifest's features, and
+ * data is reached only through the tenant transaction (`dbOf(tx)`): no `pg` import, no pool of its own.
+ */
+function moduleContractViolations(base = APP): string[] {
+  const dir = join(base, 'services/platform-core/src/modules');
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const mod of readdirSync(dir)) {
+    const manifest = join(dir, mod, 'manifest.json');
+    if (!existsSync(manifest)) continue;
+    const features = new Set((JSON.parse(readFileSync(manifest, 'utf8')).features as { code: string }[]).map((f) => f.code));
+    for (const file of tsFiles(join(dir, mod))) {
+      if (file.endsWith('.test.ts')) continue;
+      const src = readFileSync(file, 'utf8');
+      const at = file.slice(dir.length + 1).replace(/\\/g, '/');
+      if (/from\s+['"]pg['"]|\bdbOfPool\b/.test(src)) out.push(`${at}: opens its own connection; use the tenant transaction`);
+      for (const [, decorators] of src.matchAll(/@Controller\([^)]*\)((?:\s*@\w+\([^)]*\))*)\s*export class/g)) {
+        const feature = /@RequireFeature\(\s*['"]([^'"]+)['"]/.exec(decorators)?.[1];
+        if (!feature) out.push(`${at}: controller without a class-level @RequireFeature`);
+        else if (!features.has(feature)) out.push(`${at}: @RequireFeature('${feature}') is not in ${mod}/manifest.json`);
+      }
+    }
+  }
+  return out;
+}
+
 /** [rule, fixture folder, text one violation must contain: pins the branch the fixture exists for]. */
 const FIXTURES: [string, string, string][] = [
   ...DEP_RULES.map((rule): [string, string, string] => [rule, rule, '']),
@@ -72,6 +100,9 @@ const FIXTURES: [string, string, string][] = [
   ['table-ownership', 'table-ownership-double-quote', 'platform.tenant: defined by access, which does not own it'],
   ['table-ownership', 'table-ownership-pgtable', 'public.employee: defined by hr, which does not own it'],
   ['table-ownership', 'table-ownership-schema', 'hr.role: defined by hr, which does not own it'],
+  ['module-contract', 'module-contract-no-feature', 'controller without a class-level @RequireFeature'],
+  ['module-contract', 'module-contract-foreign-feature', "@RequireFeature('crm.lead') is not in x/manifest.json"],
+  ['module-contract', 'module-contract-pool', 'opens its own connection'],
 ];
 
 async function violations(rule: string, fixture: string): Promise<unknown[]> {
@@ -79,6 +110,7 @@ async function violations(rule: string, fixture: string): Promise<unknown[]> {
   if (rule === 'no-sql') return scanForSql([fixture], []);
   // No schema owners: the fixtures must break the rule whichever modules the app registers.
   if (rule === 'table-ownership') return tableOwnershipViolations(join(APP, fixture), {});
+  if (rule === 'module-contract') return moduleContractViolations(join(APP, fixture));
   return (await cruise([fixture])).filter((v) => v.rule === rule);
 }
 
@@ -87,6 +119,8 @@ describe('architecture', () => {
   it('no raw SQL outside the allowlist', () => expect(scanForSql(['services', 'packages', 'scripts'], [...ALLOW, ...LEGACY])).toEqual([]));
   it('the legacy list is empty', () => expect(LEGACY).toEqual([]));
   it('each table is defined once, by its owner', () => expect(tableOwnershipViolations()).toEqual([]));
+  it('module controllers are feature-gated and module data goes through the tenant transaction', () =>
+    expect(moduleContractViolations()).toEqual([]));
   it('a table in a module\'s own schema is not taken for the platform table of the same name', () =>
     expect(tableOwnershipViolations(join(APP, 'architecture/fixtures/table-ownership-schema'), { hr: 'hr' })).toEqual([]));
   it.each(FIXTURES)('rule %s fires on fixture %s', async (rule, dir, mark) => {

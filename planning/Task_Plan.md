@@ -298,13 +298,18 @@ any of it onto a live system is significantly harder.
     - [x] Step 2 planning (built 2026-12-06; browser check pending, add `hr.planning` to a pack): feature `hr.planning`, weekly patterns + day overrides, `department.manager_id`,
           week confirmation per department (manager covers the subtree), lock + manager override
     - [x] Step 3 report (built and browser-checked 2026-12-06): tenant holidays; planned vs worked, lateness, overtime, absence (computed on read)
-- [ ] Implement HR **relationship-based checks** — approval chains and self-access
+- [?] Implement HR **relationship-based checks** — approval chains and self-access
       exceptions derived from org structure, NOT expressible as roles
+      — self-access, direct manager (leave, attendance) and department manager over the subtree (planning)
+      are built; multi-level chains and the stand-in for an absent manager wait on Q16
 - [ ] **Payroll deferred** — most locale-specific, largest scope risk for MVP
-- [ ] Build the **second module** immediately after — this is what proves the plugin
-      contract, entitlement checks and pack model actually generalise
-- [ ] Ensure modules respect tenant isolation and entitlement checks
-- [ ] Ensure every module's data access goes through the tenant resolution layer
+- [?] Build the **second module** immediately after — this is what proves the plugin
+      contract, entitlement checks and pack model actually generalise — waits on Q3 (which module)
+- [x] Ensure modules respect tenant isolation and entitlement checks
+- [x] Ensure every module's data access goes through the tenant resolution layer
+      — `architecture.test.ts` "module contract": every controller of a module with a manifest carries a class-level
+      `@RequireFeature` naming its own feature; no `pg` import or `dbOfPool` in module code (tenant transaction only).
+      RLS forced on every `tenant_id` table was already checked by the isolation suite
 
 ## Phase 7 — Portals (Frontend) (3–4 weeks)
 

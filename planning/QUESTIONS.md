@@ -330,3 +330,31 @@ it is a day's work: generate on the `suspended → soft_deleted` transition, out
 request, then email once Keycloak is up.
 
 Your answer: ...
+
+---
+
+## Q16 — HR approval chains: how many levels, and who stands in?
+
+**2026-12-06 · Phase 6 · parks "Implement HR relationship-based checks — approval chains".**
+
+The relationship checks that need no decision are built:
+
+- **Self-access**: everyone reads their own record, leave and attendance without a permission.
+- **Direct manager** (`employee.manager_id`) decides leave and corrects attendance for their reports.
+- **Department manager** (`department.manager_id`) confirms and overrides planning over the whole subtree.
+- Nobody decides their own request, even with `hr.leave.approve`.
+
+What remains is the *chain*, which is a policy choice:
+
+1. **Levels.** One approver (today), or manager then manager's manager, or a count per leave type
+   (e.g. unpaid leave needs two)?
+2. **Absent manager.** When the direct manager is missing, on leave or has left: does the next one up
+   decide, or only someone holding `hr.leave.approve` (today)?
+3. **Order.** Sequential (level 2 sees it only after level 1 approves) or any one of the chain?
+
+**My recommendation:** keep one level and add one rule: when the employee has no active direct
+manager, the manager of the employee's department (then of each parent department) decides. That is
+derived from the org tree, needs no new table, and covers the common "manager left" case. Multi-level
+sequential approval only when a customer asks, as a per-leave-type setting.
+
+Your answer: ...
