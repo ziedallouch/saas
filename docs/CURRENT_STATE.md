@@ -2,10 +2,10 @@
 
 ## Start here — next session (2026-12-06)
 
-- **Branch:** everything is on `main` (the `hr-module` work was merged; the branch is gone). Last commit
-  `a18a831`. A git worktree under `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the
-  main checkout.
-- **Next task:** attendance steps 1–2 (in `main`) and step 3 (holidays + time report, on `claude/hr-attendance-task-84247a`) are built and checked in the browser (`catalog:sync` now also brings existing tenants' system roles up to the templates); `hr.planning` must be added to a pack (new pack version) before tenants see planning, holidays or the report. Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
+- **Branch:** everything is on `main`, pushed to `origin/main` (last commit `e25277e`). A git worktree under
+  `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the main checkout; the
+  `hr-attendance-task-84247a` worktree and its branch were removed once merged.
+- **Next task:** attendance steps 1–3 (presence, planning, holidays + time report) are on `main` and checked in the browser (`catalog:sync` now also brings existing tenants' system roles up to the templates); `hr.planning` must be added to a pack (new pack version) before tenants see planning, holidays or the report. Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
   Smaller follow-ups are listed under Phase 7 (grantable-permissions endpoint, tenant-user polish).
 - **Run locally:** Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` up; `app/dev/.env` present
   (gitignored; copy it into a new worktree or user and staff creation answer 503). Then `cd app && npm run migrate`
@@ -621,6 +621,18 @@ lives only in `portals/shared/api/api-message.ts` and adds plain sentences for `
 (the subscription portal gets them too). New architecture rule `mirror-write`. `npm test` 320 passed with
 `--maxWorkers=2`; with default parallelism a few unrelated e2e tests hit vitest's 5 s timeout on this machine (different
 ones each run). Both portals build; nothing browser-checked.
+
+**Update 2026-12-06 (employee ↔ login link):** the employee dialog asked for the login's Keycloak id, which HR could not
+find (`GET /users` is tenant-admin only and shows no id). Now: `GET /hr/logins` (`hr.employee.write`, 403 under self scope)
+lists the tenant's sign-in accounts through `TenancyApi.logins`, and the dialog's "User account" field is a searchable
+dropdown; a login already linked to another visible employee is greyed out with that employee's name. A link must name one
+of the tenant's logins: create and update answer 400 "login not found" otherwise (`TenancyApi.hasLogin`; no FK can cross
+into `platform.tenant_user` from the hr schema). One login per employee was already enforced by `UNIQUE (tenant_id,
+user_id)` → 409 "this login is already linked to another employee"; a rehire must unlink the old record first. HR e2e tests
+now link real logins through `insertLogin` in `@erp/testing` (SQL is allowed only there and in test files). Tests: HR e2e,
+architecture and module tests, 64 passed; `ng build main` passes; checked in the browser with acme-admin (list, search,
+existing link shown, greyed-out taken login, 409 toast). Known limit: a department-scoped writer may not see a login greyed
+out when its employee is outside their scope; the save still answers 409. Commit `49bbacb`.
 
 **Browser check 2026-12-06:** as acme-admin the Roles dialog lists every active permission (`GET /roles/permissions` 200),
 scope chips read "Whole tenant / Self / Department", and a failed `/users` load shows the banner without "No users yet".
