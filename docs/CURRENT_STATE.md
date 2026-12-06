@@ -621,3 +621,9 @@ lives only in `portals/shared/api/api-message.ts` and adds plain sentences for `
 (the subscription portal gets them too). New architecture rule `mirror-write`. `npm test` 320 passed with
 `--maxWorkers=2`; with default parallelism a few unrelated e2e tests hit vitest's 5 s timeout on this machine (different
 ones each run). Both portals build; nothing browser-checked.
+
+**Browser check 2026-12-06:** as acme-admin the Roles dialog lists every active permission (`GET /roles/permissions` 200),
+scope chips read "Whole tenant / Self / Department", and a failed `/users` load shows the banner without "No users yet".
+As acme-user, `/admin/users` and `/admin/roles` land on Access denied, and Home still works. Two loose ends: the Roles
+dialog also lists permissions of the e2e tests' throwaway modules (`m0…`) left in the dev database, and Access denied
+says "cannot use this application", which is wrong for a tenant user who only lacks tenant-admin.
