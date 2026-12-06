@@ -1,4 +1,5 @@
-export interface Department { id: string; name: string; parentId: string | null }
+/** managerId: confirms and overrides planning for this department and those below it. */
+export interface Department { id: string; name: string; parentId: string | null; managerId: string | null }
 export type EmployeeStatus = 'active' | 'left';
 export interface Employee {
     id: string; userId: string | null; firstName: string; lastName: string; email: string; jobTitle: string | null;
@@ -42,3 +43,15 @@ export interface AttendanceEntry {
     updatedBy: string | null; updatedAt: string | null;
 }
 export type AttendanceView = 'mine' | 'team';
+
+/** Local wall time 'HH:MM'; an end not after its start runs into the next day. */
+export interface TimeRange { start: string; end: string }
+export interface WorkPattern { id: string; name: string; week: TimeRange[][] }
+export type DaySource = 'none' | 'pattern' | 'override' | 'confirmed';
+export interface PlannedDay { date: string; ranges: TimeRange[]; minutes: number; source: DaySource; note: string | null; confirmed: boolean }
+export interface PlanRow {
+    employeeId: string; name: string; departmentId: string; days: PlannedDay[];
+    canEdit: boolean; canOverrideConfirmed: boolean; canConfirm: boolean;
+}
+export interface PatternAssignment { id: string; employeeId: string; patternId: string | null; patternName: string | null; startDate: string }
+export interface WeekResult { done: string[]; skipped: { name: string; reason: string }[] }

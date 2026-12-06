@@ -14,10 +14,11 @@ import type { EmployeeChanges, HrRepository, NewEmployee } from './hr.repository
 
 export interface Departments {
   list(ctx: ErpContext): Promise<Department[]>;
-  create(ctx: ErpContext, d: { name: string; parentId: string | null }): Promise<Department>;
-  update(ctx: ErpContext, id: string, d: { name?: string; parentId?: string | null }): Promise<Department>;
+  create(ctx: ErpContext, d: DepartmentFields): Promise<Department>;
+  update(ctx: ErpContext, id: string, d: Partial<DepartmentFields>): Promise<Department>;
   remove(ctx: ErpContext, id: string): Promise<void>;
 }
+export type DepartmentFields = { name: string; parentId: string | null; managerId?: string | null };
 export const DEPARTMENTS = Symbol('DEPARTMENTS');
 
 export interface Employees {
@@ -36,6 +37,17 @@ const SELF_LOCKED = ['departmentId', 'userId', 'status', 'managerId'] as const;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const notFound = (what: string) => apiError(404, 'NOT_FOUND', `${what} not found`);
 export const outOfScope = (permission: string) => apiError(403, 'PERMISSION_DENIED', `the result would be outside your ${permission} scope`);
+
+/**
+ * The caller's active employee id (`self`), and their own record whatever its status (`own`): someone who left is
+ * still "own", so they cannot act on their own records through a scope.
+ */
+export async function callerIds(hr: HrRepository, tx: TxHandle, ctx: ErpContext) {
+  if (!UUID.test(ctx.subject.userId)) return { self: null, own: null };
+  const self = (await hr.whoIs(tx, ctx.subject.userId))?.employeeId ?? null;
+  return { self, own: self ?? (await hr.employeeByUser(tx, ctx.subject.userId))?.id ?? null };
+}
+export type CallerIds = Awaited<ReturnType<typeof callerIds>>;
 
 /** Runs a tenant transaction; a domain refusal leaves as 409 or 400 with the rule's message. */
 export const runner = (tenantTx: TenantTx) => <T>(ctx: ErpContext, fn: (tx: TxHandle) => Promise<T>): Promise<T> =>
@@ -73,16 +85,29 @@ export function departments(tenantTx: TenantTx, repo: HrRepository): Departments
     }
   };
 
+  /**
+   * The manager confirms and overrides planning over the whole subtree, so naming one needs tenant scope
+   * (a department-scoped writer could otherwise make themselves the head of their own scope).
+   */
+  const setManager = async (tx: TxHandle, ctx: ErpContext, id: string, managerId: string | null | undefined) => {
+    if (managerId === undefined) return;
+    if (ctx.tenant?.scopes['hr.department.write'] !== 'tenant') throw apiError(403, 'PERMISSION_DENIED', 'naming a department manager needs tenant scope on hr.department.write');
+    await repo.setDepartmentManager(tx, id, managerId);
+  };
+
   return {
     list: (ctx) => run(ctx, (tx) => repo.departments(tx, read(ctx))),
 
-    create: (ctx, d) => run(ctx, async (tx) => {
+    create: (ctx, { managerId, ...d }) => run(ctx, async (tx) => {
       await assertParent(tx, ctx, d.parentId);
-      return stillWritable(tx, ctx, await repo.insertDepartment(tx, d));
+      const id = await repo.insertDepartment(tx, d);
+      await setManager(tx, ctx, id, managerId ?? undefined);
+      return stillWritable(tx, ctx, id);
     }),
 
-    update: (ctx, id, d) => run(ctx, async (tx) => {
+    update: (ctx, id, { managerId, ...d }) => run(ctx, async (tx) => {
       await writable(tx, ctx, id);
+      await setManager(tx, ctx, id, managerId);
       await assertParent(tx, ctx, d.parentId);
       if (d.parentId) assertAcyclic(id, d.parentId, await repo.lockDepartmentTree(tx), 'the department');
       await repo.updateDepartment(tx, id, d);

@@ -1,0 +1,47 @@
+<p-toolbar styleClass="mb-4">
+    <ng-template #start>
+        <p-select [options]="departments()" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event)" optionLabel="path" optionValue="id"
+            [filter]="true" filterBy="path" placeholder="Department" appendTo="body" class="mr-2 min-w-64" ariaLabel="Department" />
+        <p-button icon="pi pi-chevron-left" [text]="true" (onClick)="shiftWeek.emit(-7)" ariaLabel="Previous week" />
+        <span class="mx-2 font-semibold">Week of {{ days()[0] }}</span>
+        <p-button icon="pi pi-chevron-right" [text]="true" (onClick)="shiftWeek.emit(7)" ariaLabel="Next week" />
+    </ng-template>
+    <ng-template #end>
+        @if (canManagePatterns()) {
+            <p-button label="Patterns" icon="pi pi-cog" severity="secondary" [outlined]="true" class="mr-2" (onClick)="managePatterns.emit()" />
+        }
+        @if (canReopen()) {
+            <p-button label="Reopen week" icon="pi pi-lock-open" severity="secondary" class="mr-2" [disabled]="busy()" (onClick)="week.emit('reopen')" />
+        }
+        @if (canConfirm()) {
+            <p-button label="Confirm week" icon="pi pi-check" severity="success" [disabled]="busy()" (onClick)="week.emit('confirm')" />
+        }
+    </ng-template>
+</p-toolbar>
+
+<div class="overflow-x-auto">
+    <table class="w-full border-separate border-spacing-1" style="min-width: 60rem">
+        <thead>
+            <tr>
+                <th class="text-left p-2">Employee</th>
+                @for (d of days(); track $index) { <th class="text-left p-2 font-semibold">{{ d }}</th> }
+                <th class="text-right p-2">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (r of rows(); track r.employeeId) {
+                <tr>
+                    <td class="p-2 align-top">
+                        <button type="button" class="text-primary font-medium cursor-pointer hover:underline" (click)="openEmployee.emit(r)">{{ r.name }}</button>
+                    </td>
+                    @for (d of r.days; track d.date) {
+                        <td class="align-top"><app-planning-day-cell [day]="d" [editable]="editable(r, d)" (pick)="pickDay.emit({ row: r, day: $event })" /></td>
+                    }
+                    <td class="p-2 text-right align-top font-semibold">{{ total(r) }}</td>
+                </tr>
+            } @empty {
+                <tr><td colspan="9" class="p-4">{{ loading() ? 'Loading…' : 'Nobody in this department whose planning you can see.' }}</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

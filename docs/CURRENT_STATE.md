@@ -5,7 +5,7 @@
 - **Branch:** everything is on `main` (the `hr-module` work was merged; the branch is gone). Last commit
   `a18a831`. A git worktree under `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the
   main checkout.
-- **Next task:** `hr.attendance` step 1 (presence) is built on `claude/hr-attendance-task-84247a`, not yet checked in the browser or merged; then step 2 (planning). Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
+- **Next task:** attendance step 1 (presence, merged in `main`) and step 2 (planning, on `claude/hr-attendance-task-84247a`) are built but not checked in the browser; `hr.planning` must be added to a pack (new pack version) before tenants see it. Then step 3 (holidays + report). Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
   Smaller follow-ups are listed under Phase 7 (grantable-permissions endpoint, tenant-user polish).
 - **Run locally:** Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` up; `app/dev/.env` present
   (gitignored; copy it into a new worktree or user and staff creation answer 503). Then `cd app && npm run migrate`
@@ -518,6 +518,23 @@ settings dialog) and a Time zone field in the employee dialog. Location is asked
 silently when the browser already allows it. Tests: domain + `src/hr/attendance.e2e.test.ts`; `ng build main` passes.
 **Not checked in the browser** (needs the owner's sign-in). Pre-existing failures, not from this work:
 `architecture.test.ts` → `tenancy.module.ts` imports `pg`, and `platform.tenant_directory` defined by tenancy.
+
+**Update 2026-12-06 (HR planning, step 2 of 3):** feature `hr.planning` (`.read`, `.write`, `.approve`; HR Manager all, HR
+Employee read). Migration `hr/0004_planning.sql`: `hr.department_manager` (its own table: a `department.manager_id` FK would
+close an FK cycle with `employee.department_id`, which `tenantTables` — export, hard delete — refuses), `hr.work_pattern`
+(company-wide, `week` = 7 jsonb range lists Monday first), `hr.pattern_assignment` (pattern from a start date),
+`hr.planning_override` (one day), `hr.planning_week` (a confirmed week = a **snapshot** of the 7 days + zone, per employee),
+`hr.planning_log` (confirm / reopen / override; no UPDATE/DELETE for erp_app). Ranges are local 'HH:MM'; an end not after
+its start runs into the next day. Rules: the manager of a department **heads** it and every department below (no permission
+needed); nobody plans, confirms or reopens their own planning (a manager's own is confirmed one level up); a confirmed week is
+locked, only a head overrides a day in it (logged), others reopen first; pattern and assignment changes never reach a
+confirmed week. Naming a department manager needs tenant scope on `hr.department.write`. Routes `/hr/planning`: `patterns`
+(write: tenant scope on `hr.planning.write`), `GET ?from&to&departmentId|employeeId` (≤ 62 days), `assignments`, `PUT days`,
+`POST weeks/confirm|reopen` (per member; the rest are reported as skipped). shortcut: the head's subtree is computed from the
+whole department tree in TypeScript. Portal: `pages/hr/planning/` (department week grid with Confirm / Reopen, click a name
+for that employee's month, day dialog, pattern assignment, patterns dialog) and a Manager field in the department dialog.
+Tests: `domain/planning.test.ts`, `src/hr/planning.e2e.test.ts`; 0004 applied and manifest synced locally. Not checked in the
+browser; `hr.planning` is in no pack yet.
 
 **Update 2026-12-01 (tenant users and access, branch `hr-module`):** design
 `docs/superpowers/specs/2026-12-01-tenant-users-design.md`, plan `docs/superpowers/plans/2026-12-01-tenant-users.md`.

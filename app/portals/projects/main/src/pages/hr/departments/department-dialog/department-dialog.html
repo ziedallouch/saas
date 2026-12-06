@@ -13,6 +13,13 @@
                 <p-select [(ngModel)]="form.parentId" inputId="dep-parent" [options]="parents" optionLabel="path" optionValue="id"
                     [showClear]="true" [filter]="true" filterBy="path" placeholder="None (top level)" appendTo="body" fluid />
             </div>
+            @if (people().length) {
+                <div>
+                    <label for="dep-manager" class="block font-bold mb-3">Manager <span class="font-normal text-muted-color text-sm">(confirms the planning of this department and those below)</span></label>
+                    <p-select [(ngModel)]="form.managerId" inputId="dep-manager" [options]="people()" optionLabel="name" optionValue="id"
+                        [showClear]="true" [filter]="true" filterBy="name" placeholder="None" appendTo="body" fluid />
+                </div>
+            }
         </div>
     </ng-template>
     <ng-template #footer>

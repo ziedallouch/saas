@@ -7,7 +7,7 @@ import {
 } from '../domain/attendance';
 import { assertEmployed, HrConflict } from '../domain/hr';
 import type { AttendanceRepository, AttendanceRow } from './attendance.repository';
-import { notFound, runner, UUID } from './hr';
+import { type CallerIds, callerIds, notFound, runner, UUID } from './hr';
 import type { HrRepository } from './hr.repository';
 
 // HR slice 3, step 1 (feature hr.attendance): presence. An employee punches only for themselves, at the
@@ -36,13 +36,8 @@ const denied = (message: string) => apiError(403, 'PERMISSION_DENIED', message);
 
 export function attendance(tenantTx: TenantTx, hr: HrRepository, repo: AttendanceRepository): Attendance {
   const run = runner(tenantTx);
-  /** The caller's active employee id, and their own record whatever its status (someone who left is still "own"). */
-  const who = async (tx: TxHandle, ctx: ErpContext) => {
-    if (!UUID.test(ctx.subject.userId)) return { self: null, own: null };
-    const self = (await hr.whoIs(tx, ctx.subject.userId))?.employeeId ?? null;
-    return { self, own: self ?? (await hr.employeeByUser(tx, ctx.subject.userId))?.id ?? null };
-  };
-  type Who = Awaited<ReturnType<typeof who>>;
+  const who = (tx: TxHandle, ctx: ErpContext) => callerIds(hr, tx, ctx);
+  type Who = CallerIds;
   const isOwn = (employeeId: string, w: Who) => employeeId === w.self || employeeId === w.own;
 
   const view = (r: AttendanceRow, w: Who): AttendanceView => {

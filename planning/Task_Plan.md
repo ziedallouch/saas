@@ -295,7 +295,7 @@ any of it onto a live system is significantly harder.
     - [x] Step 1 presence (built 2026-12-06; browser check pending): `hr/0003_attendance.sql` — `hr.settings` (default timezone, require_location),
           employee timezone, clock in/out with timezone + work-date snapshot, IP (gateway) and location,
           corrections by direct manager / `hr.attendance.manage`, portal Attendance page
-    - [ ] Step 2 planning: feature `hr.planning`, weekly patterns + day overrides, `department.manager_id`,
+    - [x] Step 2 planning (built 2026-12-06; browser check pending, add `hr.planning` to a pack): feature `hr.planning`, weekly patterns + day overrides, `department.manager_id`,
           week confirmation per department (manager covers the subtree), lock + manager override
     - [ ] Step 3 report: tenant holidays; planned vs worked, lateness, overtime, absence (computed on read)
 - [ ] Implement HR **relationship-based checks** — approval chains and self-access

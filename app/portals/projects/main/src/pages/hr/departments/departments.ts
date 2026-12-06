@@ -26,6 +26,7 @@ export class Departments implements OnInit {
 
     departments = signal<Department[]>([]);
     counts = signal<Map<string, number>>(new Map());
+    people = signal<{ id: string; name: string }[]>([]);
     rows = computed<DepartmentRow[]>(() => {
         const byId = new Map(this.departments().map((d) => [d.id, d]));
         const path = (d: Department) => {
@@ -93,6 +94,7 @@ export class Departments implements OnInit {
             const counts = new Map<string, number>();
             for (const e of employees) if (e.status === 'active') counts.set(e.departmentId, (counts.get(e.departmentId) ?? 0) + 1);
             this.counts.set(counts);
+            this.people.set(employees.filter((e) => e.status === 'active').map((e) => ({ id: e.id, name: `${e.firstName} ${e.lastName}` })));
         } catch (e) {
             this.error.set(apiMessage(e));
         } finally {

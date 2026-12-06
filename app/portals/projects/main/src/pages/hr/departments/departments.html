@@ -14,4 +14,4 @@
     <app-department-table [rows]="rows()" [loading]="loading()" [canWrite]="canWrite()" (edit)="dialog().open($event)" (remove)="confirmDelete($event)" />
 </div>
 
-<app-department-dialog [rows]="rows()" [busy]="busy()" (save)="save($event)" />
+<app-department-dialog [rows]="rows()" [people]="people()" [busy]="busy()" (save)="save($event)" />

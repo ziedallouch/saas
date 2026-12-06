@@ -6,7 +6,8 @@ export class HrConflict extends Error {}
 /** The values are inconsistent; the application answers 400 INVALID_REQUEST. */
 export class HrInvalid extends Error {}
 
-export interface Department { id: string; name: string; parentId: string | null; createdAt: Date }
+/** managerId: the employee who confirms and overrides planning for this department and those below it. */
+export interface Department { id: string; name: string; parentId: string | null; managerId: string | null; createdAt: Date }
 export type EmployeeStatus = 'active' | 'left';
 export interface Employee {
   id: string; userId: string | null; firstName: string; lastName: string; email: string; jobTitle: string | null;

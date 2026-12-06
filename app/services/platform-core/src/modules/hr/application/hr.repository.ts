@@ -14,6 +14,8 @@ export interface HrRepository {
   departments(tx: TxHandle, scope: { ctx: ErpContext; permission: string }, id?: string): Promise<Department[]>;
   insertDepartment(tx: TxHandle, d: { name: string; parentId: string | null }): Promise<string>;
   updateDepartment(tx: TxHandle, id: string, d: { name?: string; parentId?: string | null }): Promise<void>;
+  /** Sets or clears the department's manager; HrInvalid when the employee is not in the tenant. */
+  setDepartmentManager(tx: TxHandle, departmentId: string, employeeId: string | null): Promise<void>;
   /** HrConflict while it has employees or child departments. */
   deleteDepartment(tx: TxHandle, id: string): Promise<void>;
   /** Locks (FOR NO KEY UPDATE) every department of the tenant for this transaction: id → parent. */

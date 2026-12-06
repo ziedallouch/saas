@@ -2,7 +2,10 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
-import { AttendanceEntry, AttendanceSettings, Contract, ContractType, GeoLocation, Department, Employee, LeaveBalance, LeaveRequest, LeaveType } from './hr.models';
+import {
+    AttendanceEntry, AttendanceSettings, Contract, ContractType, Department, Employee, GeoLocation, LeaveBalance, LeaveRequest, LeaveType, PatternAssignment,
+    PlanRow, TimeRange, WeekResult, WorkPattern
+} from './hr.models';
 
 /** HR calls through the gateway. The backend enforces feature, permission and scope; the UI only hides what would be refused. */
 @Injectable({ providedIn: 'root' })
@@ -19,8 +22,8 @@ export class HrApi {
     can = (permission: string) => this.permissions().includes(permission);
 
     departments = () => firstValueFrom(this.http.get<Department[]>(`${this.url}/departments`));
-    createDepartment = (body: { name: string; parentId: string | null }) => firstValueFrom(this.http.post<Department>(`${this.url}/departments`, body));
-    updateDepartment = (id: string, body: Partial<{ name: string; parentId: string | null }>) => firstValueFrom(this.http.patch<Department>(`${this.url}/departments/${id}`, body));
+    createDepartment = (body: { name: string; parentId: string | null; managerId?: string | null }) => firstValueFrom(this.http.post<Department>(`${this.url}/departments`, body));
+    updateDepartment = (id: string, body: Partial<{ name: string; parentId: string | null; managerId: string | null }>) => firstValueFrom(this.http.patch<Department>(`${this.url}/departments/${id}`, body));
     deleteDepartment = (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/departments/${id}`));
 
     employees = () => firstValueFrom(this.http.get<Employee[]>(`${this.url}/employees`));
@@ -56,6 +59,23 @@ export class HrApi {
     correctAttendance = (id: string, body: { clockIn: string; clockOut: string; note: string | null }) =>
         firstValueFrom(this.http.patch<AttendanceEntry>(`${this.url}/attendance/entries/${id}`, body));
     deleteAttendance = (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/attendance/entries/${id}`));
+
+    patterns = () => firstValueFrom(this.http.get<WorkPattern[]>(`${this.url}/planning/patterns`));
+    createPattern = (body: { name: string; week: TimeRange[][] }) => firstValueFrom(this.http.post<WorkPattern>(`${this.url}/planning/patterns`, body));
+    updatePattern = (id: string, body: { name: string; week: TimeRange[][] }) => firstValueFrom(this.http.patch<WorkPattern>(`${this.url}/planning/patterns/${id}`, body));
+    deletePattern = (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/planning/patterns/${id}`));
+    /** One department's members, or one employee; at most 62 days. */
+    plan = (q: { from: string; to: string; departmentId?: string; employeeId?: string }) =>
+        firstValueFrom(this.http.get<PlanRow[]>(`${this.url}/planning`, { params: q }));
+    assignments = (employeeId: string) => firstValueFrom(this.http.get<PatternAssignment[]>(`${this.url}/planning/assignments`, { params: { employeeId } }));
+    assign = (body: { employeeId: string; patternId: string | null; startDate: string }) =>
+        firstValueFrom(this.http.put<PatternAssignment[]>(`${this.url}/planning/assignments`, body));
+    unassign = (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/planning/assignments/${id}`));
+    /** ranges null: back to the pattern. */
+    planDay = (body: { employeeId: string; date: string; ranges: TimeRange[] | null; note: string | null }) =>
+        firstValueFrom(this.http.put<PlanRow>(`${this.url}/planning/days`, body));
+    planWeek = (action: 'confirm' | 'reopen', body: { departmentId: string; weekStart: string }) =>
+        firstValueFrom(this.http.post<WeekResult>(`${this.url}/planning/weeks/${action}`, body));
 }
 
 /** The API's own message, as-is: 400/403/404/409 explain themselves. A missing feature gets a plain sentence. */

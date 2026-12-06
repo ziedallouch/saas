@@ -12,8 +12,8 @@ export const Name = z.string().trim().min(1).max(200);
 export const atLeastOne = (o: object) => Object.keys(o).length > 0;
 export const TimeZone = z.string().trim().min(1).max(64).refine(isTimeZone, 'unknown time zone (an IANA name such as Africa/Tunis)');
 
-const NewDepartment = z.object({ name: Name, parentId: Id.nullable().default(null) }).strict();
-const DepartmentChanges = z.object({ name: Name, parentId: Id.nullable() }).partial().strict().refine(atLeastOne, 'nothing to change');
+const NewDepartment = z.object({ name: Name, parentId: Id.nullable().default(null), managerId: Id.nullable().optional() }).strict();
+const DepartmentChanges = z.object({ name: Name, parentId: Id.nullable(), managerId: Id.nullable() }).partial().strict().refine(atLeastOne, 'nothing to change');
 
 const EmployeeFields = z.object({
   userId: Id.nullable(),

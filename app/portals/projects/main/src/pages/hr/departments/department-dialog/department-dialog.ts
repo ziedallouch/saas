@@ -6,7 +6,8 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { DepartmentRow } from '../../hr.models';
 
-export interface DepartmentForm { id?: string; name: string; parentId: string | null }
+/** managerId is sent only when it changed: naming a manager needs tenant scope, renaming does not. */
+export interface DepartmentForm { id?: string; name: string; parentId: string | null; managerId?: string | null }
 
 /** New or edit department. Emits the trimmed body; the page saves it and closes the dialog on success. */
 @Component({
@@ -18,16 +19,20 @@ export interface DepartmentForm { id?: string; name: string; parentId: string | 
 export class DepartmentDialog {
     private cdr = inject(ChangeDetectorRef);
     rows = input<DepartmentRow[]>([]);
+    /** Active employees who can be named manager; empty without hr.employee.read (the field is then hidden). */
+    people = input<{ id: string; name: string }[]>([]);
     busy = input(false);
     visible = model(false);
     save = output<DepartmentForm>();
 
     submitted = false;
-    form: DepartmentForm = { name: '', parentId: null };
+    form: DepartmentForm = { name: '', parentId: null, managerId: null };
+    private managerBefore: string | null = null;
     parents: DepartmentRow[] = [];
 
     open(d: DepartmentRow | null) {
-        this.form = d ? { id: d.id, name: d.name, parentId: d.parentId } : { name: '', parentId: null };
+        this.form = d ? { id: d.id, name: d.name, parentId: d.parentId, managerId: d.managerId } : { name: '', parentId: null, managerId: null };
+        this.managerBefore = d?.managerId ?? null;
         // A department cannot move under itself or its subtree; the backend refuses it too (409).
         this.parents = d ? this.rows().filter((r) => !this.inSubtree(r.id, d.id)) : this.rows();
         this.submitted = false;
@@ -39,7 +44,8 @@ export class DepartmentDialog {
         this.submitted = true;
         const name = this.form.name.trim();
         if (!name) return;
-        this.save.emit({ id: this.form.id, name, parentId: this.form.parentId ?? null });
+        const managerId = this.form.managerId ?? null;
+        this.save.emit({ id: this.form.id, name, parentId: this.form.parentId ?? null, ...(managerId !== this.managerBefore ? { managerId } : {}) });
     }
 
     private inSubtree(id: string, root: string) {

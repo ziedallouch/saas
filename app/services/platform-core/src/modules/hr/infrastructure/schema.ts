@@ -1,6 +1,6 @@
-import { boolean, date, inet, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, date, inet, jsonb, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
-// The hr tables (migrations/hr/0001–0003). Tenant-scoped: tenant_id on every row, FORCE ROW LEVEL
+// The hr tables (migrations/hr/0001–0004). Tenant-scoped: tenant_id on every row, FORCE ROW LEVEL
 // SECURITY, composite FKs (tenant_id, x_id). Migrations stay the only way to change them.
 const hr = pgSchema('hr');
 
@@ -94,4 +94,65 @@ export const attendanceEntry = hr.table('attendance_entry', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }),
+});
+
+// migrations/hr/0004 (feature hr.planning). Ranges are jsonb, validated by the domain (assertRanges).
+type Ranges = { start: string; end: string }[];
+
+export const departmentManager = hr.table('department_manager', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  departmentId: uuid('department_id').notNull(),
+  employeeId: uuid('employee_id').notNull(),
+});
+
+export const workPattern = hr.table('work_pattern', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  name: text('name').notNull(),
+  week: jsonb('week').$type<Ranges[]>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const patternAssignment = hr.table('pattern_assignment', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  employeeId: uuid('employee_id').notNull(),
+  patternId: uuid('pattern_id'),
+  startDate: date('start_date').notNull(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const planningOverride = hr.table('planning_override', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  employeeId: uuid('employee_id').notNull(),
+  day: date('day').notNull(),
+  ranges: jsonb('ranges').$type<Ranges>().notNull(),
+  note: text('note'),
+  updatedBy: uuid('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const planningWeek = hr.table('planning_week', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  employeeId: uuid('employee_id').notNull(),
+  weekStart: date('week_start').notNull(),
+  days: jsonb('days').$type<Ranges[]>().notNull(),
+  timezone: text('timezone').notNull(),
+  confirmedBy: uuid('confirmed_by').notNull(),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const planningLog = hr.table('planning_log', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  employeeId: uuid('employee_id').notNull(),
+  weekStart: date('week_start').notNull(),
+  action: text('action', { enum: ['confirm', 'reopen', 'override'] }).notNull(),
+  day: date('day'),
+  byUser: uuid('by_user').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 });

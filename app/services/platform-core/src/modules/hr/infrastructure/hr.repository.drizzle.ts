@@ -4,7 +4,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { dbOf } from '../../../shared/infrastructure/db';
 import type { HrRepository } from '../application/hr.repository';
 import { HrConflict, HrInvalid } from '../domain/hr';
-import { contract, department, employee } from './schema';
+import { contract, department, departmentManager, employee } from './schema';
 
 // Every call runs on the caller's tenant transaction (TenantTx), so RLS decides which tenant;
 // scopeFilter narrows to the rows the permission's scope reaches. New rows take tenant_id from the SET LOCAL.
@@ -21,6 +21,7 @@ const REFERENCE: Record<string, string> = {
   department_tenant_id_parent_id_fkey: 'parent department not found',
   employee_tenant_id_department_id_fkey: 'department not found',
   employee_tenant_id_manager_id_fkey: 'manager not found',
+  department_manager_tenant_id_employee_id_fkey: 'department manager not found',
 };
 
 /** Unique and FK violations as domain errors; the composite FKs also make another tenant's id "not found". */
@@ -31,7 +32,7 @@ const mapped = <T>(q: Promise<T>): Promise<T> => q.catch((e: { code?: string; co
   throw e;
 });
 
-const departmentCols = { id: department.id, name: department.name, parentId: department.parentId, createdAt: department.createdAt };
+const departmentCols = { id: department.id, name: department.name, parentId: department.parentId, managerId: sql<string | null>`${departmentManager.employeeId}`, createdAt: department.createdAt };
 const employeeCols = {
   id: employee.id, userId: employee.userId, firstName: employee.firstName, lastName: employee.lastName, email: employee.email,
   jobTitle: employee.jobTitle, departmentId: employee.departmentId, managerId: employee.managerId, hireDate: employee.hireDate,
@@ -45,6 +46,7 @@ const isEmpty = (o: object) => Object.values(o).every((v) => v === undefined);
 export class DrizzleHrRepository implements HrRepository {
   departments: HrRepository['departments'] = (tx, { ctx, permission }, id) =>
     dbOf(tx).select(departmentCols).from(department)
+      .leftJoin(departmentManager, eq(departmentManager.departmentId, department.id))
       .where(and(id ? eq(department.id, id) : undefined, scopeFilter(ctx, permission, departmentTarget)))
       .orderBy(asc(department.name), asc(department.id));
 
@@ -55,6 +57,11 @@ export class DrizzleHrRepository implements HrRepository {
 
   async updateDepartment(tx: TxHandle, id: string, d: { name?: string; parentId?: string | null }) {
     if (!isEmpty(d)) await mapped(dbOf(tx).update(department).set(d).where(eq(department.id, id)));
+  }
+
+  async setDepartmentManager(tx: TxHandle, departmentId: string, employeeId: string | null) {
+    await dbOf(tx).delete(departmentManager).where(eq(departmentManager.departmentId, departmentId));
+    if (employeeId) await mapped(dbOf(tx).insert(departmentManager).values({ tenantId: currentTenant, departmentId, employeeId }));
   }
 
   async deleteDepartment(tx: TxHandle, id: string) {
