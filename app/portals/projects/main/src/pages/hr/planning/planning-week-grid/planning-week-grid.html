@@ -9,6 +9,7 @@
     <ng-template #end>
         @if (canManagePatterns()) {
             <p-button label="Patterns" icon="pi pi-cog" severity="secondary" [outlined]="true" class="mr-2" (onClick)="managePatterns.emit()" />
+            <p-button label="Holidays" icon="pi pi-calendar" severity="secondary" [outlined]="true" class="mr-2" (onClick)="manageHolidays.emit()" />
         }
         @if (canReopen()) {
             <p-button label="Reopen week" icon="pi pi-lock-open" severity="secondary" class="mr-2" [disabled]="busy()" (onClick)="week.emit('reopen')" />

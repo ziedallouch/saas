@@ -20,8 +20,8 @@ describe('attendance rules', () => {
   it('zones: IANA names only; the employee zone wins over the tenant default', () => {
     expect(isTimeZone('Africa/Tunis')).toBe(true);
     expect(isTimeZone('Mars/Olympus')).toBe(false);
-    expect(effectiveZone(null, { timezone: 'Africa/Tunis', requireLocation: false })).toBe('Africa/Tunis');
-    expect(effectiveZone('Europe/Paris', { timezone: 'Africa/Tunis', requireLocation: false })).toBe('Europe/Paris');
+    expect(effectiveZone(null, { timezone: 'Africa/Tunis', requireLocation: false, lateGraceMinutes: 5 })).toBe('Africa/Tunis');
+    expect(effectiveZone('Europe/Paris', { timezone: 'Africa/Tunis', requireLocation: false, lateGraceMinutes: 5 })).toBe('Europe/Paris');
   });
 
   it('shifts: ordered, at most 24 h, never in the future', () => {
@@ -33,8 +33,8 @@ describe('attendance rules', () => {
   });
 
   it('location is refused only when the tenant requires it', () => {
-    expect(() => assertLocation(null, { timezone: 'UTC', requireLocation: false })).not.toThrow();
-    expect(() => assertLocation(null, { timezone: 'UTC', requireLocation: true })).toThrow(/location/);
-    expect(() => assertLocation({ latitude: 36.8, longitude: 10.2, accuracy: 20 }, { timezone: 'UTC', requireLocation: true })).not.toThrow();
+    expect(() => assertLocation(null, { timezone: 'UTC', requireLocation: false, lateGraceMinutes: 5 })).not.toThrow();
+    expect(() => assertLocation(null, { timezone: 'UTC', requireLocation: true, lateGraceMinutes: 5 })).toThrow(/location/);
+    expect(() => assertLocation({ latitude: 36.8, longitude: 10.2, accuracy: 20 }, { timezone: 'UTC', requireLocation: true, lateGraceMinutes: 5 })).not.toThrow();
   });
 });

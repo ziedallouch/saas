@@ -3,8 +3,8 @@ import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
 import {
-    AttendanceEntry, AttendanceSettings, Contract, ContractType, Department, Employee, GeoLocation, LeaveBalance, LeaveRequest, LeaveType, PatternAssignment,
-    PlanRow, TimeRange, WeekResult, WorkPattern
+    AttendanceEntry, AttendanceSettings, Contract, ContractType, Department, Employee, GeoLocation, Holiday, LeaveBalance, LeaveRequest, LeaveType,
+    PatternAssignment, PlanRow, ReportRow, TimeRange, WeekResult, WorkPattern
 } from './hr.models';
 
 /** HR calls through the gateway. The backend enforces feature, permission and scope; the UI only hides what would be refused. */
@@ -76,6 +76,13 @@ export class HrApi {
         firstValueFrom(this.http.put<PlanRow>(`${this.url}/planning/days`, body));
     planWeek = (action: 'confirm' | 'reopen', body: { departmentId: string; weekStart: string }) =>
         firstValueFrom(this.http.post<WeekResult>(`${this.url}/planning/weeks/${action}`, body));
+    holidays = (year: number) => firstValueFrom(this.http.get<Holiday[]>(`${this.url}/planning/holidays`, { params: { year } }));
+    createHoliday = (body: { day: string; name: string }) => firstValueFrom(this.http.post<Holiday>(`${this.url}/planning/holidays`, body));
+    deleteHoliday = (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/planning/holidays/${id}`));
+
+    /** Presence against planning: one department's members, or one employee; at most 62 days. */
+    report = (q: { from: string; to: string; departmentId?: string; employeeId?: string }) =>
+        firstValueFrom(this.http.get<ReportRow[]>(`${this.url}/report`, { params: q }));
 }
 
 /** The API's own message, as-is: 400/403/404/409 explain themselves. A missing feature gets a plain sentence. */

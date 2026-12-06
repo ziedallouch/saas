@@ -12,23 +12,24 @@ export interface LeaveRequest {
 export interface Balance { allowance: number; taken: number; pending: number; remaining: number }
 
 /**
- * Monday to Friday between start and end, both included.
- * shortcut: no public holidays or per-employee work pattern; add a tenant holiday calendar when a customer needs it.
+ * Monday to Friday between start and end, both included, except the tenant holidays given.
+ * shortcut: not the employee's own work pattern; use hr.planning when a customer counts leave in planned days.
  */
-export function workingDays(start: string, end: string): number {
+export function workingDays(start: string, end: string, holidays: string[] = []): number {
+  const off = new Set(holidays);
   let n = 0;
   for (let d = new Date(`${start}T00:00:00Z`); d <= new Date(`${end}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
     const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) n++;
+    if (wd !== 0 && wd !== 6 && !off.has(d.toISOString().slice(0, 10))) n++;
   }
   return n;
 }
 
 /** The working days a request covers; it must lie in one calendar year and cover at least one. */
-export function leavePeriod(start: string, end: string): number {
+export function leavePeriod(start: string, end: string, holidays: string[] = []): number {
   if (end < start) throw new HrInvalid('end date is before start date');
   if (start.slice(0, 4) !== end.slice(0, 4)) throw new HrInvalid('a leave request must lie within one calendar year; split it');
-  const days = workingDays(start, end);
+  const days = workingDays(start, end, holidays);
   if (!days) throw new HrInvalid('the period has no working days');
   return days;
 }

@@ -38,7 +38,7 @@ export class Attendance {
     settingsDialog = viewChild.required(AttendanceSettingsDialog);
 
     entries = signal<AttendanceEntry[]>([]);
-    settings = signal<AttendanceSettings>({ timezone: 'Africa/Tunis', requireLocation: false });
+    settings = signal<AttendanceSettings>({ timezone: 'Africa/Tunis', requireLocation: false, lateGraceMinutes: 5 });
     me = signal<Employee | null>(null);
     employees = signal<Employee[]>([]);
     from = signal(localDay(-6));

@@ -1,5 +1,6 @@
 import type { ErpContext, TxHandle } from '@erp/contracts';
 import type { AttendanceEntry, AttendanceSettings, Punch } from '../domain/attendance';
+import type { Shift } from '../domain/report';
 import type { EmployeeStatus } from '../domain/hr';
 
 /** What the caller may do over an employee's attendance: `me` is the caller's own active employee id, if any. */
@@ -30,6 +31,10 @@ export interface AttendanceRepository {
 
   /** Entries the caller may read, newest first; narrowed by id, employee and work dates (inclusive). */
   entries(tx: TxHandle, ctx: ErpContext, me: string | null, q: { id?: string; employeeId?: string; from?: string; to?: string }): Promise<AttendanceRow[]>;
+  /** Which of these employees' attendance the caller may read. */
+  readable(tx: TxHandle, ctx: ErpContext, me: string | null, employeeIds: string[]): Promise<Set<string>>;
+  /** Raw shifts of these employees with work dates in [from, to]; no access filter (the caller checked it). */
+  shifts(tx: TxHandle, employeeIds: string[], from: string, to: string): Promise<(Shift & { employeeId: string })[]>;
   /** The employee's open entry, if any. */
   openEntry(tx: TxHandle, employeeId: string): Promise<{ id: string; clockIn: Date } | undefined>;
   /** Whether another entry of the employee overlaps [clockIn, clockOut); an open entry runs to infinity. */

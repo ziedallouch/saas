@@ -4,7 +4,7 @@ import type { TenantTx } from '../../../shared/tenant-tx';
 import { effectiveZone } from '../domain/attendance';
 import { HrConflict, HrInvalid } from '../domain/hr';
 import {
-  addDays, assertRanges, assertWeek, datesBetween, patternOn, planDay, type PlannedDay, type Range, type Week, weekday, weekStart,
+  addDays, assertRanges, assertWeek, datesBetween, type Holiday, patternOn, planDay, type PlannedDay, type Range, type Week, weekday, weekStart,
   type WorkPattern,
 } from '../domain/planning';
 import type { AttendanceRepository } from './attendance.repository';
@@ -32,6 +32,9 @@ export interface Planning {
   createPattern(ctx: ErpContext, p: { name: string; week: Week }): Promise<WorkPattern>;
   updatePattern(ctx: ErpContext, id: string, p: { name?: string; week?: Week }): Promise<WorkPattern>;
   deletePattern(ctx: ErpContext, id: string): Promise<void>;
+  holidays(ctx: ErpContext, year: number): Promise<Holiday[]>;
+  createHoliday(ctx: ErpContext, h: { day: string; name: string }): Promise<Holiday>;
+  deleteHoliday(ctx: ErpContext, id: string): Promise<void>;
   /** Day-by-day plan of the readable employees of one department, or of one employee; at most 62 days. */
   plan(ctx: ErpContext, q: { from: string; to: string; departmentId?: string; employeeId?: string }): Promise<PlanRow[]>;
   assignments(ctx: ErpContext, employeeId: string): Promise<Assignment[]>;
@@ -45,14 +48,34 @@ export interface Planning {
 export const PLANNING = Symbol('PLANNING');
 
 const denied = (message: string) => apiError(403, 'PERMISSION_DENIED', message);
+
+/** Each employee's planned days in [from, to]: snapshot, then override, then pattern. Holidays are not applied here. */
+export async function plannedDays(repo: PlanningRepository, tx: TxHandle, ids: string[], from: string, to: string): Promise<Map<string, PlannedDay[]>> {
+  if (!ids.length) return new Map();
+  const [assignments, overrides, weeks, patterns] = await Promise.all([
+    repo.assignments(tx, ids), repo.overrides(tx, ids, from, to), repo.weeks(tx, ids, weekStart(from), weekStart(to)), repo.patterns(tx),
+  ]);
+  const week = new Map(patterns.map((p) => [p.id, p.week]));
+  const ov = new Map(overrides.map((o) => [`${o.employeeId}|${o.day}`, o]));
+  const snap = new Map(weeks.map((s) => [`${s.employeeId}|${s.weekStart}`, s]));
+  return new Map(ids.map((id) => {
+    const mine = assignments.filter((a) => a.employeeId === id);
+    return [id, datesBetween(from, to).map((date) => {
+      const pat = patternOn(mine, date)?.patternId;
+      return planDay(date, {
+        confirmed: snap.get(`${id}|${weekStart(date)}`)?.days[weekday(date)], override: ov.get(`${id}|${date}`), pattern: pat ? week.get(pat) : null,
+      });
+    })];
+  }));
+}
 const own = (p: PlanningPerson, w: CallerIds) => p.id === w.self || p.id === w.own;
 const mayEdit = (p: PlanningPerson, w: CallerIds) => !own(p, w) && (p.write || p.head);
 const mayConfirm = (p: PlanningPerson, w: CallerIds) => !own(p, w) && (p.approve || p.head);
 
 export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: AttendanceRepository, repo: PlanningRepository): Planning {
   const run = runner(tenantTx);
-  const assertPatternAdmin = (ctx: ErpContext) => {
-    if (ctx.tenant?.scopes['hr.planning.write'] !== 'tenant') throw denied('work patterns need tenant scope on hr.planning.write');
+  const assertPatternAdmin = (ctx: ErpContext, what = 'work patterns') => {
+    if (ctx.tenant?.scopes['hr.planning.write'] !== 'tenant') throw denied(`${what} need tenant scope on hr.planning.write`);
   };
   const person = async (tx: TxHandle, ctx: ErpContext, w: CallerIds, employeeId: string) => {
     const [p] = await repo.people(tx, ctx, w.self, { employeeId });
@@ -67,29 +90,12 @@ export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: Atten
     return p;
   };
 
-  /** Each person's days in [from, to]: snapshot, then override, then pattern. */
   const build = async (tx: TxHandle, w: CallerIds, people: PlanningPerson[], from: string, to: string): Promise<PlanRow[]> => {
-    const ids = people.map((p) => p.id);
-    if (!ids.length) return [];
-    const [assignments, overrides, weeks, patterns] = await Promise.all([
-      repo.assignments(tx, ids), repo.overrides(tx, ids, from, to), repo.weeks(tx, ids, weekStart(from), weekStart(to)), repo.patterns(tx),
-    ]);
-    const week = new Map(patterns.map((p) => [p.id, p.week]));
-    const ov = new Map(overrides.map((o) => [`${o.employeeId}|${o.day}`, o]));
-    const snap = new Map(weeks.map((s) => [`${s.employeeId}|${s.weekStart}`, s]));
-    return people.map((p) => {
-      const mine = assignments.filter((a) => a.employeeId === p.id);
-      const days = datesBetween(from, to).map((date) => {
-        const pat = patternOn(mine, date)?.patternId;
-        return planDay(date, {
-          confirmed: snap.get(`${p.id}|${weekStart(date)}`)?.days[weekday(date)], override: ov.get(`${p.id}|${date}`), pattern: pat ? week.get(pat) : null,
-        });
-      });
-      return {
-        employeeId: p.id, name: p.name, departmentId: p.departmentId, days,
-        canEdit: mayEdit(p, w), canOverrideConfirmed: !own(p, w) && p.head, canConfirm: mayConfirm(p, w),
-      };
-    });
+    const planned = await plannedDays(repo, tx, people.map((p) => p.id), from, to);
+    return people.map((p) => ({
+      employeeId: p.id, name: p.name, departmentId: p.departmentId, days: planned.get(p.id)!,
+      canEdit: mayEdit(p, w), canOverrideConfirmed: !own(p, w) && p.head, canConfirm: mayConfirm(p, w),
+    }));
   };
 
   /** Confirm or reopen one department's week for every member the caller may; the rest are reported, not refused. */
@@ -144,6 +150,20 @@ export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: Atten
       assertPatternAdmin(ctx);
       return run(ctx, async (tx) => {
         if (!(await repo.deletePattern(tx, id))) throw notFound('work pattern');
+      });
+    },
+
+    holidays: (ctx, year) => run(ctx, (tx) => repo.holidays(tx, `${year}-01-01`, `${year}-12-31`)),
+
+    async createHoliday(ctx, h) {
+      assertPatternAdmin(ctx, 'holidays');
+      return run(ctx, (tx) => repo.insertHoliday(tx, h));
+    },
+
+    async deleteHoliday(ctx, id) {
+      assertPatternAdmin(ctx, 'holidays');
+      return run(ctx, async (tx) => {
+        if (!(await repo.deleteHoliday(tx, id))) throw notFound('holiday');
       });
     },
 

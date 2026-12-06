@@ -31,7 +31,7 @@ export interface LeaveRequest {
 export interface LeaveBalance { leaveTypeId: string; leaveTypeName: string; year: number; allowance: number; taken: number; pending: number; remaining: number }
 export interface DepartmentRow extends Department { path: string; employees: number }
 
-export interface AttendanceSettings { timezone: string; requireLocation: boolean }
+export interface AttendanceSettings { timezone: string; requireLocation: boolean; lateGraceMinutes: number }
 export interface GeoLocation { latitude: number; longitude: number; accuracy: number | null }
 /** Where a punch came from; null on entries the caller may only read. */
 export interface Punch { ip: string | null; location: GeoLocation | null }
@@ -55,3 +55,17 @@ export interface PlanRow {
 }
 export interface PatternAssignment { id: string; employeeId: string; patternId: string | null; patternName: string | null; startDate: string }
 export interface WeekResult { done: string[]; skipped: { name: string; reason: string }[] }
+
+export interface Holiday { id: string; day: string; name: string }
+export type ReportStatus = 'off' | 'holiday' | 'leave' | 'present' | 'absent' | 'upcoming';
+/** Minutes throughout. A holiday or leave day plans nothing; an open entry counts nothing yet. */
+export interface ReportDay {
+    date: string; status: ReportStatus; holiday: string | null; ranges: TimeRange[];
+    planned: number; worked: number; overtime: number; late: number; early: number; open: boolean;
+}
+export interface ReportWeek { weekStart: string; planned: number; worked: number; overtime: number }
+export interface ReportTotals {
+    planned: number; worked: number; overtime: number; weeklyOvertime: number;
+    lateDays: number; lateMinutes: number; earlyDays: number; earlyMinutes: number; absentDays: number; leaveDays: number;
+}
+export interface ReportRow { employeeId: string; name: string; departmentId: string; days: ReportDay[]; weeks: ReportWeek[]; totals: ReportTotals }

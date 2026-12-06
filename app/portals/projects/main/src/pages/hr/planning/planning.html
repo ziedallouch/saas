@@ -12,10 +12,12 @@
         <app-planning-week-grid [rows]="rows()" [loading]="loading()" [busy]="busy()" [departments]="departments()" [(departmentId)]="departmentId"
             [weekStart]="weekStart()" [canManagePatterns]="canManagePatterns()"
             (shiftWeek)="shiftWeek($event)" (week)="week($event)" (openEmployee)="openEmployee($event)"
-            (pickDay)="openDay($event.row.employeeId, $event.row.name, $event.day)" (managePatterns)="patternsDialog().open()" />
+            (pickDay)="openDay($event.row.employeeId, $event.row.name, $event.day)" (managePatterns)="patternsDialog().open()"
+            (manageHolidays)="holidaysDialog().visible.set(true)" />
     }
 </div>
 
 <app-planning-day-dialog [busy]="busy()" (save)="saveDay($event)" />
 <app-planning-assign-dialog [patterns]="patterns()" [assignments]="assignments()" [busy]="busy()" (save)="assign($event)" (remove)="unassign($event)" />
+<app-planning-holidays-dialog [holidays]="holidays()" [busy]="busy()" [(year)]="holidayYear" (add)="addHoliday($event)" (remove)="deleteHoliday($event)" />
 <app-planning-patterns-dialog [patterns]="patterns()" [busy]="busy()" (save)="savePattern($event)" (remove)="deletePattern($event)" />

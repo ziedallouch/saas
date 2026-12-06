@@ -5,9 +5,11 @@ import { MessageModule } from 'primeng/message';
 import { ToastModule } from 'primeng/toast';
 import { localDay } from '../attendance/attendance-format';
 import { apiMessage, HrApi } from '../hr-api';
-import { Department, PatternAssignment, PlannedDay, PlanRow, WorkPattern } from '../hr.models';
+import { departmentOptions } from '../department-options';
+import { Holiday, PatternAssignment, PlannedDay, PlanRow, WorkPattern } from '../hr.models';
 import { PlanningAssignDialog } from './planning-assign-dialog/planning-assign-dialog';
 import { PlanningDayDialog, PlanningDayForm } from './planning-day-dialog/planning-day-dialog';
+import { PlanningHolidaysDialog } from './planning-holidays-dialog/planning-holidays-dialog';
 import { addDays, mondayOf, monthOf } from './planning-format';
 import { PlanningMonth } from './planning-month/planning-month';
 import { PatternForm, PlanningPatternsDialog } from './planning-patterns-dialog/planning-patterns-dialog';
@@ -19,7 +21,7 @@ import { PlanningWeekGrid } from './planning-week-grid/planning-week-grid';
 @Component({
     selector: 'app-hr-planning',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ConfirmDialogModule, MessageModule, ToastModule, PlanningAssignDialog, PlanningDayDialog, PlanningMonth, PlanningPatternsDialog, PlanningWeekGrid],
+    imports: [ConfirmDialogModule, MessageModule, ToastModule, PlanningAssignDialog, PlanningDayDialog, PlanningHolidaysDialog, PlanningMonth, PlanningPatternsDialog, PlanningWeekGrid],
     providers: [MessageService, ConfirmationService],
     templateUrl: './planning.html'
 })
@@ -30,6 +32,7 @@ export class Planning {
     private dayDialog = viewChild.required(PlanningDayDialog);
     private assignDialog = viewChild.required(PlanningAssignDialog);
     patternsDialog = viewChild.required(PlanningPatternsDialog);
+    holidaysDialog = viewChild.required(PlanningHolidaysDialog);
 
     departments = signal<{ id: string; path: string }[]>([]);
     departmentId = signal<string | null>(null);
@@ -41,6 +44,8 @@ export class Planning {
     monthRow = signal<PlanRow | null>(null);
     patterns = signal<WorkPattern[]>([]);
     assignments = signal<PatternAssignment[]>([]);
+    holidays = signal<Holiday[]>([]);
+    holidayYear = signal(new Date().getFullYear());
     canManagePatterns = computed(() => this.api.can('hr.planning.write'));
 
     loading = signal(true);
@@ -56,6 +61,10 @@ export class Planning {
         effect(() => {
             const [person, month] = [this.person(), this.month()];
             if (person) untracked(() => void this.loadMonth(person.id, month));
+        });
+        effect(() => {
+            const [visible, year] = [this.holidaysDialog().visible(), this.holidayYear()];
+            if (visible) untracked(() => void this.guard(async () => this.holidays.set(await this.api.holidays(year))));
         });
     }
 
@@ -135,6 +144,21 @@ export class Planning {
         });
     }
 
+    addHoliday(h: { day: string; name: string }) {
+        return this.act('Holiday added', async () => {
+            await this.api.createHoliday(h);
+            this.holidays.set(await this.api.holidays(this.holidayYear()));
+            this.holidaysDialog().reset();
+        });
+    }
+
+    deleteHoliday(h: Holiday) {
+        return this.act('Holiday deleted', async () => {
+            await this.api.deleteHoliday(h.id);
+            this.holidays.set(await this.api.holidays(this.holidayYear()));
+        });
+    }
+
     /** Runs a change, then reloads whichever view is shown. */
     private async act(done: string, fn: () => Promise<unknown>) {
         this.busy.set(true);
@@ -170,20 +194,13 @@ export class Planning {
 
     private async init() {
         await this.guard(async () => {
-            await this.api.ready;
-            const [me, departments, patterns] = await Promise.all([
-                this.api.me().catch(() => null),
-                this.api.can('hr.department.read') ? this.api.departments().catch(() => [] as Department[]) : Promise.resolve([] as Department[]),
-                this.api.can('hr.planning.read') ? this.api.patterns().catch(() => []) : Promise.resolve([])
+            const [{ list, start }, patterns] = await Promise.all([
+                departmentOptions(this.api),
+                this.api.ready.then(() => (this.api.can('hr.planning.read') ? this.api.patterns().catch(() => []) : []))
             ]);
-            const byId = new Map(departments.map((d) => [d.id, d]));
-            const path = (d: Department): string => (d.parentId && byId.has(d.parentId) ? `${path(byId.get(d.parentId)!)} / ${d.name}` : d.name);
-            const list = departments.map((d) => ({ id: d.id, path: path(d) })).sort((a, b) => a.path.localeCompare(b.path));
-            // Without hr.department.read the caller still sees their own department's week.
-            if (me && !byId.has(me.departmentId)) list.unshift({ id: me.departmentId, path: 'My department' });
             this.departments.set(list);
             this.patterns.set(patterns);
-            this.departmentId.set(me?.departmentId ?? list[0]?.id ?? null);
+            this.departmentId.set(start);
         });
     }
 }

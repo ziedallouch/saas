@@ -38,6 +38,10 @@ export interface LeaveRepository {
   overlaps(tx: TxHandle, employeeId: string, start: string, end: string): Promise<boolean>;
   /** Days approved (taken) and pending per leave type, for requests starting in `year`. */
   usage(tx: TxHandle, employeeId: string, year: number): Promise<Map<string, { taken: number; pending: number }>>;
+  /** Tenant holiday dates in [start, end]. */
+  holidays(tx: TxHandle, start: string, end: string): Promise<string[]>;
+  /** Approved requests of these employees overlapping [from, to]. */
+  approved(tx: TxHandle, employeeIds: string[], from: string, to: string): Promise<{ employeeId: string; startDate: string; endDate: string }[]>;
   insertRequest(tx: TxHandle, r: { employeeId: string; leaveTypeId: string; startDate: string; endDate: string; days: number; reason: string | null }): Promise<string>;
   /** Moves the request from `from` to `to`; false when it was no longer `from` (a concurrent change). */
   setStatus(tx: TxHandle, id: string, from: LeaveStatus, to: LeaveStatus, decision?: { by: string; note: string | null }): Promise<boolean>;

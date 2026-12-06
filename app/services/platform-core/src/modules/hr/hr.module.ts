@@ -9,6 +9,7 @@ import { HR_REPOSITORY } from './application/hr.repository';
 import { PLANNING, planning } from './application/planning';
 import { PLANNING_REPOSITORY } from './application/planning.repository';
 import { LEAVE, leave } from './application/leave';
+import { REPORT, report } from './application/report';
 import { LEAVE_REPOSITORY } from './application/leave.repository';
 import { DrizzleAttendanceRepository } from './infrastructure/attendance.repository.drizzle';
 import { DrizzleHrRepository } from './infrastructure/hr.repository.drizzle';
@@ -18,15 +19,17 @@ import { AttendanceController } from './presentation/attendance.controller';
 import { DepartmentController, EmployeeController } from './presentation/hr.controller';
 import { PlanningController } from './presentation/planning.controller';
 import { LeaveController } from './presentation/leave.controller';
+import { ReportController } from './presentation/report.controller';
 
 // Human resources. Slice 1: feature hr.employee (departments, employees, contracts, reporting lines).
 // Slice 2: feature hr.leave (leave types, requests, decisions, balances).
-// Slice 3: feature hr.attendance (settings, clock in/out, corrections) and hr.planning (patterns, overrides, weeks).
+// Slice 3: feature hr.attendance (settings, clock in/out, corrections) and hr.planning (patterns, overrides, weeks, holidays),
+// then the report comparing them (both features).
 // Global so that PEOPLE_DIRECTORY reaches access, which may not import this folder: access fills
 // the caller's employeeId/departmentId from it, and works without it when HR is not composed.
 @Global()
 @Module({
-  controllers: [DepartmentController, EmployeeController, LeaveController, AttendanceController, PlanningController],
+  controllers: [DepartmentController, EmployeeController, LeaveController, AttendanceController, PlanningController, ReportController],
   providers: [
     { provide: HR_REPOSITORY, useValue: new DrizzleHrRepository() },
     { provide: DEPARTMENTS, useFactory: departments, inject: [TENANT_TX, HR_REPOSITORY] },
@@ -37,6 +40,7 @@ import { LeaveController } from './presentation/leave.controller';
     { provide: ATTENDANCE, useFactory: attendance, inject: [TENANT_TX, HR_REPOSITORY, ATTENDANCE_REPOSITORY] },
     { provide: PLANNING_REPOSITORY, useValue: new DrizzlePlanningRepository() },
     { provide: PLANNING, useFactory: planning, inject: [TENANT_TX, HR_REPOSITORY, ATTENDANCE_REPOSITORY, PLANNING_REPOSITORY] },
+    { provide: REPORT, useFactory: report, inject: [TENANT_TX, HR_REPOSITORY, ATTENDANCE_REPOSITORY, PLANNING_REPOSITORY, LEAVE_REPOSITORY] },
     { provide: PEOPLE_DIRECTORY, useFactory: peopleDirectory, inject: [HR_REPOSITORY] },
   ],
   exports: [PEOPLE_DIRECTORY],

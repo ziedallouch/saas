@@ -7,6 +7,7 @@ export interface Range { start: string; end: string }
 /** Seven range lists, Monday first. */
 export type Week = Range[][];
 export interface WorkPattern { id: string; name: string; week: Week; createdAt: Date }
+export interface Holiday { id: string; day: string; name: string }
 export type DaySource = 'none' | 'pattern' | 'override' | 'confirmed';
 export interface PlannedDay { date: string; ranges: Range[]; minutes: number; source: DaySource; note: string | null; confirmed: boolean }
 

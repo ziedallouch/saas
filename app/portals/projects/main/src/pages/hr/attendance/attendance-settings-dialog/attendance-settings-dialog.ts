@@ -3,14 +3,15 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { AttendanceSettings } from '../../hr.models';
 
-/** Company-wide attendance settings: the default time zone and whether punches need a location. */
+/** Company-wide attendance settings: the default time zone, whether punches need a location, the lateness grace. */
 @Component({
     selector: 'app-attendance-settings-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, ButtonModule, CheckboxModule, DialogModule, SelectModule],
+    imports: [FormsModule, ButtonModule, CheckboxModule, DialogModule, InputNumberModule, SelectModule],
     template: `
         <p-dialog [(visible)]="visible" [style]="{ width: '450px' }" [breakpoints]="{ '640px': '95vw' }" header="Attendance settings" [modal]="true">
             <ng-template #content>
@@ -23,6 +24,11 @@ import { AttendanceSettings } from '../../hr.models';
                     <div class="flex items-center gap-2">
                         <p-checkbox [(ngModel)]="form.requireLocation" [binary]="true" inputId="att-loc" />
                         <label for="att-loc">Require the employee's location to clock in or out</label>
+                    </div>
+                    <div>
+                        <label for="att-grace" class="block font-bold mb-2">Lateness grace (minutes)</label>
+                        <p-inputnumber [(ngModel)]="form.lateGraceMinutes" inputId="att-grace" [min]="0" [max]="120" [showButtons]="true" fluid />
+                        <small class="text-muted-color">A clock-in this late, or a clock-out this early, is not counted in the time report.</small>
                     </div>
                 </div>
             </ng-template>
@@ -40,7 +46,7 @@ export class AttendanceSettingsDialog {
     save = output<AttendanceSettings>();
 
     zones = Intl.supportedValuesOf('timeZone');
-    form: AttendanceSettings = { timezone: 'Africa/Tunis', requireLocation: false };
+    form: AttendanceSettings = { timezone: 'Africa/Tunis', requireLocation: false, lateGraceMinutes: 5 };
 
     open(s: AttendanceSettings) {
         this.form = { ...s };

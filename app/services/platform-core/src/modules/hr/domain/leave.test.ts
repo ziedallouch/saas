@@ -9,6 +9,8 @@ describe('working days', () => {
     expect(workingDays('2026-12-05', '2026-12-06')).toBe(0); // the weekend
     expect(workingDays('2026-12-01', '2026-12-31')).toBe(23);
     expect(workingDays('2028-02-28', '2028-03-01')).toBe(3); // across a leap day: Mon, Tue 29th, Wed
+    expect(workingDays('2026-12-07', '2026-12-11', ['2026-12-08', '2026-12-12'])).toBe(4); // a weekday holiday counts, a Saturday one changes nothing
+    expect(() => leavePeriod('2026-12-08', '2026-12-08', ['2026-12-08'])).toThrow('no working days');
   });
 
   it('a period must be ordered, within one year, and hold a working day', () => {

@@ -5,7 +5,7 @@ import { dbOf } from '../../../shared/infrastructure/db';
 import type { LeaveRepository } from '../application/leave.repository';
 import { HrConflict, HrInvalid } from '../domain/hr';
 import { employeeTarget } from './hr.repository.drizzle';
-import { employee, leaveRequest, leaveType } from './schema';
+import { employee, holiday, leaveRequest, leaveType } from './schema';
 
 // Same footing as hr.repository.drizzle: the caller's tenant transaction, RLS for the tenant, and
 // scopeFilter over the request's employee for the rows within it. pg returns numeric as strings: Number() here.
@@ -90,6 +90,17 @@ export class DrizzleLeaveRepository implements LeaveRepository {
       lte(leaveRequest.startDate, end), gte(leaveRequest.endDate, start),
     )).limit(1);
     return rows.length > 0;
+  }
+
+  async holidays(tx: TxHandle, start: string, end: string) {
+    return (await dbOf(tx).select({ day: holiday.day }).from(holiday).where(between(holiday.day, start, end))).map((h) => h.day);
+  }
+
+  async approved(tx: TxHandle, employeeIds: string[], from: string, to: string) {
+    if (!employeeIds.length) return [];
+    return dbOf(tx).select({ employeeId: leaveRequest.employeeId, startDate: leaveRequest.startDate, endDate: leaveRequest.endDate }).from(leaveRequest).where(and(
+      inArray(leaveRequest.employeeId, employeeIds), eq(leaveRequest.status, 'approved'), lte(leaveRequest.startDate, to), gte(leaveRequest.endDate, from),
+    ));
   }
 
   async usage(tx: TxHandle, employeeId: string, year: number) {

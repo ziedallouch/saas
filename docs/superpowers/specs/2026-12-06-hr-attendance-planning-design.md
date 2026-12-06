@@ -58,3 +58,18 @@ The comparison report needs both features. HR Manager gets everything; HR Employ
 - Tenant holiday list (date, name), entered by HR.
 - Per employee and day: planned vs worked minutes, lateness (with grace), overtime per day and per week,
   absence = planned day with no punch, no approved leave, not a holiday. No pay rates (payroll is deferred).
+
+Agreed 2026-12-06 (step 3):
+
+- Holidays live in `hr.holiday` (one per date), feature `hr.planning`: read with `hr.planning.read`, written
+  with tenant scope on `hr.planning.write` (like patterns). New leave requests skip them when counting days;
+  existing requests keep their stored count.
+- A holiday or an approved leave day plans 0 minutes; any work on it is overtime.
+- Overtime: per day, worked − planned when positive; per ISO week, worked − planned of the week when positive.
+- Lateness: tenant setting `late_grace_minutes` (default 5). Late = first clock-in later than planned start +
+  grace, counted in full; leaving early = last clock-out earlier than planned end − grace. Punches compare in
+  the entry's own zone. An open entry counts nothing yet.
+- Status of a day: holiday, leave, present (punched), absent (planned, past, nothing else), upcoming, off.
+- Report `GET /hr/report` needs both features. Rows: employees whose planning *and* attendance the caller
+  reads, or whom the caller heads as department manager. Screen: department + week or month, one totals row
+  per employee, click for the day-by-day detail.

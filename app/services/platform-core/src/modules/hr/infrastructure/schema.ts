@@ -1,4 +1,4 @@
-import { boolean, date, inet, jsonb, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, date, inet, integer, jsonb, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // The hr tables (migrations/hr/0001–0004). Tenant-scoped: tenant_id on every row, FORCE ROW LEVEL
 // SECURITY, composite FKs (tenant_id, x_id). Migrations stay the only way to change them.
@@ -69,6 +69,7 @@ export const settings = hr.table('settings', {
   tenantId: uuid('tenant_id').notNull().unique(),
   timezone: text('timezone').notNull(),
   requireLocation: boolean('require_location').notNull(),
+  lateGraceMinutes: integer('late_grace_minutes').notNull().default(5),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -155,4 +156,13 @@ export const planningLog = hr.table('planning_log', {
   day: date('day'),
   byUser: uuid('by_user').notNull(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// migrations/hr/0005 (report): one holiday per date.
+export const holiday = hr.table('holiday', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  day: date('day').notNull(),
+  name: text('name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

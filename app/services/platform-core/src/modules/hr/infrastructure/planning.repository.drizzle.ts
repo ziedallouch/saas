@@ -5,7 +5,7 @@ import { dbOf } from '../../../shared/infrastructure/db';
 import type { PlanningRepository } from '../application/planning.repository';
 import { HrConflict, HrInvalid } from '../domain/hr';
 import { employeeTarget } from './hr.repository.drizzle';
-import { department, departmentManager, employee, patternAssignment as assignment, planningLog, planningOverride as override, planningWeek, workPattern as pattern } from './schema';
+import { department, departmentManager, employee, holiday, patternAssignment as assignment, planningLog, planningOverride as override, planningWeek, workPattern as pattern } from './schema';
 
 // Same footing as the other hr repositories: the caller's tenant transaction, RLS for the tenant, scopeFilter
 // over the employee for the rows within it. `head`: the employee's department is one `me` manages, or below one.
@@ -13,6 +13,7 @@ import { department, departmentManager, employee, patternAssignment as assignmen
 const currentTenant = sql`current_setting('app.tenant_id')::uuid`;
 const REFERENCE: Record<string, string> = {
   work_pattern_tenant_id_name_key: 'a work pattern with this name already exists',
+  holiday_tenant_id_day_key: 'this date is already a holiday',
   pattern_assignment_tenant_id_pattern_id_fkey: 'work pattern not found',
 };
 const mapped = <T>(q: Promise<T>): Promise<T> => q.catch((e: { code?: string; constraint?: string }) => {
@@ -22,6 +23,7 @@ const mapped = <T>(q: Promise<T>): Promise<T> => q.catch((e: { code?: string; co
   throw e;
 });
 const bool = (s: SQL | undefined) => sql<boolean>`(${s})`;
+const holidayCols = { id: holiday.id, day: holiday.day, name: holiday.name };
 const patternCols = { id: pattern.id, name: pattern.name, week: pattern.week, createdAt: pattern.createdAt };
 
 /**
@@ -152,6 +154,19 @@ export class DrizzlePlanningRepository implements PlanningRepository {
     const rows = await dbOf(tx).delete(planningWeek).where(and(eq(planningWeek.employeeId, employeeId), eq(planningWeek.weekStart, weekStart)))
       .returning({ id: planningWeek.id });
     return rows.length > 0;
+  }
+
+  holidays(tx: TxHandle, from: string, to: string) {
+    return dbOf(tx).select(holidayCols).from(holiday).where(between(holiday.day, from, to)).orderBy(asc(holiday.day));
+  }
+
+  async insertHoliday(tx: TxHandle, h: { day: string; name: string }) {
+    const [r] = await mapped(dbOf(tx).insert(holiday).values({ tenantId: currentTenant, ...h }).returning(holidayCols));
+    return r;
+  }
+
+  async deleteHoliday(tx: TxHandle, id: string) {
+    return (await dbOf(tx).delete(holiday).where(eq(holiday.id, id)).returning({ id: holiday.id })).length > 0;
   }
 
   async log(tx: TxHandle, e: Parameters<PlanningRepository['log']>[1]) {

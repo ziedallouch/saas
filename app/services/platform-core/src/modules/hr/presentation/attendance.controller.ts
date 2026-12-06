@@ -11,7 +11,7 @@ const Location = z.object({
   latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), accuracy: z.number().min(0).max(1e6).nullable().default(null),
 }).strict();
 const PunchBody = z.object({ location: Location.nullable().default(null) }).strict().default({});
-const Settings = z.object({ timezone: TimeZone, requireLocation: z.boolean() }).strict();
+const Settings = z.object({ timezone: TimeZone, requireLocation: z.boolean(), lateGraceMinutes: z.number().int().min(0).max(120) }).strict();
 const MAX_RANGE_DAYS = 92;
 const EntryQuery = z.object({ employeeId: Id.optional(), from: Day, to: Day }).strict()
   .refine((q) => q.from <= q.to && (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 < MAX_RANGE_DAYS, `from..to: at most ${MAX_RANGE_DAYS} days, in order`);

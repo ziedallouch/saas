@@ -10,8 +10,10 @@ const Ranges = z.array(z.object({ start: Time, end: Time }).strict()).max(8);
 const Week = z.array(Ranges).length(7);
 const NewPattern = z.object({ name: Name, week: Week }).strict();
 const PatternChanges = z.object({ name: Name, week: Week }).partial().strict().refine(atLeastOne, 'nothing to change');
+const NewHoliday = z.object({ day: Day, name: Name }).strict();
+const Year = z.coerce.number().int().min(2000).max(2100);
 const MAX_DAYS = 62;
-const PlanQuery = z.object({ from: Day, to: Day, departmentId: Id.optional(), employeeId: Id.optional() }).strict()
+export const PlanQuery = z.object({ from: Day, to: Day, departmentId: Id.optional(), employeeId: Id.optional() }).strict()
   .refine((q) => !!q.departmentId !== !!q.employeeId, 'give one of departmentId or employeeId')
   .refine((q) => q.from <= q.to && (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 < MAX_DAYS, `from..to: at most ${MAX_DAYS} days, in order`);
 const AssignmentBody = z.object({ employeeId: Id, patternId: Id.nullable(), startDate: Day }).strict();
@@ -50,6 +52,26 @@ export class PlanningController {
   @RequirePermission('hr.planning.write')
   async deletePattern(@Param('id') id: string) {
     await this.planning.deletePattern(currentContext(), parse(Id, id));
+  }
+
+  @Get('holidays')
+  @RequirePermission('hr.planning.read')
+  holidays(@Query('year') year: unknown) {
+    return this.planning.holidays(currentContext(), parse(Year, year));
+  }
+
+  @Post('holidays')
+  @HttpCode(201)
+  @RequirePermission('hr.planning.write')
+  createHoliday(@Body() body: unknown) {
+    return this.planning.createHoliday(currentContext(), parse(NewHoliday, body));
+  }
+
+  @Delete('holidays/:id')
+  @HttpCode(204)
+  @RequirePermission('hr.planning.write')
+  async deleteHoliday(@Param('id') id: string) {
+    await this.planning.deleteHoliday(currentContext(), parse(Id, id));
   }
 
   @Get()

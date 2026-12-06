@@ -41,6 +41,7 @@
     { "code": "departments", "label": "Departments", "route": "/hr/departments", "feature": "hr.employee", "permission": "hr.department.read" },
     { "code": "leave", "label": "Leave", "route": "/hr/leave", "feature": "hr.leave", "permission": "hr.leave.read" },
     { "code": "attendance", "label": "Attendance", "route": "/hr/attendance", "feature": "hr.attendance", "permission": "hr.attendance.read" },
-    { "code": "planning", "label": "Planning", "route": "/hr/planning", "feature": "hr.planning", "permission": "hr.planning.read" }
+    { "code": "planning", "label": "Planning", "route": "/hr/planning", "feature": "hr.planning", "permission": "hr.planning.read" },
+    { "code": "report", "label": "Time report", "route": "/hr/report", "feature": "hr.attendance", "permission": "hr.attendance.read" }
   ]
 }

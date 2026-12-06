@@ -1,0 +1,43 @@
+<p-toolbar styleClass="mb-4">
+    <ng-template #start>
+        <p-select [options]="departments()" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event)" optionLabel="path" optionValue="id"
+            [filter]="true" filterBy="path" placeholder="Department" appendTo="body" class="mr-2 min-w-64" ariaLabel="Department" />
+        <p-selectbutton [options]="periods" [ngModel]="period()" (ngModelChange)="period.set($event)" optionLabel="label" optionValue="value"
+            [allowEmpty]="false" class="mr-2" aria-label="Period" />
+        <p-button icon="pi pi-chevron-left" [text]="true" (onClick)="shift.emit(-1)" ariaLabel="Previous period" />
+        <span class="mx-2 font-semibold">{{ label() }}</span>
+        <p-button icon="pi pi-chevron-right" [text]="true" (onClick)="shift.emit(1)" ariaLabel="Next period" />
+    </ng-template>
+</p-toolbar>
+
+<p-table [value]="rows()" [loading]="loading()" dataKey="employeeId" [rowHover]="true" [tableStyle]="{ 'min-width': '60rem' }">
+    <ng-template #header>
+        <tr>
+            <th>Employee</th>
+            <th class="text-right">Planned</th>
+            <th class="text-right">Worked</th>
+            <th class="text-right">Overtime (days)</th>
+            <th class="text-right">Overtime (weeks)</th>
+            <th class="text-right">Late</th>
+            <th class="text-right">Left early</th>
+            <th class="text-right">Absent</th>
+            <th class="text-right">Leave</th>
+        </tr>
+    </ng-template>
+    <ng-template #body let-r>
+        <tr>
+            <td><button type="button" class="text-primary font-medium cursor-pointer hover:underline" (click)="open.emit(r)">{{ r.name }}</button></td>
+            <td class="text-right">{{ hours(r.totals.planned) }}</td>
+            <td class="text-right">{{ hours(r.totals.worked) }}</td>
+            <td class="text-right">{{ hours(r.totals.overtime) }}</td>
+            <td class="text-right">{{ hours(r.totals.weeklyOvertime) }}</td>
+            <td class="text-right" [class.text-orange-600]="r.totals.lateDays">{{ r.totals.lateDays }} × · {{ hours(r.totals.lateMinutes) }}</td>
+            <td class="text-right" [class.text-orange-600]="r.totals.earlyDays">{{ r.totals.earlyDays }} × · {{ hours(r.totals.earlyMinutes) }}</td>
+            <td class="text-right" [class.text-red-600]="r.totals.absentDays" [class.font-bold]="r.totals.absentDays">{{ r.totals.absentDays }}</td>
+            <td class="text-right">{{ r.totals.leaveDays }}</td>
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr><td colspan="9">{{ loading() ? 'Loading…' : 'Nobody in this department whose planning and attendance you can see.' }}</td></tr>
+    </ng-template>
+</p-table>

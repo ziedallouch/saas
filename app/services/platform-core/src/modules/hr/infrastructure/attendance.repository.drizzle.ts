@@ -1,6 +1,6 @@
 import type { ErpContext, TxHandle } from '@erp/contracts';
 import { scopeFilter } from '@erp/nest-platform';
-import { and, between, desc, eq, gt, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, between, desc, eq, gt, inArray, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm';
 import { dbOf } from '../../../shared/infrastructure/db';
 import type { AttendanceRepository, EntryFields } from '../application/attendance.repository';
 import { DEFAULT_SETTINGS, type Location } from '../domain/attendance';
@@ -32,14 +32,14 @@ const access = (ctx: ErpContext, me: string | null) => {
 
 export class DrizzleAttendanceRepository implements AttendanceRepository {
   async settings(tx: TxHandle) {
-    const [s] = await dbOf(tx).select({ timezone: settings.timezone, requireLocation: settings.requireLocation }).from(settings);
+    const [s] = await dbOf(tx).select({ timezone: settings.timezone, requireLocation: settings.requireLocation, lateGraceMinutes: settings.lateGraceMinutes }).from(settings);
     return s ?? DEFAULT_SETTINGS;
   }
 
   async saveSettings(tx: TxHandle, s: Parameters<AttendanceRepository['saveSettings']>[1]) {
     const [r] = await dbOf(tx).insert(settings).values({ tenantId: currentTenant, ...s })
       .onConflictDoUpdate({ target: settings.tenantId, set: { ...s, updatedAt: new Date() } })
-      .returning({ timezone: settings.timezone, requireLocation: settings.requireLocation });
+      .returning({ timezone: settings.timezone, requireLocation: settings.requireLocation, lateGraceMinutes: settings.lateGraceMinutes });
     return r;
   }
 
@@ -73,6 +73,18 @@ export class DrizzleAttendanceRepository implements AttendanceRepository {
       punchOut: e.clockOut ? { ip: e.outIp, location: loc(e.outLatitude, e.outLongitude, e.outAccuracy) } : null,
       createdBy: e.createdBy, createdAt: e.createdAt, updatedBy: e.updatedBy, updatedAt: e.updatedAt, read, manage, manages,
     }));
+  }
+
+  async readable(tx: TxHandle, ctx: ErpContext, me: string | null, employeeIds: string[]) {
+    if (!employeeIds.length) return new Set<string>();
+    const rows = await dbOf(tx).select({ id: employee.id }).from(employee).where(and(inArray(employee.id, employeeIds), access(ctx, me).read));
+    return new Set(rows.map((r) => r.id));
+  }
+
+  async shifts(tx: TxHandle, employeeIds: string[], from: string, to: string) {
+    if (!employeeIds.length) return [];
+    return dbOf(tx).select({ employeeId: entry.employeeId, clockIn: entry.clockIn, clockOut: entry.clockOut, timezone: entry.timezone, workDate: entry.workDate })
+      .from(entry).where(and(inArray(entry.employeeId, employeeIds), between(entry.workDate, from, to)));
   }
 
   async openEntry(tx: TxHandle, employeeId: string) {

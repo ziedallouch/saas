@@ -30,15 +30,15 @@ describe('hr.attendance over HTTP', () => {
     expect(await call('GET', `/hr/attendance/entries?employeeId=${randomUUID()}&from=2027-01-01&to=2027-01-31`, user(t, { permissions: [] })))
       .toMatchObject({ status: 200, body: [] });
     expect((await call('GET', '/hr/attendance/entries?from=2027-01-01&to=2027-12-31', user(t))).status).toBe(400); // range too wide
-    expect((await call('PUT', '/hr/attendance/settings', user(t, { scope: 'department' }), { timezone: 'UTC', requireLocation: false })).status).toBe(403);
-    expect((await call('PUT', '/hr/attendance/settings', user(t), { timezone: 'Mars/Olympus', requireLocation: false })).status).toBe(400);
+    expect((await call('PUT', '/hr/attendance/settings', user(t, { scope: 'department' }), { timezone: 'UTC', requireLocation: false, lateGraceMinutes: 5 })).status).toBe(403);
+    expect((await call('PUT', '/hr/attendance/settings', user(t), { timezone: 'Mars/Olympus', requireLocation: false, lateGraceMinutes: 5 })).status).toBe(400);
   });
 
   it('an employee punches; the manager corrects; location is the employee\'s and the manager\'s to see', async () => {
     const t = await newTenant();
     const admin = user(t);
-    expect((await call('GET', '/hr/attendance/settings', admin)).body).toEqual({ timezone: 'Africa/Tunis', requireLocation: false });
-    expect((await call('PUT', '/hr/attendance/settings', admin, { timezone: 'Africa/Tunis', requireLocation: true })).status).toBe(200);
+    expect((await call('GET', '/hr/attendance/settings', admin)).body).toEqual({ timezone: 'Africa/Tunis', requireLocation: false, lateGraceMinutes: 5 });
+    expect((await call('PUT', '/hr/attendance/settings', admin, { timezone: 'Africa/Tunis', requireLocation: true, lateGraceMinutes: 5 })).status).toBe(200);
 
     const dept = (await call('POST', '/hr/departments', admin, { name: 'Company' })).body;
     const [bossLogin, adaLogin, peerLogin] = [randomUUID(), randomUUID(), randomUUID()];

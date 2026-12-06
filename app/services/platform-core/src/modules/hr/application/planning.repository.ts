@@ -1,6 +1,6 @@
 import type { ErpContext, TxHandle } from '@erp/contracts';
 import type { EmployeeStatus } from '../domain/hr';
-import type { Range, Week, WorkPattern } from '../domain/planning';
+import type { Holiday, Range, Week, WorkPattern } from '../domain/planning';
 
 /** What the caller may do over an employee's planning: `me` is the caller's own active employee id, if any. */
 export interface PlanningAccess {
@@ -46,6 +46,11 @@ export interface PlanningRepository {
   /** Replaces one day of a confirmed week (index 0 = Monday). */
   setConfirmedDay(tx: TxHandle, employeeId: string, weekStart: string, index: number, ranges: Range[]): Promise<void>;
   reopenWeek(tx: TxHandle, employeeId: string, weekStart: string): Promise<boolean>;
+  /** Tenant holidays in [from, to], by date. */
+  holidays(tx: TxHandle, from: string, to: string): Promise<Holiday[]>;
+  /** HrConflict when the date already has one. */
+  insertHoliday(tx: TxHandle, h: { day: string; name: string }): Promise<Holiday>;
+  deleteHoliday(tx: TxHandle, id: string): Promise<boolean>;
   log(tx: TxHandle, e: { employeeId: string; weekStart: string; action: 'confirm' | 'reopen' | 'override'; day?: string; by: string }): Promise<void>;
 }
 export const PLANNING_REPOSITORY = Symbol('PLANNING_REPOSITORY');

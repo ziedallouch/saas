@@ -92,7 +92,7 @@ export function leave(tenantTx: TenantTx, hr: HrRepository, repo: LeaveRepositor
     }),
 
     request: (ctx, r) => run(ctx, async (tx) => {
-      const days = leavePeriod(r.startDate, r.endDate);
+      const days = leavePeriod(r.startDate, r.endDate, r.startDate <= r.endDate ? await repo.holidays(tx, r.startDate, r.endDate) : []);
       const self = await me(tx, ctx);
       const e = await subject(tx, ctx, self, r.employeeId);
       if (!e.write) throw denied('the employee is outside your hr.leave.write scope');

@@ -5,14 +5,14 @@ import { HrConflict, HrInvalid } from './hr';
 
 export interface Location { latitude: number; longitude: number; accuracy: number | null }
 export interface Punch { ip: string | null; location: Location | null }
-export interface AttendanceSettings { timezone: string; requireLocation: boolean }
+export interface AttendanceSettings { timezone: string; requireLocation: boolean; lateGraceMinutes: number }
 export interface AttendanceEntry {
   id: string; employeeId: string; employeeName: string; clockIn: Date; clockOut: Date | null; timezone: string; workDate: string;
   source: 'clock' | 'manual'; note: string | null; punchIn: Punch; punchOut: Punch | null;
   createdBy: string; createdAt: Date; updatedBy: string | null; updatedAt: Date | null;
 }
 
-export const DEFAULT_SETTINGS: AttendanceSettings = { timezone: 'Africa/Tunis', requireLocation: false };
+export const DEFAULT_SETTINGS: AttendanceSettings = { timezone: 'Africa/Tunis', requireLocation: false, lateGraceMinutes: 5 };
 const MAX_SHIFT_MS = 24 * 3600_000;
 
 /** Whether `tz` is an IANA zone this runtime knows. */

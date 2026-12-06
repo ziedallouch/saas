@@ -5,7 +5,7 @@
 - **Branch:** everything is on `main` (the `hr-module` work was merged; the branch is gone). Last commit
   `a18a831`. A git worktree under `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the
   main checkout.
-- **Next task:** attendance step 1 (presence, merged in `main`) and step 2 (planning, on `claude/hr-attendance-task-84247a`) are built but not checked in the browser; `hr.planning` must be added to a pack (new pack version) before tenants see it. Then step 3 (holidays + report). Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
+- **Next task:** attendance steps 1–2 (in `main`) and step 3 (holidays + time report, on `claude/hr-attendance-task-84247a`) are built and checked in the browser (`catalog:sync` now also brings existing tenants' system roles up to the templates); `hr.planning` must be added to a pack (new pack version) before tenants see planning, holidays or the report. Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
   Smaller follow-ups are listed under Phase 7 (grantable-permissions endpoint, tenant-user polish).
 - **Run locally:** Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` up; `app/dev/.env` present
   (gitignored; copy it into a new worktree or user and staff creation answer 503). Then `cd app && npm run migrate`
@@ -535,6 +535,26 @@ whole department tree in TypeScript. Portal: `pages/hr/planning/` (department we
 for that employee's month, day dialog, pattern assignment, patterns dialog) and a Manager field in the department dialog.
 Tests: `domain/planning.test.ts`, `src/hr/planning.e2e.test.ts`; 0004 applied and manifest synced locally. Not checked in the
 browser; `hr.planning` is in no pack yet.
+
+**Update 2026-12-06 (HR time report, step 3 of 3):** migration `hr/0005_report.sql`: `hr.holiday` (one per date) and
+`hr.settings.late_grace_minutes` (default 5, 0–120; in the Attendance settings dialog). Holidays: `/hr/planning/holidays`
+(read `hr.planning.read`, write tenant scope on `hr.planning.write`; a Holidays button on the Planning page); new leave
+requests skip them when counting days (existing requests keep their count). Report `GET /hr/report?from&to&departmentId|employeeId`
+(guard on `hr.attendance`, `hr.planning` checked in the application since the guard takes one feature): computed on read in
+`domain/report.ts` — holiday/leave plan 0, overtime per day and per ISO week (worked − planned when positive), late / left
+early beyond the grace counted in full, absent = planned past day with no punch. Rows: planning and attendance both readable,
+or the department-manager relationship (`planning.ts` now exports `plannedDays`). Known limits: one entry over lunch counts
+the break as worked; a week cut by the period counts only its days inside it; the planning grid does not mark holidays.
+Portal: `pages/hr/report/` (department + week/month totals, a name opens the day-by-day detail), nav item "Time report"
+(`hr.attendance.read`), `department-options.ts` shared by Planning and Report. Tests: `domain/report.test.ts`,
+`src/hr/report.e2e.test.ts`; 0005 applied and manifest synced locally. Checked in the browser 2026-12-06 (holiday add,
+grace setting, week and month report with the expected figures). **Gap found:** a tenant's system roles are copied from
+`platform.system_role` only at tenant creation (`seedSystemRoles`), so permissions added to a manifest later
+(`hr.attendance.manage`, `hr.planning.*`) never reach existing tenants, and the role dialog cannot add them by hand. Fixed in the
+local dev DB by hand first, then in code: `seedSystemRoles` is now additive (missing roles and grants only; a custom role
+that took a template's name is left alone) and `npm run catalog:sync` reruns it for every tenant in `tenant_directory`, one
+transaction each under its own `app.tenant_id`, after all manifests synced. Additive only: a permission dropped from a
+template stays granted. Test: rerun case in `access/infrastructure/role.repository.drizzle.test.ts`.
 
 **Update 2026-12-01 (tenant users and access, branch `hr-module`):** design
 `docs/superpowers/specs/2026-12-01-tenant-users-design.md`, plan `docs/superpowers/plans/2026-12-01-tenant-users.md`.
