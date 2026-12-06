@@ -46,9 +46,16 @@ describe('tenant custom roles', () => {
     expect(custom(await call('GET', '/roles', admin))).toEqual([]);
   });
 
+  it('lists every active catalog permission as grantable, even one no role holds', async () => {
+    const r = await call('GET', '/roles/permissions', user(await newTenant(), true));
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual(expect.arrayContaining([`${M}.leave.read`, `${M}.leave.approve`, `${M}.payroll.read`]));
+  });
+
   it('only a tenant-admin — not a user holding permissions, not platform staff', async () => {
     const t = await newTenant();
     expect((await call('GET', '/roles', user(t, false, [`${M}.leave.approve`]))).status).toBe(403);
+    expect((await call('GET', '/roles/permissions', user(t, false, [`${M}.leave.approve`]))).status).toBe(403);
     expect((await call('POST', '/roles', platform(['super-admin'], t), { name: 'X', permissions: [] })).status).toBe(403);
   });
 

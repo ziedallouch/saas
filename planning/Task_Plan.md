@@ -353,8 +353,10 @@ gitignored, is the untouched reference — copy from it, never import it):
 
 - [x] **Main app: Users and Roles** (2026-12-01) — Administration section for `tenant-admin`: add a user (temporary
       password), turn off/on, roles with a scope per role; custom roles editor. See Phase 4 "Tenant user management"
-- [ ] **Grantable-permissions endpoint** for the Roles editor — today the checkbox list is built from the permissions
+- [x] **Grantable-permissions endpoint** for the Roles editor — today the checkbox list is built from the permissions
       existing roles hold (`/catalog` lists none), so a manifest permission no system role holds cannot be picked
+      — `GET /roles/permissions` (tenant-admin): every active catalog permission; the Roles dialog lists those (2026-12-06).
+      e2e-tested; not checked in the browser
 - [ ] Tenant-user polish left from review (none blocks merge): own status change hidden but no client route guard on
       `/admin/*`; error banner shown together with "No users yet"; scope chip shows the raw value; `apiMessage` lives in
       `pages/hr/hr-api.ts`; 23503 always says "role not found"; `PUT /users/:id/roles` reads all tenant assignments back;

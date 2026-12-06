@@ -7,4 +7,4 @@
     <app-role-table [roles]="roles()" [loading]="loading()" (create)="dialog().open()" (show)="dialog().open($event)" (remove)="confirmDelete($event)" />
 </div>
 
-<app-role-dialog [roles]="roles()" [modules]="modules()" [busy]="busy()" (save)="save($event)" />
+<app-role-dialog [permissions]="grantable()" [modules]="modules()" [busy]="busy()" (save)="save($event)" />

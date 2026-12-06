@@ -17,6 +17,7 @@ export class AdminApi {
         firstValueFrom(this.http.put<Assignment[]>(`${GATEWAY_URL}/users/${id}/roles`, { roles }));
 
     roles = () => firstValueFrom(this.http.get<Role[]>(`${GATEWAY_URL}/roles`));
+    grantable = () => firstValueFrom(this.http.get<string[]>(`${GATEWAY_URL}/roles/permissions`));
     createRole = (body: { name: string; permissions: string[] }) => firstValueFrom(this.http.post<Role>(`${GATEWAY_URL}/roles`, body));
     updateRole = (id: string, body: { name: string; permissions: string[] }) => firstValueFrom(this.http.put<Role>(`${GATEWAY_URL}/roles/${id}`, body));
     deleteRole = (id: string) => firstValueFrom(this.http.delete<void>(`${GATEWAY_URL}/roles/${id}`));

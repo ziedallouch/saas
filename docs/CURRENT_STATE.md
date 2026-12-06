@@ -610,3 +610,8 @@ that ships a `manifest.json`: each controller has a class-level `@RequireFeature
 code never imports `pg` or calls `dbOfPool` (tenant transaction only). Three fixtures break it on purpose. The two earlier
 architecture failures are fixed: the tenant-directory pool provider moved into `tenancy/infrastructure/`, and
 `tenant_directory` is listed as a tenancy table. `npm test`: 314 passed. HR approval chains parked as Q16; second module waits on Q3.
+
+**Update 2026-12-06 (grantable permissions):** `GET /roles/permissions`, tenant-admin only, returns every active catalog
+permission (`CatalogApi.activePermissions()` with no argument). The main portal's Roles dialog offers those instead of the
+permissions existing roles happen to hold, plus the open role's own (it may hold a deprecated one). e2e in
+`src/role/role.e2e.test.ts`; `ng build main` passes; not checked in the browser.

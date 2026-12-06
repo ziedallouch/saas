@@ -37,10 +37,10 @@ export class DrizzleCatalogRepository implements CatalogRepository {
     return (await this.featureRows()).map(({ id, code, name, status, requires: r }) => ({ id, code, name, status, requires: r }));
   }
 
-  async activePermissions(codes: string[]): Promise<string[]> {
-    if (!codes.length) return [];
+  async activePermissions(codes?: string[]): Promise<string[]> {
+    if (codes && !codes.length) return [];
     const rows = await this.db.select({ code: permission.code }).from(permission)
-      .where(and(inArray(permission.code, codes), eq(permission.status, 'active'))).orderBy(asc(permission.code));
+      .where(and(codes && inArray(permission.code, codes), eq(permission.status, 'active'))).orderBy(asc(permission.code));
     return rows.map((r) => r.code);
   }
 

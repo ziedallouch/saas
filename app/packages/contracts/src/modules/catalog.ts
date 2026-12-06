@@ -7,7 +7,8 @@ export interface SystemRoleDef { name: string; permissions: string[] }   // orde
 export interface CatalogApi {
   modules(): Promise<CatalogModule[]>;
   features(): Promise<FeatureRef[]>;                    // all, ordered by code
-  activePermissions(codes: string[]): Promise<string[]>;
+  /** Of `codes`, those active; every active permission when `codes` is omitted. Ordered by code. */
+  activePermissions(codes?: string[]): Promise<string[]>;
   /** On tx when given: a caller holding a tenant transaction must not check out a second pool connection. */
   systemRoles(tx?: TxHandle): Promise<SystemRoleDef[]>;
   navigationItems(): Promise<NavigationItemDef[]>;      // ordered by module code, position

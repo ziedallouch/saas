@@ -7,7 +7,7 @@ export type CatalogKind = 'feature' | 'permission';
 export interface CatalogRepository {
   modules(): Promise<CatalogModule[]>;
   features(): Promise<FeatureRef[]>;
-  activePermissions(codes: string[]): Promise<string[]>;
+  activePermissions(codes?: string[]): Promise<string[]>;
   /** On the given transaction's connection when there is one (system_role is global, no RLS), else on the pool. */
   systemRoles(tx?: TxHandle): Promise<SystemRoleDef[]>;
   navigationItems(): Promise<NavigationItemDef[]>;

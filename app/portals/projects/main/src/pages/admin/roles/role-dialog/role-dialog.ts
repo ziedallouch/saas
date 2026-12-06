@@ -6,8 +6,8 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { CatalogModule, Role } from '../../admin.models';
 
-// No endpoint lists permissions: the pickable ones are those the existing roles carry, and the system
-// roles carry every permission a module manifest declares. Grouped by module code, named from /catalog.
+// The pickable permissions are every active one in the catalog (GET /roles/permissions), grouped by module
+// code and named from /catalog.
 @Component({
     selector: 'app-role-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,7 +16,7 @@ import { CatalogModule, Role } from '../../admin.models';
 })
 export class RoleDialog {
     private cdr = inject(ChangeDetectorRef);
-    roles = input<Role[]>([]);
+    permissions = input<string[]>([]);
     modules = input<CatalogModule[]>([]);
     busy = input(false);
     visible = model(false);
@@ -25,7 +25,7 @@ export class RoleDialog {
     private held = signal<string[]>([]);
     /** Every known permission plus the open role's own (it may hold one since deprecated), by module code. */
     groups = computed(() => {
-        const all = new Set([...this.roles().flatMap((r) => r.permissions), ...this.held()]);
+        const all = new Set([...this.permissions(), ...this.held()]);
         const names = new Map(this.modules().map((m) => [m.code, m.name]));
         const byModule = new Map<string, string[]>();
         for (const p of [...all].sort()) byModule.set(p.split('.')[0], [...(byModule.get(p.split('.')[0]) ?? []), p]);

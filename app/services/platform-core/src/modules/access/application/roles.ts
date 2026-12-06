@@ -10,6 +10,8 @@ import type { RoleRepository } from './role.repository';
 //
 export interface Roles {
   list(ctx: ErpContext): Promise<Role[]>;
+  /** Every active permission in the catalog: what the Roles editor may offer. */
+  grantable(ctx: ErpContext): Promise<string[]>;
   create(ctx: ErpContext, name: string, permissions: string[]): Promise<Role>;
   /** Replaces name and permissions. Members' cached permissions are busted after commit. */
   update(ctx: ErpContext, id: string, name: string, permissions: string[]): Promise<Role>;
@@ -51,6 +53,11 @@ export function roles(tenantTx: TenantTx, repo: RoleRepository, catalog: Catalog
     list(ctx) {
       requireTenantAdmin(ctx);
       return tenantTx.run(ctx, (tx) => repo.list(tx));
+    },
+
+    grantable(ctx) {
+      requireTenantAdmin(ctx);
+      return catalog.activePermissions();
     },
 
     async create(ctx, name, permissions) {

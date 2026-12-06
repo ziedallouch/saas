@@ -21,6 +21,11 @@ export class RoleController {
     return this.roles.list(currentContext());
   }
 
+  @Get('permissions')
+  grantable() {
+    return this.roles.grantable(currentContext());
+  }
+
   @Post()
   @HttpCode(201)
   create(@Body() body: unknown) {

@@ -25,6 +25,7 @@ export class Roles implements OnInit {
 
     roles = signal<Role[]>([]);
     modules = signal<CatalogModule[]>([]);
+    grantable = signal<string[]>([]);
 
     loading = signal(true);
     busy = signal(false);
@@ -70,9 +71,10 @@ export class Roles implements OnInit {
         this.loading.set(true);
         this.error.set('');
         try {
-            const [roles, modules] = await Promise.all([this.api.roles(), this.api.catalog().catch(() => [])]);
+            const [roles, modules, grantable] = await Promise.all([this.api.roles(), this.api.catalog().catch(() => []), this.api.grantable()]);
             this.roles.set(roles);
             this.modules.set(modules);
+            this.grantable.set(grantable);
         } catch (e) {
             this.error.set(apiMessage(e));
         } finally {

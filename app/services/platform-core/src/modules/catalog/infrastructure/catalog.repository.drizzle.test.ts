@@ -40,6 +40,9 @@ describe('CatalogApi (Drizzle)', () => {
       // payroll.read was deprecated by the second sync; unknown codes are not permissions.
       expect(await api.activePermissions([`${m}.payroll.read`, `${m}.employee.read`, `${m}.nope.read`])).toEqual([`${m}.employee.read`]);
       expect(await api.activePermissions([])).toEqual([]);
+      const all = await api.activePermissions();
+      expect(all).toContain(`${m}.employee.read`);
+      expect(all).not.toContain(`${m}.payroll.read`);
       // The second manifest declares no menu and no roles: both are replaced, i.e. emptied.
       expect((await api.navigationItems()).filter((n) => n.module === m)).toEqual([]);
       expect((await api.systemRoles()).filter((r) => r.name.startsWith(m))).toEqual([]);
