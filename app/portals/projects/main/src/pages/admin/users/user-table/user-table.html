@@ -33,7 +33,7 @@
             <td><p-tag [value]="u.status === 'active' ? 'Active' : 'Disabled'" [severity]="u.status === 'active' ? 'success' : 'secondary'" /></td>
             <td>
                 @for (r of u.roles; track r.roleId) {
-                    <p-tag [value]="r.roleName + ' · ' + r.scope" severity="info" styleClass="mr-1 mb-1" />
+                    <p-tag [value]="r.roleName + ' · ' + scopeLabels[r.scope]" severity="info" styleClass="mr-1 mb-1" />
                 } @empty {
                     <span class="text-muted-color">No roles</span>
                 }
@@ -48,6 +48,8 @@
         </tr>
     </ng-template>
     <ng-template #emptymessage>
-        <tr><td colspan="5">No users yet.</td></tr>
+        @if (!failed()) {
+            <tr><td colspan="5">No users yet.</td></tr>
+        }
     </ng-template>
 </p-table>

@@ -77,9 +77,10 @@ export class DrizzleRoleRepository implements RoleRepository {
     return (await dbOf(tx).select({ id: tenantUser.id }).from(tenantUser).where(eq(tenantUser.id, userId))).length > 0;
   }
 
-  assignments(tx: TxHandle): Promise<RoleAssignment[]> {
+  assignments(tx: TxHandle, userId?: string): Promise<RoleAssignment[]> {
     return dbOf(tx).select({ userId: userRole.userId, roleId: userRole.roleId, roleName: role.name, scope: userRole.scope }).from(userRole)
       .innerJoin(role, and(eq(role.tenantId, userRole.tenantId), eq(role.id, userRole.roleId)))
+      .where(userId ? eq(userRole.userId, userId) : undefined)
       .orderBy(asc(role.name));
   }
 

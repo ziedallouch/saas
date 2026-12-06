@@ -23,8 +23,8 @@ export interface RoleRepository {
   /** Replaces the user's assignments. A role id this tenant cannot see throws Postgres 23503. */
   setUserRoles(tx: TxHandle, userId: string, roles: { roleId: string; scope: Scope }[]): Promise<void>;
   userExists(tx: TxHandle, userId: string): Promise<boolean>;
-  /** Every assignment in the tenant, with its role name, ordered by role name. */
-  assignments(tx: TxHandle): Promise<RoleAssignment[]>;
+  /** Every assignment in the tenant (or only userId's), with its role name, ordered by role name. */
+  assignments(tx: TxHandle, userId?: string): Promise<RoleAssignment[]>;
   recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void>;
   /** Copies the templates into the tenant as system roles, with their permissions; adds only what is missing, so it can be rerun. */
   seedSystemRoles(tx: TxHandle, tenantId: string, roles: SystemRoleDef[]): Promise<void>;

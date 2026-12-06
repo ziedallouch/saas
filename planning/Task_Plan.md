@@ -357,10 +357,13 @@ gitignored, is the untouched reference — copy from it, never import it):
       existing roles hold (`/catalog` lists none), so a manifest permission no system role holds cannot be picked
       — `GET /roles/permissions` (tenant-admin): every active catalog permission; the Roles dialog lists those (2026-12-06).
       e2e-tested; not checked in the browser
-- [ ] Tenant-user polish left from review (none blocks merge): own status change hidden but no client route guard on
+- [x] Tenant-user polish left from review (none blocks merge): own status change hidden but no client route guard on
       `/admin/*`; error banner shown together with "No users yet"; scope chip shows the raw value; `apiMessage` lives in
       `pages/hr/hr-api.ts`; 23503 always says "role not found"; `PUT /users/:id/roles` reads all tenant assignments back;
       `READ_ONLY_MIRRORS` does not enforce no-writes; no repository-level tests for `setUserRoles` / disabled grants
+      — all eight done 2026-12-06: `/admin/*` guard (tenant-admin → else Access denied), empty row hidden on error, scope
+      labels from `SCOPES`, one shared `apiMessage`, 23503 names role or user by constraint, assignments filtered in SQL,
+      architecture check that a module never writes its read-only mirror, repository tests. Not checked in the browser
 - [ ] Tenant Portal: signup, billing history (subscription view and user management done)
 - [ ] Admin Portal: manage tenants, packs, modules, pricing, support tools
 

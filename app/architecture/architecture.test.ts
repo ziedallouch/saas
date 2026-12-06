@@ -60,6 +60,27 @@ function tableOwnershipViolations(base = APP, schemaOwners = SCHEMA_OWNERS): str
   return out;
 }
 
+/** A READ_ONLY_MIRRORS module never passes its mirror's Drizzle symbol to `.insert(`, `.update(` or `.delete(`. */
+function mirrorWriteViolations(base = APP): string[] {
+  const dir = join(base, 'services/platform-core/src/modules');
+  const out: string[] = [];
+  for (const mirror of READ_ONLY_MIRRORS) {
+    const [mod, key] = mirror.split(':');
+    const table = key.split('.')[1];
+    const files = existsSync(join(dir, mod)) ? tsFiles(join(dir, mod)).filter((f) => !f.endsWith('.test.ts')) : [];
+    const sources = files.map((f) => [f, readFileSync(f, 'utf8')] as const);
+    // shortcut: matches by table name only, not schema; enough while a mirror's name is unique in its module.
+    const symbols = sources.flatMap(([, src]) =>
+      [...src.matchAll(new RegExp(`(\\w+)\\s*=\\s*(?:\\w+|pgSchema\\([^)]*\\))\\.table\\(\\s*['"]${table}['"]`, 'g'))].map((m) => m[1]));
+    for (const [file, src] of sources) {
+      for (const sym of symbols) {
+        if (new RegExp(`\\.(?:insert|update|delete)\\(\\s*${sym}\\b`).test(src)) out.push(`${file.slice(dir.length + 1).replace(/\\/g, '/')}: writes ${key}, a read-only mirror in ${mod}`);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * MODULE_CONTRACT §3-§4, for every module that ships a manifest (an ERP module, not the platform):
  * each controller is gated at class level by `@RequireFeature` naming one of its own manifest's features, and
@@ -103,6 +124,7 @@ const FIXTURES: [string, string, string][] = [
   ['module-contract', 'module-contract-no-feature', 'controller without a class-level @RequireFeature'],
   ['module-contract', 'module-contract-foreign-feature', "@RequireFeature('crm.lead') is not in x/manifest.json"],
   ['module-contract', 'module-contract-pool', 'opens its own connection'],
+  ['mirror-write', 'mirror-write', 'writes platform.tenant_user, a read-only mirror in access'],
 ];
 
 async function violations(rule: string, fixture: string): Promise<unknown[]> {
@@ -111,6 +133,7 @@ async function violations(rule: string, fixture: string): Promise<unknown[]> {
   // No schema owners: the fixtures must break the rule whichever modules the app registers.
   if (rule === 'table-ownership') return tableOwnershipViolations(join(APP, fixture), {});
   if (rule === 'module-contract') return moduleContractViolations(join(APP, fixture));
+  if (rule === 'mirror-write') return mirrorWriteViolations(join(APP, fixture));
   return (await cruise([fixture])).filter((v) => v.rule === rule);
 }
 
@@ -121,6 +144,7 @@ describe('architecture', () => {
   it('each table is defined once, by its owner', () => expect(tableOwnershipViolations()).toEqual([]));
   it('module controllers are feature-gated and module data goes through the tenant transaction', () =>
     expect(moduleContractViolations()).toEqual([]));
+  it("a module never writes its read-only mirror of another module's table", () => expect(mirrorWriteViolations()).toEqual([]));
   it('a table in a module\'s own schema is not taken for the platform table of the same name', () =>
     expect(tableOwnershipViolations(join(APP, 'architecture/fixtures/table-ownership-schema'), { hr: 'hr' })).toEqual([]));
   it.each(FIXTURES)('rule %s fires on fixture %s', async (rule, dir, mark) => {

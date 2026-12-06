@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { MessageModule } from 'primeng/message';
 import { localDay } from '../attendance/attendance-format';
 import { DepartmentOption, departmentOptions } from '../department-options';
-import { apiMessage, HrApi } from '../hr-api';
+import { apiMessage } from '@/api/api-message';
+import { HrApi } from '../hr-api';
 import { ReportRow } from '../hr.models';
 import { addDays, dayLabel, mondayOf, monthLabel, monthOf } from '../planning/planning-format';
 import { ReportDaysDialog } from './report-days-dialog/report-days-dialog';

@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, v
 import { MessageService } from 'primeng/api';
 import { MessageModule } from 'primeng/message';
 import { ToastModule } from 'primeng/toast';
-import { apiMessage, HrApi } from '../hr-api';
+import { apiMessage } from '@/api/api-message';
+import { HrApi } from '../hr-api';
 import { Contract, ContractType, Department, Employee, EmployeeRow } from '../hr.models';
 import { ContractsDialog } from './contracts-dialog/contracts-dialog';
 import { EmployeeDialog } from './employee-dialog/employee-dialog';

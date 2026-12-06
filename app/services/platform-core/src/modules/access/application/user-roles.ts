@@ -10,6 +10,9 @@ export interface UserRoles {
 }
 export const USER_ROLES = Symbol('USER_ROLES');
 
+/** user_role's foreign keys (migrations/platform/0002, auto-named, and 0012) to what they point at. */
+const FK_SUBJECT: Record<string, string> = { user_role_tenant_id_role_id_fkey: 'role', user_role_user_fk: 'user' };
+
 export function userRoles(tenantTx: TenantTx, repo: RoleRepository, cache: CacheBuster): UserRoles {
   return {
     async set(ctx, userId, roles) {
@@ -18,10 +21,11 @@ export function userRoles(tenantTx: TenantTx, repo: RoleRepository, cache: Cache
       const out = await tenantTx.run(ctx, async (tx) => {
         if (!(await repo.userExists(tx, userId))) throw apiError(404, 'NOT_FOUND', 'user not found');
         // The composite FK and RLS make another tenant's role id a foreign-key violation.
-        await repo.setUserRoles(tx, userId, roles).catch((e: { code?: string }) => {
-          throw e.code === '23503' ? apiError(404, 'NOT_FOUND', 'role not found') : e;
+        await repo.setUserRoles(tx, userId, roles).catch((e: { code?: string; constraint?: string }) => {
+          if (e.code !== '23503') throw e;
+          throw apiError(404, 'NOT_FOUND', `${FK_SUBJECT[e.constraint ?? ''] ?? 'role or user'} not found`);
         });
-        return (await repo.assignments(tx)).filter((a) => a.userId === userId);
+        return repo.assignments(tx, userId);
       });
       await cache.bustPermissions(ctx, [userId]);
       return out.map(({ roleId, roleName, scope }) => ({ roleId, roleName, scope }));

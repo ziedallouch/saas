@@ -3,7 +3,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { MessageModule } from 'primeng/message';
 import { ToastModule } from 'primeng/toast';
-import { apiMessage } from '../../hr/hr-api';
+import { apiMessage } from '@/api/api-message';
 import { AdminApi } from '../admin-api';
 import { CatalogModule, Role } from '../admin.models';
 import { RoleDialog } from './role-dialog/role-dialog';

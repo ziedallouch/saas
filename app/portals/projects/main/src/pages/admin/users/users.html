@@ -4,7 +4,7 @@
     @if (error()) {
         <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
     }
-    <app-user-table [rows]="rows()" [loading]="loading()" [me]="me"
+    <app-user-table [rows]="rows()" [loading]="loading()" [failed]="!!error()" [me]="me"
         (create)="newUserDialog().open()" (editRoles)="rolesDialog().open($event)" (toggleStatus)="confirmStatus($event)" />
 </div>
 

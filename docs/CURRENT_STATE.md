@@ -615,3 +615,9 @@ architecture failures are fixed: the tenant-directory pool provider moved into `
 permission (`CatalogApi.activePermissions()` with no argument). The main portal's Roles dialog offers those instead of the
 permissions existing roles happen to hold, plus the open role's own (it may hold a deprecated one). e2e in
 `src/role/role.e2e.test.ts`; `ng build main` passes; not checked in the browser.
+
+**Update 2026-12-06 (tenant-user polish):** the eight review leftovers are fixed (see Task_Plan Phase 7). `apiMessage` now
+lives only in `portals/shared/api/api-message.ts` and adds plain sentences for `FEATURE_NOT_ENTITLED` / `PERMISSION_DENIED`
+(the subscription portal gets them too). New architecture rule `mirror-write`. `npm test` 320 passed with
+`--maxWorkers=2`; with default parallelism a few unrelated e2e tests hit vitest's 5 s timeout on this machine (different
+ones each run). Both portals build; nothing browser-checked.

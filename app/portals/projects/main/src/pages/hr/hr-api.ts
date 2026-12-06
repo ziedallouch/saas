@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
@@ -83,13 +83,4 @@ export class HrApi {
     /** Presence against planning: one department's members, or one employee; at most 62 days. */
     report = (q: { from: string; to: string; departmentId?: string; employeeId?: string }) =>
         firstValueFrom(this.http.get<ReportRow[]>(`${this.url}/report`, { params: q }));
-}
-
-/** The API's own message, as-is: 400/403/404/409 explain themselves. A missing feature gets a plain sentence. */
-export function apiMessage(e: unknown): string {
-    if (!(e instanceof HttpErrorResponse)) return String(e);
-    const err = e.error?.error;
-    if (err?.code === 'FEATURE_NOT_ENTITLED') return 'This part of HR is not in your pack. Contact your provider to add it.';
-    if (err?.code === 'PERMISSION_DENIED') return `You do not have access to this (${err.message}).`;
-    return err?.message ?? `request failed (${e.status})`;
 }

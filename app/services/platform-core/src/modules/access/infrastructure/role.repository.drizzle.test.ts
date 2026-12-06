@@ -51,6 +51,7 @@ afterAll(async () => {
   for (const t of [a, b]) {
     await asTenant(m, t, async () => {
       await m.query('DELETE FROM platform.role WHERE tenant_id = $1', [t]);
+      await m.query('DELETE FROM platform.tenant_user WHERE tenant_id = $1', [t]);
       await m.query('DELETE FROM platform.tenant WHERE id = $1', [t]);
     });
   }
@@ -106,5 +107,59 @@ describe('seedSystemRoles rerun (the deploy step on existing tenants)', () => {
     ]);
     const bRoles = (await tenantTx.run(tenantCtx(b), (tx) => repo.list(tx))).filter((r) => r.name === `${S} Employee`);
     expect(bRoles).toEqual([expect.objectContaining({ isSystem: false, permissions: [] })]);
+  });
+});
+
+describe('setUserRoles and grants', () => {
+  /** A tenant user the way tenancy will insert it (test-only SQL). */
+  const user = (t: string, status = 'active') => asTenant(db, t, async () => {
+    const id = randomUUID();
+    await db.query('INSERT INTO platform.tenant_user (id, tenant_id, email, first_name, last_name, status) VALUES ($1, $2, $3, $4, $4, $5)',
+      [id, t, `${id}@x.test`, 'U', status]);
+    return id;
+  });
+  const roleId = async (t: string, name: string) =>
+    (await tenantTx.run(tenantCtx(t), (tx) => repo.list(tx))).find((r) => r.name === name)!.id;
+  const set = (t: string, userId: string, roles: { roleId: string; scope: 'self' | 'tenant' }[]) =>
+    tenantTx.run(tenantCtx(t), (tx) => repo.setUserRoles(tx, userId, roles));
+
+  it("replaces the set, and assignments(userId) returns only that user's", async () => {
+    const [u, other] = [await user(a), await user(a)];
+    const [employee, manager] = [await roleId(a, `${S} Employee`), await roleId(a, `${S} Manager`)];
+    await set(a, other, [{ roleId: employee, scope: 'self' }]);
+    await set(a, u, [{ roleId: employee, scope: 'self' }]);
+    await set(a, u, [{ roleId: manager, scope: 'tenant' }]);
+
+    expect(await tenantTx.run(tenantCtx(a), (tx) => repo.assignments(tx, u)))
+      .toEqual([{ userId: u, roleId: manager, roleName: `${S} Manager`, scope: 'tenant' }]);
+    await set(a, u, []);
+    expect(await tenantTx.run(tenantCtx(a), (tx) => repo.assignments(tx, u))).toEqual([]);
+  });
+
+  it("another tenant's role or user, or an unknown one, is a 23503 naming the foreign key", async () => {
+    const [u, theirs] = [await user(a), await user(b)];
+    const bRole = (await tenantTx.run(tenantCtx(b), (tx) => repo.insert(tx, `${S} b-only`)))!;
+    const employee = await roleId(a, `${S} Employee`);
+    const role = { code: '23503', constraint: 'user_role_tenant_id_role_id_fkey' };
+    const usr = { code: '23503', constraint: 'user_role_user_fk' };
+
+    await expect(set(a, u, [{ roleId: bRole, scope: 'self' }])).rejects.toMatchObject(role);
+    await expect(set(a, u, [{ roleId: randomUUID(), scope: 'self' }])).rejects.toMatchObject(role);
+    await expect(set(a, theirs, [{ roleId: employee, scope: 'self' }])).rejects.toMatchObject(usr);
+    await expect(set(a, randomUUID(), [{ roleId: employee, scope: 'self' }])).rejects.toMatchObject(usr);
+    expect(await tenantTx.run(tenantCtx(b), (tx) => repo.assignments(tx, theirs))).toEqual([]);
+  });
+
+  it("a disabled user's roles grant nothing, and grants are per tenant", async () => {
+    const [u, off] = [await user(a), await user(a, 'disabled')];
+    const manager = await roleId(a, `${S} Manager`);
+    for (const id of [u, off]) await set(a, id, [{ roleId: manager, scope: 'tenant' }]);
+    const grants = (t: string, id: string) => tenantTx.run(tenantCtx(t), (tx) => repo.grants(tx, id));
+
+    expect((await grants(a, u)).filter((g) => g.permission.startsWith(S))).toEqual([
+      { permission: `${S}.leave.approve`, scope: 'tenant' }, { permission: `${S}.leave.read`, scope: 'tenant' },
+    ]);
+    expect(await grants(a, off)).toEqual([]);
+    expect(await grants(b, u)).toEqual([]);
   });
 });

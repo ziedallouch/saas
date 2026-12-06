@@ -4,7 +4,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { MessageModule } from 'primeng/message';
 import { ToastModule } from 'primeng/toast';
 import { currentUser } from '@/auth/auth';
-import { apiMessage } from '../../hr/hr-api';
+import { apiMessage } from '@/api/api-message';
 import { AdminApi } from '../admin-api';
 import { Role, Scope, TenantUser, UserRow } from '../admin.models';
 import { NewUser, NewUserDialog } from './new-user-dialog/new-user-dialog';
