@@ -13,6 +13,30 @@ services:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "erp"]
       interval: 2s
       retries: 30
+  # Database GUI at http://localhost:55050. Opt-in: `npm run db:gui`.
+  # Desktop mode: no pgAdmin login; the `erp` server is pre-registered from ./pgadmin.
+  # It asks for a password on connect: leave it empty (Postgres runs trust auth above).
+  pgadmin:
+    image: dpage/pgadmin4:8.14
+    profiles: ["gui"]
+    environment:
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      # The entrypoint refuses to start without these; unused in desktop mode.
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: unused
+    ports:
+      - "127.0.0.1:55050:80"
+    volumes:
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/misc/ping"]
+      interval: 5s
+      start_period: 20s
+      retries: 30
   # Entitlement cache read by the gateway. Port 56379, not 6379, like Postgres above.
   redis:
     image: redis:7.4.1-alpine

@@ -7,7 +7,8 @@
   ],
   "scripts": {
     "db:up": "docker compose -f dev/docker-compose.yml up -d --wait",
-    "db:down": "docker compose -f dev/docker-compose.yml down",
+    "db:down": "docker compose -f dev/docker-compose.yml --profile gui down",
+    "db:gui": "docker compose -f dev/docker-compose.yml --profile gui up -d --wait pgadmin",
     "test": "vitest run",
     "migrate": "node scripts/migrate.mjs",
     "dev": "vite-node scripts/dev-server.ts",
