@@ -102,7 +102,7 @@ export class DrizzleHrRepository implements HrRepository {
     const { rows } = await db.execute(sql`
       WITH RECURSIVE chain AS (
         SELECT id, parent_id, 0 AS depth FROM hr.department WHERE id = ${e.departmentId}
-        UNION ALL SELECT p.id, p.parent_id, c.depth + 1 FROM hr.department p JOIN chain c ON p.id = c.parent_id)
+        UNION ALL SELECT p.id, p.parent_id, c.depth + 1 FROM hr.department p JOIN chain c ON p.id = c.parent_id WHERE c.depth < 64)
       SELECT c.id AS "departmentId", dm.employee_id AS "managerEmployeeId",
              CASE WHEN m.status = 'active' THEN m.user_id END AS "managerUserId"
       FROM chain c LEFT JOIN hr.department_manager dm ON dm.department_id = c.id
