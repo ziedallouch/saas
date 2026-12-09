@@ -1,9 +1,23 @@
 import { randomUUID } from 'node:crypto';
-import type { Client } from 'pg';
+import { Pool, type Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ErpContext, Graph, TxHandle } from '@erp/contracts';
+import { TenantConnectionProvider } from '@erp/nest-platform';
 import { asTenant, connect, urls } from '@erp/testing';
+import { TenantTxAdapter } from '../../../shared/infrastructure/tenant-tx.adapter';
+import { WorkflowConflict } from '../domain/flow';
+import { DrizzleWorkflowRepository } from './workflow.repository.drizzle';
 
 // Against the dev database as erp_app (never the owner): the workflow tables force RLS and keep tenants apart.
+
+const pool = new Pool({ connectionString: urls.app, max: 4 });
+const tenantTx = new TenantTxAdapter(new TenantConnectionProvider(pool));
+const repo = new DrizzleWorkflowRepository();
+const G = { levels: [], settings: {} } as unknown as Graph;
+const run = <T>(tenantId: string, fn: (tx: TxHandle) => Promise<T>) => tenantTx.run({
+  v: 1, requestId: 'r', issuedAt: 0, expiresAt: 1, subject: { userId: 'u', username: 'u' },
+  tenant: { tenantId, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {} },
+} as ErpContext, fn);
 
 let app: Client;
 let migrator: Client;
@@ -17,9 +31,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const t of [A, B]) {
-    await asTenant(migrator, t, () => migrator.query('DELETE FROM workflow.definition WHERE tenant_id = $1', [t]));
+    for (const table of ['decision', 'request', 'assignment', 'version', 'definition'])
+      await asTenant(migrator, t, () => migrator.query(`DELETE FROM workflow.${table} WHERE tenant_id = $1`, [t]));
     await asTenant(migrator, t, () => migrator.query('DELETE FROM platform.tenant WHERE id = $1', [t]));
   }
+  await pool.end();
   await app?.end();
   await migrator?.end();
 });
@@ -42,5 +58,54 @@ describe('workflow schema', () => {
     expect(seen.rows).toEqual([]);
     const own = await asTenant(app, A, () => app.query('SELECT 1 FROM workflow.definition'));
     expect(own.rows).toHaveLength(1);
+  });
+});
+
+describe('workflow repository', () => {
+  it('publish numbers versions 1, 2 and clears the draft', async () => {
+    const out = await run(A, async (tx) => {
+      const id = await repo.insertDefinition(tx, { documentType: 'hr.leave', name: 'pub', draft: G });
+      const one = await repo.publish(tx, id, G, randomUUID());
+      const two = await repo.publish(tx, id, G, randomUUID());
+      const [d] = (await repo.definitions(tx, 'hr.leave')).filter((x) => x.id === id);
+      return { one, two, d, v: await repo.version(tx, two.versionId) };
+    });
+    expect([out.one.number, out.two.number]).toEqual([1, 2]);
+    expect(out.d.draft).toBeNull();
+    expect(out.d.latest).toEqual(out.two);
+    expect(out.v?.number).toBe(2);
+  });
+
+  it('ensureDefault twice leaves one definition and one assignment', async () => {
+    const out = await run(A, async (tx) => {
+      await repo.ensureDefault(tx, 'hr.x', G, null);
+      await repo.ensureDefault(tx, 'hr.x', G, null);
+      return { defs: await repo.definitions(tx, 'hr.x'), as: await repo.assignments(tx, 'hr.x') };
+    });
+    expect(out.defs).toHaveLength(1);
+    expect(out.defs[0].latest?.number).toBe(1);
+    expect(out.as).toEqual([{ departmentId: null, definitionId: out.defs[0].id }]);
+  });
+
+  it('move with a stale revision returns false; one request per document', async () => {
+    await run(A, async (tx) => {
+      await repo.ensureDefault(tx, 'hr.m', G, null);
+      const [d] = await repo.definitions(tx, 'hr.m');
+      const r = { documentType: 'hr.m', documentId: randomUUID(), versionId: d.latest!.versionId, requesterEmployeeId: randomUUID(), filedBy: null, status: 'in_progress' as const, level: 'l1' };
+      const id = await repo.insertRequest(tx, r);
+      expect(await repo.move(tx, id, 0, { status: 'approved', level: null })).toBe(true);
+      expect(await repo.move(tx, id, 0, { status: 'refused', level: null })).toBe(false);
+      const row = await repo.lockRequestById(tx, id);
+      expect([row?.status, row?.revision]).toEqual(['approved', 1]);
+      await repo.insertDecision(tx, { requestId: id, revision: 1, level: 'l1', state: 'approved', action: 'choose', actor: null, comment: null });
+      expect(await repo.decisions(tx, [id])).toHaveLength(1);
+      expect(await repo.decisions(tx, [])).toEqual([]);
+      await expect(repo.insertRequest(tx, r)).rejects.toBeInstanceOf(WorkflowConflict);
+    });
+  });
+
+  it('another tenant sees none of it', async () => {
+    const seen = await run(B, (tx) => repo.definitions(tx));
+    expect(seen).toEqual([]);
   });
 });
