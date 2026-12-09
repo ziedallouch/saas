@@ -58,6 +58,9 @@ export interface WorkflowApi {
   register(type: DocumentType): void;
   /** Throws a 409 AppError naming the blocked level; the caller's transaction then rolls back. */
   submit(tx: TxHandle, ctx: ErpContext, type: string, documentId: string, requesterEmployeeId: string): Promise<void>;
+  /** Locks the document's request until commit. Call it before writing the document in an action that then
+   *  calls the engine, so locks are always taken workflow request → document (the engine's own order). */
+  lock(tx: TxHandle, type: string, documentId: string): Promise<void>;
   resubmit(tx: TxHandle, ctx: ErpContext, type: string, documentId: string): Promise<void>;
   withdraw(tx: TxHandle, ctx: ErpContext, type: string, documentId: string): Promise<void>;
   status(tx: TxHandle, ctx: ErpContext, type: string, documentIds: string[]): Promise<Record<string, WorkflowStatus>>;

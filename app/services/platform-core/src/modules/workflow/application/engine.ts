@@ -172,6 +172,8 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
       if (at.kind !== 'level') await type.subject.onFinal(tx, documentId, at.kind, { userId: ctx.subject.userId, comment: null });
     })()),
 
+    lock: async (tx, code, documentId) => { await repo.lockRequest(tx, code, documentId); },
+
     resubmit: (tx, ctx, code, documentId) => mapped((async () => {
       const { r, x } = await ownRequest(tx, ctx, code, documentId);
       if (r.status !== 'returned') throw new WorkflowConflict(CHANGED);

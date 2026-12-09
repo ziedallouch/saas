@@ -131,6 +131,25 @@ describe('approval workflow over HTTP', () => {
     expect((await call('POST', `/hr/leave/requests/${made.body.id}/resubmit`, ada.asRequester, edit)).status).toBe(403); // no longer with her
   }, 30_000);
 
+  it('resubmit racing withdraw: no deadlock, and leave agrees with the workflow', async () => {
+    const o = await org();
+    const boss = await o.hire('Boss');
+    const ada = await o.hire('Ada', { managerId: boss.id });
+    const edit = { leaveTypeId: o.type.id, startDate: '2027-03-01', endDate: '2027-03-02', reason: null };
+    for (let i = 0; i < 4; i++) {
+      const start = `2027-04-${String(5 + 7 * i).padStart(2, '0')}`; // Mondays
+      const made = await o.file(ada.asRequester, start, start);
+      await decide(boss.as, made.body.workflow.requestId, 'correct', 'redo');
+      const results = await Promise.all([
+        call('POST', `/hr/leave/requests/${made.body.id}/resubmit`, ada.asRequester, { ...edit, startDate: start, endDate: start }),
+        call('POST', `/hr/leave/requests/${made.body.id}/cancel`, ada.asRequester),
+      ]);
+      expect(results.map((r) => r.status)).not.toContain(500);
+      const after = (await call('GET', '/hr/leave/requests', ada.asRequester)).body.find((r: { id: string }) => r.id === made.body.id);
+      expect([after.status, after.workflow.status]).toEqual(['cancelled', 'withdrawn']); // withdraw wins or follows the resubmit
+    }
+  }, 60_000);
+
   it('concurrent decisions: one wins', async () => {
     const o = await org();
     const boss = await o.hire('Boss');

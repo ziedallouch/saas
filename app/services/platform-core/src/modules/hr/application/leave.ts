@@ -3,7 +3,7 @@ import { apiError } from '../../../shared/errors';
 import type { TenantTx } from '../../../shared/tenant-tx';
 import { assertEmployed, HrConflict, HrInvalid } from '../domain/hr';
 import {
-  assertTransition, assertWithinBalance, balance, cancellable, type LeaveRequest, type LeaveStatus, type LeaveType,
+  assertTransition, assertWithinBalance, balance, cancellable, type LeaveRequest, type LeaveType,
   leavePeriod,
 } from '../domain/leave';
 import { notFound, outOfScope, runner, UUID } from './hr';
@@ -71,16 +71,19 @@ export function leave(tenantTx: TenantTx, hr: HrRepository, repo: LeaveRepositor
       return { ...rest, canCancel, workflow: w };
     });
   };
-  const readable = async (tx: TxHandle, ctx: ErpContext, self: string | null, id: string) => {
-    const [r] = await repo.requests(tx, ctx, self, id, await workflow.visibleTo(tx, ctx, TYPE));
-    if (!r) throw notFound('leave request');
-    return r;
-  };
-  const viewOf = async (tx: TxHandle, ctx: ErpContext, self: string | null, id: string) => (await views(tx, ctx, [await readable(tx, ctx, self, id)]))[0];
-  const transition = async (tx: TxHandle, ctx: ErpContext, self: string | null, r: LeaveRow, to: LeaveStatus) => {
-    assertTransition(r, to, today());
-    if (!(await repo.setStatus(tx, r.id, r.status, to))) throw new HrConflict('the request changed meanwhile; reload it');
-    return viewOf(tx, ctx, self, r.id);
+  /** One action's reader of single requests: the caller's scope first; the workflow's approvers and deciders
+   *  (resolved at most once per action, and only when the scope misses) next. */
+  const reader = (tx: TxHandle, ctx: ErpContext, self: string | null) => {
+    let also: Promise<string[]> | undefined;
+    const readable = async (id: string) => {
+      const [r] = await repo.requests(tx, ctx, self, id);
+      if (r) return r;
+      also ??= workflow.visibleTo(tx, ctx, TYPE);
+      const [v] = await repo.requests(tx, ctx, self, id, await also);
+      if (!v) throw notFound('leave request');
+      return v;
+    };
+    return { readable, viewOf: async (id: string) => (await views(tx, ctx, [await readable(id)]))[0] };
   };
   /** Period, overlap and balance checks for a request of `employeeId`; `own` is the request being edited, left out of both. */
   const checked = async (tx: TxHandle, employeeId: string, r: Period, own?: LeaveRow) => {
@@ -148,25 +151,31 @@ export function leave(tenantTx: TenantTx, hr: HrRepository, repo: LeaveRepositor
 
     resubmit: (ctx, id, r) => run(ctx, async (tx) => {
       const self = await me(tx, ctx);
-      const old = await readable(tx, ctx, self, id);
+      const read = reader(tx, ctx, self);
+      const old = await read.readable(id);
+      await workflow.lock(tx, TYPE, id); // workflow request before the leave row, as when the engine decides
       if (!(await workflow.status(tx, ctx, TYPE, [id]))[id]?.canEdit) throw denied('only the requester edits a request returned to them');
       const { days, leaveTypeId } = await checked(tx, old.employeeId, r, old);
       if (!(await repo.updateRequest(tx, id, { leaveTypeId, startDate: r.startDate, endDate: r.endDate, days, reason: r.reason }))) throw changed();
       await workflow.resubmit(tx, ctx, TYPE, id);
-      return viewOf(tx, ctx, self, id);
+      return read.viewOf(id);
     }),
 
     cancel: (ctx, id) => run(ctx, async (tx) => {
       const self = await me(tx, ctx);
-      const r = await readable(tx, ctx, self, id);
+      const read = reader(tx, ctx, self);
+      const r = await read.readable(id);
+      // The workflow writes the leave row only after locking its own request (withdraw → onWithdrawn).
       const wf = r.status === 'pending' ? (await workflow.status(tx, ctx, TYPE, [id]))[id] : undefined;
       if (wf) {
         if (!wf.canWithdraw) throw denied('this request can no longer be withdrawn');
         await workflow.withdraw(tx, ctx, TYPE, id);
-        return viewOf(tx, ctx, self, id);
+        return read.viewOf(id);
       }
       if (!r.write) throw denied('the employee is outside your hr.leave.write scope');
-      return transition(tx, ctx, self, r, 'cancelled');
+      assertTransition(r, 'cancelled', today());
+      if (!(await repo.setStatus(tx, r.id, r.status, 'cancelled'))) throw new HrConflict('the request changed meanwhile; reload it');
+      return read.viewOf(r.id);
     }),
 
     balances: (ctx, q) => run(ctx, async (tx) => {

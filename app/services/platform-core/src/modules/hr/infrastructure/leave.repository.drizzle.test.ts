@@ -21,7 +21,7 @@ let subject: WorkflowSubject;
 let visible: string[] = [];
 const workflow: WorkflowApi = {
   register: (type) => { subject = type.subject; },
-  submit: async () => {}, resubmit: async () => {}, withdraw: async () => {},
+  submit: async () => {}, lock: async () => {}, resubmit: async () => {}, withdraw: async () => {},
   status: async () => ({}), visibleTo: async () => visible,
 };
 const app = leave(tenantTx, hr, repo, workflow);
