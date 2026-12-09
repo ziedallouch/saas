@@ -19,6 +19,7 @@ export const ALLOW = [
   'scripts/migrate.mjs',
   'architecture/fixtures/**',
   'packages/nest-platform/src/scope.ts', // allowlisted whole: the recursive department walk is a sql template
+  'services/platform-core/src/modules/hr/infrastructure/department-chain.ts', // the recursive department walk is a sql template
   'scripts/hard-delete-tenant.ts', // an operator script as erp_migrator, outside the app: deletes across every tenant table
   'scripts/sync-manifests.ts', // the deploy step as erp_migrator: only BEGIN/COMMIT/ROLLBACK and set_config around the Drizzle sync
 ];

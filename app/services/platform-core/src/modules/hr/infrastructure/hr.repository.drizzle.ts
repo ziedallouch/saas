@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { dbOf } from '../../../shared/infrastructure/db';
 import type { HrRepository } from '../application/hr.repository';
 import { HrConflict, HrInvalid } from '../domain/hr';
+import { departmentChain } from './department-chain';
 import { contract, department, departmentManager, employee } from './schema';
 
 // Every call runs on the caller's tenant transaction (TenantTx), so RLS decides which tenant;
@@ -98,18 +99,8 @@ export class DrizzleHrRepository implements HrRepository {
       .from(employee).where(eq(employee.id, id));
     if (!e) return null;
     const [mgr] = e.managerId ? await db.select({ userId: employee.userId }).from(employee).where(and(eq(employee.id, e.managerId), eq(employee.status, 'active'))) : [];
-    // Department ids are acyclic (assertAcyclic on every write), so the recursion ends at the root.
-    const { rows } = await db.execute(sql`
-      WITH RECURSIVE chain AS (
-        SELECT id, parent_id, 0 AS depth FROM hr.department WHERE id = ${e.departmentId}
-        UNION ALL SELECT p.id, p.parent_id, c.depth + 1 FROM hr.department p JOIN chain c ON p.id = c.parent_id WHERE c.depth < 64)
-      SELECT c.id AS "departmentId", dm.employee_id AS "managerEmployeeId",
-             CASE WHEN m.status = 'active' THEN m.user_id END AS "managerUserId"
-      FROM chain c LEFT JOIN hr.department_manager dm ON dm.department_id = c.id
-                   LEFT JOIN hr.employee m ON m.id = dm.employee_id
-      ORDER BY c.depth`);
     return { employeeId: e.employeeId, userId: e.userId, status: e.status, managerUserId: mgr?.userId ?? null,
-      chain: rows as { departmentId: string; managerEmployeeId: string | null; managerUserId: string | null }[] };
+      chain: await departmentChain(tx, e.departmentId) };
   }
 
   async usersOf(tx: TxHandle, ids: string[]) {
