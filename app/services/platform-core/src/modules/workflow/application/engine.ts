@@ -1,0 +1,253 @@
+import type {
+  AccessApi, DocumentType, ErpContext, Graph, PeopleDirectory, TxHandle, WorkflowApi, WorkflowLevel, WorkflowStatus,
+} from '@erp/contracts';
+import { apiError } from '../../../shared/errors';
+import type { TenantTx } from '../../../shared/tenant-tx';
+import { type Facts, levelApprovers } from '../domain/approvers';
+import { choose, enter, mayWithdraw, WorkflowConflict, WorkflowDenied } from '../domain/flow';
+import { defaultGraph } from '../domain/graph';
+import type { DecisionRow, RequestRow, RequestStatus, WorkflowRepository } from './workflow.repository';
+
+// The approval engine at runtime. Approvers are resolved live from HR and access facts on every read and
+// decision (never snapshotted), so an org change shows at once. Only a current approver of the current
+// level chooses a state, and never on their own request (levelApprovers removes the requester).
+// Not visible → 404; visible but not allowed → 403; moved meanwhile → 409.
+
+export interface InboxItem { requestId: string; documentType: string; documentId: string; title: string; route: string; level: string; since: string }
+export interface Engine {
+  decide(ctx: ErpContext, requestId: string, d: { revision: number; state: string; comment: string | null }): Promise<WorkflowStatus>;
+  /** In-progress requests waiting for the caller's choice, across the entitled document types. */
+  inbox(ctx: ErpContext): Promise<InboxItem[]>;
+}
+export const ENGINE = Symbol('ENGINE');
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CHANGED = 'the request changed meanwhile; reload it';
+const notFound = () => apiError(404, 'NOT_FOUND', 'workflow request not found');
+
+/** Domain refusals leave as the shared envelope, also through the caller's transaction. */
+const mapped = <T>(p: Promise<T>): Promise<T> => p.catch((e) => {
+  if (e instanceof WorkflowConflict) throw apiError(409, 'CONFLICT', e.message);
+  if (e instanceof WorkflowDenied) throw apiError(403, 'PERMISSION_DENIED', e.message);
+  throw e;
+});
+
+type Loaded = { type: DocumentType; graph: Graph; facts: Facts; level: WorkflowLevel | undefined; approvers: string[] };
+
+export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: PeopleDirectory, access: AccessApi): WorkflowApi & Engine {
+  const types = new Map<string, DocumentType>();
+  const typeOf = (code: string) => {
+    const t = types.get(code);
+    if (!t) throw new Error(`document type ${code} is not registered`);
+    return t;
+  };
+  const entitled = (ctx: ErpContext, code: string) => { const t = types.get(code); return !!t && !!ctx.tenant?.features.includes(t.feature); };
+  const me = (ctx: ErpContext) => (UUID.test(ctx.subject.userId) ? ctx.subject.userId : null);
+  /** The employee the request is for, through their login, or whoever filed it for them. */
+  const isRequester = (ctx: ErpContext, r: RequestRow, f: Facts) => { const u = me(ctx); return u !== null && (u === f.requester.userId || u === r.filedBy); };
+  const approversOf = (g: Graph, f: Facts) => (key: string) => levelApprovers(g.levels.find((l) => l.key === key)!.sources, g.settings, f);
+
+  /** Live facts and versions for one call on `tx`; the type-wide parts are read once per call. */
+  const reader = (tx: TxHandle) => {
+    const versions = new Map<string, Promise<Graph>>();
+    const holders = new Map<string, Promise<Facts['permissionHolders']>>();
+    let members: Promise<Facts['roleMembers']> | undefined;
+    const graphOf = (versionId: string) => {
+      if (!versions.has(versionId)) versions.set(versionId, repo.version(tx, versionId).then((v) => v!.graph)); // composite FK: always there
+      return versions.get(versionId)!;
+    };
+    const holdersOf = (permission: string) => {
+      if (!holders.has(permission)) {
+        holders.set(permission, access.permissionHolders(permission, tx).then(async (hs) => {
+          const depts = await people.departmentsOf(hs.map((h) => h.userId), tx);
+          return hs.map((h) => ({ userId: h.userId, scope: h.scope, departmentId: depts[h.userId] ?? null }));
+        }));
+      }
+      return holders.get(permission)!;
+    };
+    const requester = async (employeeId: string) => {
+      const r = await people.requester(employeeId, tx);
+      if (!r) throw new WorkflowConflict('the requester is not an employee');
+      return r;
+    };
+    const facts = async (type: DocumentType, g: Graph, r: Awaited<ReturnType<typeof requester>>): Promise<Facts> => {
+      members ??= access.assignments(tx).then((a) => a.map(({ userId, roleId }) => ({ userId, roleId })));
+      const named = [...g.levels.flatMap((l) => l.sources), ...(g.settings.fallback ?? [])].flatMap((s) => (s.kind === 'employees' ? s.employeeIds : []));
+      return {
+        requester: { employeeId: r.employeeId, userId: r.userId, managerUserId: r.managerUserId }, chain: r.chain,
+        permissionHolders: await holdersOf(type.approvePermission), roleMembers: await members,
+        employeeUsers: await people.usersOf([...new Set(named)], tx),
+      };
+    };
+    const load = async (r: RequestRow): Promise<Loaded> => {
+      const type = typeOf(r.documentType);
+      const graph = await graphOf(r.versionId);
+      const f = await facts(type, graph, await requester(r.requesterEmployeeId));
+      const level = r.status === 'in_progress' ? graph.levels.find((l) => l.key === r.level) : undefined;
+      return { type, graph, facts: f, level, approvers: level ? levelApprovers(level.sources, graph.settings, f).users : [] };
+    };
+    return { requester, facts, load };
+  };
+
+  /** Current approvers who have not chosen yet at the request's level and revision. */
+  const waiting = (r: RequestRow, x: Loaded, hs: DecisionRow[]) => {
+    const chose = new Set(hs.filter((h) => h.action === 'choose' && h.revision === r.revision && h.level === r.level).map((h) => h.actor));
+    return x.approvers.filter((u) => !chose.has(u));
+  };
+  const anyChoice = (r: RequestRow, hs: DecisionRow[]) => hs.some((h) => h.action === 'choose' && h.revision === r.revision);
+
+  // shortcut: one requester lookup per request; batch PeopleDirectory.requester if a leave list gets slow.
+  const statuses = async (tx: TxHandle, ctx: ErpContext, rows: RequestRow[]) => {
+    const read = reader(tx);
+    const u = me(ctx);
+    const all = await repo.decisions(tx, rows.map((r) => r.id));
+    const out: Record<string, WorkflowStatus> = {};
+    for (const r of rows) {
+      const x = await read.load(r);
+      const hs = all.filter((h) => h.requestId === r.id);
+      const open = waiting(r, x, hs);
+      const mine = isRequester(ctx, r, x.facts);
+      out[r.documentId] = {
+        requestId: r.id, status: r.status, level: x.level ? { key: x.level.key, name: x.level.name } : null,
+        stuck: r.status === 'in_progress' && open.length === 0,
+        choices: x.level && u && open.includes(u) ? x.level.states.map(({ key, name, comment }) => ({ key, name, comment })) : [],
+        revision: r.revision, canEdit: mine && r.status === 'returned',
+        canWithdraw: mine && mayWithdraw(x.graph.settings.withdraw, r.status, anyChoice(r, hs)),
+        history: hs.map((h) => ({ at: h.at.toISOString(), action: h.action, level: h.level, state: h.state, actor: h.actor, comment: h.comment })),
+      };
+    }
+    return out;
+  };
+
+  const move = async (tx: TxHandle, r: RequestRow, to: { status: RequestStatus; level: string | null; returnedFrom?: string | null }) => {
+    if (!(await repo.move(tx, r.id, r.revision, to))) throw new WorkflowConflict(CHANGED);
+  };
+  /** Puts the request where `enter` landed it and tells the owning module. */
+  const land = async (tx: TxHandle, r: RequestRow, type: DocumentType, at: ReturnType<typeof enter>, by: { userId: string; comment: string | null }) => {
+    if (at.kind === 'level') return move(tx, r, { status: 'in_progress', level: at.level });
+    if (at.kind === 'requester') {
+      await move(tx, r, { status: 'returned', level: null, returnedFrom: r.level });
+      return type.subject.onReturned(tx, r.documentId);
+    }
+    await move(tx, r, { status: at.kind, level: null });
+    await type.subject.onFinal(tx, r.documentId, at.kind, by);
+  };
+  /** A request locked for a requester action; 404 when absent, 403 when the caller is not its requester or filer. */
+  const ownRequest = async (tx: TxHandle, ctx: ErpContext, code: string, documentId: string) => {
+    const r = await repo.lockRequest(tx, code, documentId);
+    if (!r) throw notFound();
+    const x = await reader(tx).load(r);
+    if (!isRequester(ctx, r, x.facts)) throw new WorkflowDenied('only the requester or whoever filed the request may do this');
+    return { r, x };
+  };
+
+  return {
+    register(type) {
+      if (types.has(type.code)) throw new Error(`document type ${type.code} is registered twice`);
+      types.set(type.code, type);
+    },
+
+    submit: (tx, ctx, code, documentId, requesterEmployeeId) => mapped((async () => {
+      const type = typeOf(code);
+      const by = me(ctx);
+      await repo.ensureDefault(tx, code, defaultGraph(), by);
+      const read = reader(tx);
+      const rq = await read.requester(requesterEmployeeId);
+      // The requester's department's workflow, else the nearest ancestor's, else the tenant-wide one.
+      const assigned = new Map((await repo.assignments(tx, code)).map((a) => [a.departmentId, a.definitionId]));
+      const definitionId = [...rq.chain.map((d) => d.departmentId), null].map((d) => assigned.get(d)).find(Boolean);
+      const def = (await repo.definitions(tx, code)).find((d) => d.id === definitionId);
+      if (!def?.latest) throw new WorkflowConflict('no published workflow applies to this request');
+      const graph = (await repo.version(tx, def.latest.versionId))!.graph;
+      const f = await read.facts(type, graph, rq);
+      const at = enter(graph, { kind: 'level', level: graph.levels[0].key }, approversOf(graph, f));
+      if (at.kind === 'requester') throw new WorkflowConflict('the workflow sends this request straight back to the requester');
+      const level = at.kind === 'level' ? at.level : null;
+      const id = await repo.insertRequest(tx, {
+        documentType: code, documentId, versionId: def.latest.versionId, requesterEmployeeId, filedBy: by,
+        status: at.kind === 'level' ? 'in_progress' : at.kind, level,
+      });
+      await repo.insertDecision(tx, { requestId: id, revision: 0, level, state: null, action: 'submit', actor: by, comment: null });
+      if (at.kind !== 'level') await type.subject.onFinal(tx, documentId, at.kind, { userId: ctx.subject.userId, comment: null });
+    })()),
+
+    resubmit: (tx, ctx, code, documentId) => mapped((async () => {
+      const { r, x } = await ownRequest(tx, ctx, code, documentId);
+      if (r.status !== 'returned') throw new WorkflowConflict(CHANGED);
+      const levels = x.graph.levels;
+      const from = x.graph.settings.resubmit === 'sender' && r.returnedFrom && levels.some((l) => l.key === r.returnedFrom) ? r.returnedFrom : levels[0].key;
+      const at = enter(x.graph, { kind: 'level', level: from }, approversOf(x.graph, x.facts));
+      if (at.kind === 'requester') throw new WorkflowConflict('the workflow sends this request straight back to the requester');
+      await repo.insertDecision(tx, { requestId: r.id, revision: r.revision, level: at.kind === 'level' ? at.level : null, state: null, action: 'resubmit', actor: me(ctx), comment: null });
+      await land(tx, r, x.type, at, { userId: ctx.subject.userId, comment: null });
+    })()),
+
+    withdraw: (tx, ctx, code, documentId) => mapped((async () => {
+      const { r, x } = await ownRequest(tx, ctx, code, documentId);
+      if (!mayWithdraw(x.graph.settings.withdraw, r.status, anyChoice(r, await repo.decisions(tx, [r.id])))) {
+        throw new WorkflowDenied('this request can no longer be withdrawn');
+      }
+      await move(tx, r, { status: 'withdrawn', level: null });
+      await repo.insertDecision(tx, { requestId: r.id, revision: r.revision, level: r.level, state: null, action: 'withdraw', actor: me(ctx), comment: null });
+      await x.type.subject.onWithdrawn(tx, documentId);
+    })()),
+
+    status: (tx, ctx, code, documentIds) => mapped((async () =>
+      statuses(tx, ctx, await repo.requests(tx, { documentType: code, documentIds })))()),
+
+    // shortcut: resolves every in-progress request per call; add an approver index when a tenant has thousands in flight.
+    visibleTo: (tx, ctx, code) => mapped((async () => {
+      const u = me(ctx);
+      if (!u) return [];
+      const out = new Set(await repo.decidedBy(tx, code, u));
+      const read = reader(tx);
+      for (const r of await repo.requests(tx, { documentType: code, statuses: ['in_progress'] })) {
+        if ((await read.load(r)).approvers.includes(u)) out.add(r.documentId);
+      }
+      return [...out];
+    })()),
+
+    decide: (ctx, requestId, d) => mapped(tenantTx.run(ctx, async (tx) => {
+      const r = await repo.lockRequestById(tx, requestId);
+      if (!r || !entitled(ctx, r.documentType)) throw notFound();
+      // Before visibility: an approver who lost the race must hear "changed", not "not found".
+      if (r.revision !== d.revision) throw new WorkflowConflict(CHANGED);
+      const x = await reader(tx).load(r);
+      const u = me(ctx);
+      const hs = await repo.decisions(tx, [r.id]);
+      if (!u || !(x.approvers.includes(u) || isRequester(ctx, r, x.facts) || hs.some((h) => h.actor === u))) throw notFound();
+      if (!x.level) throw new WorkflowConflict(CHANGED);
+      const prior = hs.filter((h) => h.action === 'choose' && h.revision === r.revision && h.level === r.level).map((h) => ({ actor: h.actor!, state: h.state! }));
+      const res = choose(x.level, d.state, u, d.comment, x.approvers, prior);
+      await repo.insertDecision(tx, { requestId: r.id, revision: r.revision, level: r.level, state: d.state, action: 'choose', actor: u, comment: d.comment });
+      if (res.fired) await land(tx, r, x.type, enter(x.graph, res.to, approversOf(x.graph, x.facts)), { userId: u, comment: d.comment });
+      const after = (await repo.lockRequestById(tx, r.id))!;
+      return (await statuses(tx, ctx, [after]))[after.documentId];
+    })),
+
+    inbox: (ctx) => mapped(tenantTx.run(ctx, async (tx) => {
+      const u = me(ctx);
+      if (!u) return [];
+      const read = reader(tx);
+      const items: InboxItem[] = [];
+      for (const type of types.values()) {
+        if (!entitled(ctx, type.code)) continue;
+        // shortcut: resolves every in-progress request per call; add an approver index when a tenant has thousands in flight.
+        const rows = await repo.requests(tx, { documentType: type.code, statuses: ['in_progress'] });
+        const all = await repo.decisions(tx, rows.map((r) => r.id));
+        const mine: { r: RequestRow; level: string }[] = [];
+        for (const r of rows) {
+          const x = await read.load(r);
+          if (waiting(r, x, all.filter((h) => h.requestId === r.id)).includes(u)) mine.push({ r, level: x.level!.name });
+        }
+        if (!mine.length) continue;
+        const sums = await type.subject.summaries(tx, mine.map(({ r }) => r.documentId));
+        for (const { r, level } of mine) {
+          const s = sums[r.documentId] ?? { title: type.name, route: '' };
+          items.push({ requestId: r.id, documentType: type.code, documentId: r.documentId, title: s.title, route: s.route, level, since: r.updatedAt.toISOString() });
+        }
+      }
+      return items;
+    })),
+  };
+}

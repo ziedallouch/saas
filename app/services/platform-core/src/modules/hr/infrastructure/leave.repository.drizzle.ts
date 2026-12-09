@@ -1,6 +1,6 @@
 import type { ErpContext, TxHandle } from '@erp/contracts';
 import { scopeFilter } from '@erp/nest-platform';
-import { and, asc, between, desc, eq, gte, inArray, lte, or, type SQL, sql, sum } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gte, inArray, lte, ne, or, type SQL, sql, sum } from 'drizzle-orm';
 import { dbOf } from '../../../shared/infrastructure/db';
 import type { LeaveRepository } from '../application/leave.repository';
 import { HrConflict, HrInvalid } from '../domain/hr';
@@ -67,7 +67,7 @@ export class DrizzleLeaveRepository implements LeaveRepository {
     return e?.status;
   }
 
-  async requests(tx: TxHandle, ctx: ErpContext, me: string | null, id?: string) {
+  async requests(tx: TxHandle, ctx: ErpContext, me: string | null, id?: string, alsoIds: string[] = []) {
     const a = access(ctx, me);
     const rows = await dbOf(tx).select({
       id: leaveRequest.id, employeeId: leaveRequest.employeeId,
@@ -79,15 +79,15 @@ export class DrizzleLeaveRepository implements LeaveRepository {
     }).from(leaveRequest)
       .innerJoin(employee, eq(employee.id, leaveRequest.employeeId))
       .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
-      .where(and(id ? eq(leaveRequest.id, id) : undefined, a.read))
+      .where(and(id ? eq(leaveRequest.id, id) : undefined, alsoIds.length ? or(a.read, inArray(leaveRequest.id, alsoIds)) : a.read))
       .orderBy(desc(leaveRequest.startDate), desc(leaveRequest.createdAt));
     return rows.map((r) => ({ ...r, days: Number(r.days) }));
   }
 
-  async overlaps(tx: TxHandle, employeeId: string, start: string, end: string) {
+  async overlaps(tx: TxHandle, employeeId: string, start: string, end: string, exceptId?: string) {
     const rows = await dbOf(tx).select({ id: leaveRequest.id }).from(leaveRequest).where(and(
       eq(leaveRequest.employeeId, employeeId), inArray(leaveRequest.status, [...LIVE]),
-      lte(leaveRequest.startDate, end), gte(leaveRequest.endDate, start),
+      lte(leaveRequest.startDate, end), gte(leaveRequest.endDate, start), exceptId ? ne(leaveRequest.id, exceptId) : undefined,
     )).limit(1);
     return rows.length > 0;
   }
@@ -122,6 +122,23 @@ export class DrizzleLeaveRepository implements LeaveRepository {
     const [row] = await mapped(dbOf(tx).insert(leaveRequest)
       .values({ tenantId: currentTenant, ...r, days: r.days.toString() }).returning({ id: leaveRequest.id }));
     return row.id;
+  }
+
+  async updateRequest(tx: TxHandle, id: string, r: Parameters<LeaveRepository['updateRequest']>[2]) {
+    const rows = await mapped(dbOf(tx).update(leaveRequest).set({ ...r, days: r.days.toString() })
+      .where(and(eq(leaveRequest.id, id), eq(leaveRequest.status, 'pending'))).returning({ id: leaveRequest.id }));
+    return rows.length > 0;
+  }
+
+  async summaries(tx: TxHandle, ids: string[]) {
+    if (!ids.length) return [];
+    return dbOf(tx).select({
+      id: leaveRequest.id, employeeName: sql<string>`${employee.firstName} || ' ' || ${employee.lastName}`, leaveTypeName: leaveType.name,
+      startDate: leaveRequest.startDate, endDate: leaveRequest.endDate,
+    }).from(leaveRequest)
+      .innerJoin(employee, eq(employee.id, leaveRequest.employeeId))
+      .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+      .where(inArray(leaveRequest.id, ids));
   }
 
   async setStatus(tx: TxHandle, id: string, from: Parameters<LeaveRepository['setStatus']>[2], to: Parameters<LeaveRepository['setStatus']>[3],

@@ -13,12 +13,12 @@ const TypeChanges = TypeFields.partial().strict().refine(atLeastOne, 'nothing to
 const NewRequest = z.object({
   employeeId: Id.optional(), leaveTypeId: Id, startDate: Day, endDate: Day, reason: Text.nullable().default(null),
 }).strict();
-const Decision = z.object({ note: Text.nullable().default(null) }).strict().default({});
+const Resubmission = NewRequest.omit({ employeeId: true });
 const BalanceQuery = z.object({ employeeId: Id.optional(), year: z.coerce.number().int().min(2000).max(2100).optional() }).strict();
 
-// Feature hr.leave on every route. Reading requests and balances, and deciding, also work through the
-// direct-report relationship, so those routes declare no permission and the application filters
-// (fail closed: no scope and no reports → nothing). The rest declares its permission here.
+// Feature hr.leave on every route. Deciding is the workflow engine's (POST /workflow/requests/:id/decide).
+// Reading requests and balances also works through the direct-report and approver relationships, so those
+// routes declare no permission and the application filters (fail closed: no scope and no reports → nothing). The rest declares its permission here.
 @Controller('hr/leave')
 @RequireFeature('hr.leave')
 export class LeaveController {
@@ -56,16 +56,12 @@ export class LeaveController {
     return this.leave.request(currentContext(), parse(NewRequest, body));
   }
 
-  @Post('requests/:id/approve')
+  /** The workflow decides who may: the requester or whoever filed it, while it is returned to them. */
+  @Post('requests/:id/resubmit')
   @HttpCode(200)
-  approve(@Param('id') id: string, @Body() body: unknown) {
-    return this.leave.decide(currentContext(), parse(Id, id), 'approved', parse(Decision, body ?? {}).note);
-  }
-
-  @Post('requests/:id/reject')
-  @HttpCode(200)
-  reject(@Param('id') id: string, @Body() body: unknown) {
-    return this.leave.decide(currentContext(), parse(Id, id), 'rejected', parse(Decision, body ?? {}).note);
+  @RequirePermission('hr.leave.write')
+  resubmit(@Param('id') id: string, @Body() body: unknown) {
+    return this.leave.resubmit(currentContext(), parse(Id, id), parse(Resubmission, body));
   }
 
   @Post('requests/:id/cancel')

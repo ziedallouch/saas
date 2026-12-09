@@ -125,4 +125,11 @@ export class DrizzleWorkflowRepository implements WorkflowRepository {
       action: decision.action, actor: decision.actor, comment: decision.comment, at: decision.at,
     }).from(decision).where(inArray(decision.requestId, requestIds)).orderBy(asc(decision.at), asc(decision.id));
   }
+
+  async decidedBy(tx: TxHandle, documentType: string, actor: string) {
+    const rows = await dbOf(tx).selectDistinct({ documentId: request.documentId }).from(request)
+      .innerJoin(decision, eq(decision.requestId, request.id))
+      .where(and(eq(request.documentType, documentType), eq(decision.actor, actor), eq(decision.action, 'choose')));
+    return rows.map((r) => r.documentId);
+  }
 }

@@ -42,5 +42,7 @@ export interface WorkflowRepository {
   insertDecision(tx: TxHandle, d: { requestId: string; revision: number; level: string | null; state: string | null; action: DecisionAction; actor: string | null; comment: string | null }): Promise<void>;
   /** Ordered by time, then id. */
   decisions(tx: TxHandle, requestIds: string[]): Promise<DecisionRow[]>;
+  /** Document ids of the type's requests on which `actor` chose a state. */
+  decidedBy(tx: TxHandle, documentType: string, actor: string): Promise<string[]>;
 }
 export const WORKFLOW_REPOSITORY = Symbol('WORKFLOW_REPOSITORY');

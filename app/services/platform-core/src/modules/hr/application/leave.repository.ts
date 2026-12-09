@@ -32,10 +32,10 @@ export interface LeaveRepository {
   /** Locks the employee row (FOR NO KEY UPDATE) so their requests are checked and written one at a time. */
   lockEmployee(tx: TxHandle, id: string): Promise<EmployeeStatus | undefined>;
 
-  /** Requests the caller may read (`read` is always true), newest start first; `id` narrows to one. */
-  requests(tx: TxHandle, ctx: ErpContext, me: string | null, id?: string): Promise<LeaveRow[]>;
-  /** Whether a pending or approved request of the employee overlaps [start, end]. */
-  overlaps(tx: TxHandle, employeeId: string, start: string, end: string): Promise<boolean>;
+  /** Requests the caller may read, newest start first; `id` narrows to one; `alsoIds` are readable too (the workflow's approvers and deciders). */
+  requests(tx: TxHandle, ctx: ErpContext, me: string | null, id?: string, alsoIds?: string[]): Promise<LeaveRow[]>;
+  /** Whether a pending or approved request of the employee, other than `exceptId`, overlaps [start, end]. */
+  overlaps(tx: TxHandle, employeeId: string, start: string, end: string, exceptId?: string): Promise<boolean>;
   /** Days approved (taken) and pending per leave type, for requests starting in `year`. */
   usage(tx: TxHandle, employeeId: string, year: number): Promise<Map<string, { taken: number; pending: number }>>;
   /** Tenant holiday dates in [start, end]. */
@@ -43,6 +43,10 @@ export interface LeaveRepository {
   /** Approved requests of these employees overlapping [from, to]. */
   approved(tx: TxHandle, employeeIds: string[], from: string, to: string): Promise<{ employeeId: string; startDate: string; endDate: string }[]>;
   insertRequest(tx: TxHandle, r: { employeeId: string; leaveTypeId: string; startDate: string; endDate: string; days: number; reason: string | null }): Promise<string>;
+  /** Changes a pending request's period, type and reason; false when it is no longer pending. */
+  updateRequest(tx: TxHandle, id: string, r: { leaveTypeId: string; startDate: string; endDate: string; days: number; reason: string | null }): Promise<boolean>;
+  /** Employee name, type name and period of these requests, with no access filter (the workflow inbox decides who sees them). */
+  summaries(tx: TxHandle, ids: string[]): Promise<{ id: string; employeeName: string; leaveTypeName: string; startDate: string; endDate: string }[]>;
   /** Moves the request from `from` to `to`; false when it was no longer `from` (a concurrent change). */
   setStatus(tx: TxHandle, id: string, from: LeaveStatus, to: LeaveStatus, decision?: { by: string; note: string | null }): Promise<boolean>;
 }

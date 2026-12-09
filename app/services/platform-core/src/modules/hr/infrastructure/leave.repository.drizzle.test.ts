@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ErpContext, Scope, TxHandle } from '@erp/contracts';
+import type { ErpContext, Scope, TxHandle, WorkflowApi, WorkflowSubject } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
 import { asTenant, connect, urls } from '@erp/testing';
 import { Pool, type PoolClient } from 'pg';
@@ -16,7 +16,15 @@ const pool = new Pool({ connectionString: urls.app, max: 4 });
 const tenantTx = new TenantTxAdapter(new TenantConnectionProvider(pool));
 const hr = new DrizzleHrRepository();
 const repo = new DrizzleLeaveRepository();
-const app = leave(tenantTx, hr, repo);
+// The engine stands in: it records the subject leave registers, and makes `visible` readable as its approvers would.
+let subject: WorkflowSubject;
+let visible: string[] = [];
+const workflow: WorkflowApi = {
+  register: (type) => { subject = type.subject; },
+  submit: async () => {}, resubmit: async () => {}, withdraw: async () => {},
+  status: async () => ({}), visibleTo: async () => visible,
+};
+const app = leave(tenantTx, hr, repo, workflow);
 const [A, B] = [randomUUID(), randomUUID()];
 
 const SELF = { 'hr.leave.read': 'self', 'hr.leave.write': 'self' } as const;
@@ -94,7 +102,7 @@ describe('requests and balance', () => {
     const r = await ask('e1');
     expect(r).toMatchObject({
       employeeId: e.e1, employeeName: 'e1 Test', leaveTypeName: 'Annual', ...week(0), days: 5, status: 'pending',
-      decidedBy: null, canDecide: false, canCancel: true,
+      decidedBy: null, canCancel: true, workflow: null,
     });
     expect(await app.balances(as('e1'), { year: 2027 })).toEqual([
       { leaveTypeId: t.annual, leaveTypeName: 'Annual', year: 2027, allowance: 10, taken: 0, pending: 5, remaining: 5 },
@@ -133,46 +141,41 @@ describe('requests and balance', () => {
   });
 });
 
-describe('decisions', () => {
-  it('the direct manager reads and approves without any permission; the manager above does not', async () => {
+// The engine and its rules are tested in workflow.e2e; here, the leave side of the contract with it.
+describe('the workflow subject', () => {
+  it('a final outcome records the decision once; approved leave can still be cancelled before it starts', async () => {
     const r = await ask('e1', { leaveTypeId: t.sick, ...week(6) });
-    const mgr = as('mgr', {});
-    const seen = (await app.requests(mgr)).find((x) => x.id === r.id);
-    expect(seen).toMatchObject({ canDecide: true, canCancel: false });
-    expect(await status(app.decide(as('boss', {}), r.id, 'approved', null))).toBe(404);
-    const ok = await app.decide(mgr, r.id, 'approved', 'enjoy');
-    expect(ok).toMatchObject({ status: 'approved', decidedBy: login.mgr, decisionNote: 'enjoy', canDecide: false });
-    expect(ok.decidedAt).toBeInstanceOf(Date);
-    expect(await status(app.decide(mgr, r.id, 'rejected', null))).toBe(409); // already decided
-    // Approved and in the future: the employee may still cancel it; then nothing else applies.
+    expect(r).toMatchObject({ status: 'pending', workflow: null, canCancel: true });
+    await run(A, (tx) => subject.onFinal(tx, r.id, 'approved', { userId: login.mgr, comment: 'enjoy' }));
+    const ok = (await app.requests(as('e1'))).find((x) => x.id === r.id);
+    expect(ok).toMatchObject({ status: 'approved', decidedBy: login.mgr, decisionNote: 'enjoy', canCancel: true });
+    expect(ok!.decidedAt).toBeInstanceOf(Date);
+    expect(await status(run(A, (tx) => subject.onFinal(tx, r.id, 'refused', { userId: login.mgr, comment: null })))).toBe(409); // no longer pending
     expect((await app.cancel(as('e1'), r.id)).status).toBe('cancelled');
     expect(await status(app.cancel(as('e1'), r.id))).toBe(409);
   });
 
-  it('nobody decides their own request, whatever the scope', async () => {
-    const own = await ask('mgr', { leaveTypeId: t.sick, ...week(7) });
-    expect(await status(app.decide(as('mgr', ALL), own.id, 'approved', null))).toBe(403);
-    const hrOwn = await ask('hr', { leaveTypeId: t.sick, ...week(7) }, ALL);
-    expect(hrOwn.canDecide).toBe(false);
-    expect(await status(app.decide(as('hr', ALL), hrOwn.id, 'approved', null))).toBe(403);
-    // Still their own after they leave, when their record no longer counts as "me".
-    await run(A, (tx) => hr.updateEmployee(tx, e.hr, { status: 'left', leftOn: '2026-11-30' }));
-    try {
-      expect(await status(app.decide(as('hr', ALL), hrOwn.id, 'approved', null))).toBe(403);
-    } finally {
-      await run(A, (tx) => hr.updateEmployee(tx, e.hr, { status: 'active', leftOn: null }));
-    }
-    // The boss manages mgr: the relationship decides it.
-    expect((await app.decide(as('boss', {}), own.id, 'rejected', 'no')).status).toBe('rejected');
+  it('withdrawn cancels; summaries name employee, type and period, and only in the tenant', async () => {
+    const r = await ask('e3', { leaveTypeId: t.sick, ...week(7) });
+    expect(await run(A, (tx) => subject.summaries(tx, [r.id]))).toEqual({
+      [r.id]: { title: `e3 Test · Sick · ${week(7).startDate}–${week(7).endDate}`, route: '/hr/leave' },
+    });
+    expect(await run(B, (tx) => subject.summaries(tx, [r.id]))).toEqual({});
+    expect(await status(run(B, (tx) => subject.onWithdrawn(tx, r.id)))).toBe(409); // not in B: nothing changes
+    await run(A, (tx) => subject.onWithdrawn(tx, r.id));
+    expect((await app.requests(as('e3'))).find((x) => x.id === r.id)!.status).toBe('cancelled');
   });
 
-  it('hr.leave.approve decides within its scope; read alone → 403; a peer → 404', async () => {
-    const r = await ask('e3', { leaveTypeId: t.sick, ...week(9) });
-    expect(await status(app.decide(as('e2'), r.id, 'approved', null))).toBe(404);
-    expect(await status(app.decide(as('hr', { 'hr.leave.read': 'tenant' }), r.id, 'approved', null))).toBe(403);
-    expect(await status(app.decide(as('boss', { 'hr.leave.read': 'tenant', 'hr.leave.approve': 'self' }), r.id, 'approved', null))).toBe(403);
-    expect((await app.decide(as('hr', ALL), r.id, 'approved', null)).status).toBe('approved');
-    expect((await app.balances(as('mgr', {}), { employeeId: e.e3, year: 2027 }))[0]).toMatchObject({ taken: 0, pending: 6 }); // sick is not counted
+  it('the workflow\'s approvers read a request outside their scope, never across tenants', async () => {
+    const r = await ask('e1', { leaveTypeId: t.sick, ...week(9) });
+    expect((await app.requests(as('e2'))).map((x) => x.id)).not.toContain(r.id);
+    visible = [r.id];
+    try {
+      expect((await app.requests(as('e2'))).map((x) => x.id)).toContain(r.id);
+      expect((await app.requests(as('y', ALL, B))).map((x) => x.id)).not.toContain(r.id);
+    } finally {
+      visible = [];
+    }
   });
 });
 
@@ -192,7 +195,6 @@ describe('cross-tenant', () => {
     const y = as('y', ALL, B);
     expect((await app.requests(y)).map((x) => x.id)).not.toContain(r.id);
     expect((await app.types(y)).map((x) => x.id)).toEqual([t.other]);
-    expect(await status(app.decide(y, r.id, 'approved', null))).toBe(404);
     expect(await status(app.cancel(y, r.id))).toBe(404);
     expect(await status(app.balances(y, { employeeId: e.e1 }))).toBe(404);
     expect(await status(app.updateType(y, t.annual, { name: 'stolen' }))).toBe(404);

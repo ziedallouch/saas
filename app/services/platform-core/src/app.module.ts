@@ -8,6 +8,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { CommerceModule } from './modules/commerce/commerce.module';
 import { HrModule } from './modules/hr/hr.module';
 import { TenancyModule } from './modules/tenancy/tenancy.module';
+import { WorkflowModule } from './modules/workflow/workflow.module';
 import { CACHE_BUSTER } from './shared/cache-buster';
 import { createRedis, EntitlementCache } from './shared/infrastructure/entitlement-cache';
 import { AppErrorFilter, TenantContextErrorFilter } from './shared/infrastructure/error-filters';
@@ -47,7 +48,7 @@ class DatabaseModule {}
 class CacheModule {}
 
 @Module({
-  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule, CommerceModule, TenancyModule, HrModule],
+  imports: [DatabaseModule, CacheModule, CatalogModule, AccessModule, CommerceModule, TenancyModule, WorkflowModule, HrModule],
   providers: [
     { provide: APP_FILTER, useClass: TenantContextErrorFilter },
     { provide: APP_FILTER, useClass: AppErrorFilter },

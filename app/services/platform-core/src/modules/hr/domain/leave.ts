@@ -41,12 +41,11 @@ export function assertWithinBalance(days: number, b: Balance) {
   if (days > b.remaining) throw new HrConflict(`the request needs ${days} days but only ${b.remaining} remain`);
 }
 
-export const decidable = (status: LeaveStatus) => status === 'pending';
 /** Pending can always be withdrawn; approved only before it starts (`today` is the caller's date, ISO). */
 export const cancellable = (status: LeaveStatus, startDate: string, today: string) =>
   status === 'pending' || (status === 'approved' && startDate > today);
 
 export function assertTransition(r: { status: LeaveStatus; startDate: string }, to: LeaveStatus, today: string) {
-  const ok = to === 'cancelled' ? cancellable(r.status, r.startDate, today) : (to === 'approved' || to === 'rejected') && decidable(r.status);
+  const ok = to === 'cancelled' ? cancellable(r.status, r.startDate, today) : (to === 'approved' || to === 'rejected') && r.status === 'pending';
   if (!ok) throw new HrConflict(`a ${r.status} request cannot become ${to}`);
 }

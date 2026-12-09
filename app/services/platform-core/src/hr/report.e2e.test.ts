@@ -58,14 +58,16 @@ describe('hr report over HTTP', () => {
     const type = (await call('POST', '/hr/leave/types', admin, { name: 'Annual', annualDays: 20 })).body;
     const asked = await call('POST', '/hr/leave/requests', admin, { employeeId: ada.id, leaveTypeId: type.id, startDate: '2026-11-03', endDate: '2026-11-04' });
     expect(asked.body.days).toBe(1);
-    expect((await call('POST', `/hr/leave/requests/${asked.body.id}/approve`, admin, {})).status).toBe(200);
+    const asBoss = user(t, { userId: bossLogin, employeeId: boss.id, departmentId: company.id, permissions: [] });
+    // Ada has no manager: the Company manager approves, as the default workflow's department manager.
+    const decided = await call('POST', `/workflow/requests/${asked.body.workflow.requestId}/decide`, asBoss, { revision: 0, state: 'approved', comment: null });
+    expect(decided.status).toBe(200);
 
     // Monday 20 min late (one entry over lunch: the break counts as worked); Thursday 2 h over; Friday nothing.
     for (const [d, a, b] of [['2026-11-02', '08:20', '17:00'], ['2026-11-05', '08:00', '18:00']]) {
       expect((await call('POST', '/hr/attendance/entries', admin, { employeeId: ada.id, clockIn: at(d, a), clockOut: at(d, b), note: null })).status).toBe(201);
     }
 
-    const asBoss = user(t, { userId: bossLogin, employeeId: boss.id, departmentId: company.id, permissions: [] });
     const rows = (await call('GET', `/hr/report?departmentId=${ops.id}&from=${WEEK}&to=2026-11-08`, asBoss)).body;
     expect(rows.map((x: { name: string }) => x.name)).toEqual(['Ada L']);
     expect(rows[0].days.map((d: { status: string }) => d.status)).toEqual(['present', 'holiday', 'leave', 'present', 'absent', 'off', 'off']);

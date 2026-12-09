@@ -49,17 +49,21 @@ describe('hr.leave over HTTP', () => {
     const made = await call('POST', '/hr/leave/requests', asAda, { leaveTypeId: type.body.id, startDate: '2027-03-01', endDate: '2027-03-03', reason: 'trip' });
     expect(made).toMatchObject({ status: 201 });
     expect(Object.keys(made.body).sort()).toEqual([
-      'canCancel', 'canDecide', 'createdAt', 'days', 'decidedAt', 'decidedBy', 'decisionNote', 'employeeId', 'employeeName', 'endDate',
-      'id', 'leaveTypeId', 'leaveTypeName', 'reason', 'startDate', 'status',
+      'canCancel', 'createdAt', 'days', 'decidedAt', 'decidedBy', 'decisionNote', 'employeeId', 'employeeName', 'endDate',
+      'id', 'leaveTypeId', 'leaveTypeName', 'reason', 'startDate', 'status', 'workflow',
     ]);
-    expect(made.body).toMatchObject({ employeeName: 'Ada L', days: 3, status: 'pending', canDecide: false, canCancel: true, decidedAt: null });
-    expect((await call('POST', `/hr/leave/requests/${made.body.id}/approve`, asAda, {})).status).toBe(403); // own request
+    expect(made.body).toMatchObject({ employeeName: 'Ada L', days: 3, status: 'pending', canCancel: true, decidedAt: null, workflow: { status: 'in_progress' } });
+    const decide = `/workflow/requests/${made.body.workflow.requestId}/decide`;
+    expect((await call('POST', decide, asAda, { revision: 0, state: 'approved', comment: null })).status).toBe(403); // own request
+    // The single-step decision routes are gone: the engine decides.
+    expect((await call('POST', `/hr/leave/requests/${made.body.id}/approve`, asAda, {})).status).toBe(404);
 
     const asBoss = user(t, { userId: bossLogin, employeeId: boss.id, departmentId: dept.id, permissions: [] });
-    expect((await call('GET', '/hr/leave/requests', asBoss)).body).toMatchObject([{ id: made.body.id, canDecide: true, canCancel: false }]);
-    const approved = await call('POST', `/hr/leave/requests/${made.body.id}/approve`, asBoss, { note: 'ok' });
-    expect(approved).toMatchObject({ status: 200, body: { status: 'approved', decidedBy: bossLogin, decisionNote: 'ok' } });
-    expect(typeof approved.body.decidedAt).toBe('string');
+    expect((await call('GET', '/hr/leave/requests', asBoss)).body).toMatchObject([{ id: made.body.id, canCancel: false, workflow: { choices: [{ key: 'approved' }, {}, {}] } }]);
+    expect(await call('POST', decide, asBoss, { revision: 0, state: 'approved', comment: 'ok' })).toMatchObject({ status: 200, body: { status: 'approved' } });
+    const [approved] = (await call('GET', '/hr/leave/requests', asBoss)).body;
+    expect(approved).toMatchObject({ status: 'approved', decidedBy: bossLogin, decisionNote: 'ok' });
+    expect(typeof approved.decidedAt).toBe('string');
 
     expect(await call('GET', `/hr/leave/balances?year=2027&employeeId=${ada.id}`, asBoss)).toMatchObject({
       status: 200, body: [{ leaveTypeId: type.body.id, leaveTypeName: 'Annual', year: 2027, allowance: 22.5, taken: 3, pending: 0, remaining: 19.5 }],
@@ -69,7 +73,8 @@ describe('hr.leave over HTTP', () => {
 
     // Another tenant, at tenant scope, cannot reach any of it.
     const other = user(await newTenant());
-    expect((await call('POST', `/hr/leave/requests/${made.body.id}/reject`, other, {})).status).toBe(404);
+    expect((await call('POST', decide, other, { revision: 1, state: 'refused', comment: 'x' })).status).toBe(404);
+    expect((await call('POST', `/hr/leave/requests/${made.body.id}/cancel`, other)).status).toBe(404);
     expect((await call('GET', `/hr/leave/balances?employeeId=${ada.id}`, other)).status).toBe(404);
   }, 30_000); // ~20 calls: the 5 s default is too short under full-suite load
 });

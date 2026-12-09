@@ -1,9 +1,9 @@
-import type { ErpContext, TxHandle } from '@erp/contracts';
+import type { ErpContext, TxHandle, WorkflowApi, WorkflowStatus } from '@erp/contracts';
 import { apiError } from '../../../shared/errors';
 import type { TenantTx } from '../../../shared/tenant-tx';
 import { assertEmployed, HrConflict, HrInvalid } from '../domain/hr';
 import {
-  assertTransition, assertWithinBalance, balance, cancellable, decidable, type LeaveRequest, type LeaveStatus, type LeaveType,
+  assertTransition, assertWithinBalance, balance, cancellable, type LeaveRequest, type LeaveStatus, type LeaveType,
   leavePeriod,
 } from '../domain/leave';
 import { notFound, outOfScope, runner, UUID } from './hr';
@@ -11,20 +11,24 @@ import type { HrRepository } from './hr.repository';
 import type { LeaveRepository, LeaveRow, LeaveTypeFields } from './leave.repository';
 
 // HR slice 2 (feature hr.leave). Access to a request is that over its employee: the hr.leave.* scope
-// (self / department subtree / tenant), plus one relationship: an active employee reads and decides the
-// requests of their direct reports without any permission. Nobody decides their own request.
-// Not readable → 404; readable but not allowed → 403.
+// (self / department subtree / tenant), plus two relationships, both without any permission: an active
+// employee reads the requests of their direct reports, and the workflow's current approvers and past
+// deciders read that request. Requests are decided through the workflow engine (document type hr.leave),
+// which calls the subject registered below in its own transaction. Not readable → 404; readable but not allowed → 403.
 
-export type LeaveView = LeaveRequest & { canDecide: boolean; canCancel: boolean };
+/** `workflow` is null only for a request filed before the engine that has no workflow row. */
+export type LeaveView = LeaveRequest & { canCancel: boolean; workflow: WorkflowStatus | null };
 export interface LeaveBalance { leaveTypeId: string; leaveTypeName: string; year: number; allowance: number; taken: number; pending: number; remaining: number }
+type Period = { leaveTypeId: string; startDate: string; endDate: string; reason: string | null };
 
 export interface Leave {
   types(ctx: ErpContext): Promise<LeaveType[]>;
   createType(ctx: ErpContext, t: LeaveTypeFields): Promise<LeaveType>;
   updateType(ctx: ErpContext, id: string, t: Partial<LeaveTypeFields>): Promise<LeaveType>;
   requests(ctx: ErpContext): Promise<LeaveView[]>;
-  request(ctx: ErpContext, r: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason: string | null }): Promise<LeaveView>;
-  decide(ctx: ErpContext, id: string, to: 'approved' | 'rejected', note: string | null): Promise<LeaveView>;
+  request(ctx: ErpContext, r: Period & { employeeId?: string }): Promise<LeaveView>;
+  /** Edits a request the workflow returned to its requester and sends it back in. */
+  resubmit(ctx: ErpContext, id: string, r: Period): Promise<LeaveView>;
   cancel(ctx: ErpContext, id: string): Promise<LeaveView>;
   balances(ctx: ErpContext, q: { employeeId?: string; year?: number }): Promise<LeaveBalance[]>;
 }
@@ -33,27 +37,66 @@ export const LEAVE = Symbol('LEAVE');
 /** The server's date, ISO. shortcut: UTC, not the tenant's time zone; matters only around midnight. */
 const today = () => new Date().toISOString().slice(0, 10);
 const denied = (message: string) => apiError(403, 'PERMISSION_DENIED', message);
+const changed = () => apiError(409, 'CONFLICT', 'the request changed meanwhile; reload it'); // also leaves the engine's transaction
+const TYPE = 'hr.leave';
 
-export function leave(tenantTx: TenantTx, hr: HrRepository, repo: LeaveRepository): Leave {
+export function leave(tenantTx: TenantTx, hr: HrRepository, repo: LeaveRepository, workflow: WorkflowApi): Leave {
   const run = runner(tenantTx);
+  workflow.register({
+    code: TYPE, name: 'Leave request', feature: 'hr.leave', approvePermission: 'hr.leave.approve',
+    subject: {
+      async onFinal(tx, id, outcome, by) {
+        if (!(await repo.setStatus(tx, id, 'pending', outcome === 'approved' ? 'approved' : 'rejected', { by: by.userId, note: by.comment }))) throw changed();
+      },
+      async onWithdrawn(tx, id) {
+        if (!(await repo.setStatus(tx, id, 'pending', 'cancelled'))) throw changed();
+      },
+      onReturned: async () => {}, // stays pending while with the requester: its days still count
+      summaries: async (tx, ids) => Object.fromEntries((await repo.summaries(tx, ids)).map((r) =>
+        [r.id, { title: `${r.employeeName} · ${r.leaveTypeName} · ${r.startDate}–${r.endDate}`, route: '/hr/leave' }])),
+    },
+  });
+
   /** The caller's own active employee record, fresh from this transaction (not the cached context). */
   const me = async (tx: TxHandle, ctx: ErpContext) =>
     (UUID.test(ctx.subject.userId) && (await hr.whoIs(tx, ctx.subject.userId))?.employeeId) || null;
-  const mayDecide = (r: LeaveRow, self: string | null) => r.employeeId !== self && (r.manages || r.approve);
 
-  const view = (r: LeaveRow, self: string | null): LeaveView => {
-    const { read: _r, write, approve: _a, manages: _m, ...rest } = r;
-    return { ...rest, canDecide: decidable(r.status) && mayDecide(r, self), canCancel: write && cancellable(r.status, r.startDate, today()) };
+  const views = async (tx: TxHandle, ctx: ErpContext, rows: LeaveRow[]): Promise<LeaveView[]> => {
+    const wf = await workflow.status(tx, ctx, TYPE, rows.map((r) => r.id));
+    return rows.map((r) => {
+      const { read: _r, write, approve: _a, manages: _m, ...rest } = r;
+      const w = wf[r.id] ?? null;
+      // Pending in a workflow: cancelling is the workflow's withdraw, so its rule decides.
+      const canCancel = r.status === 'pending' && w ? w.canWithdraw : write && cancellable(r.status, r.startDate, today());
+      return { ...rest, canCancel, workflow: w };
+    });
   };
   const readable = async (tx: TxHandle, ctx: ErpContext, self: string | null, id: string) => {
-    const [r] = await repo.requests(tx, ctx, self, id);
+    const [r] = await repo.requests(tx, ctx, self, id, await workflow.visibleTo(tx, ctx, TYPE));
     if (!r) throw notFound('leave request');
     return r;
   };
-  const transition = async (tx: TxHandle, ctx: ErpContext, self: string | null, r: LeaveRow, to: LeaveStatus, decision?: { by: string; note: string | null }) => {
+  const viewOf = async (tx: TxHandle, ctx: ErpContext, self: string | null, id: string) => (await views(tx, ctx, [await readable(tx, ctx, self, id)]))[0];
+  const transition = async (tx: TxHandle, ctx: ErpContext, self: string | null, r: LeaveRow, to: LeaveStatus) => {
     assertTransition(r, to, today());
-    if (!(await repo.setStatus(tx, r.id, r.status, to, decision))) throw new HrConflict('the request changed meanwhile; reload it');
-    return view(await readable(tx, ctx, self, r.id), self);
+    if (!(await repo.setStatus(tx, r.id, r.status, to))) throw new HrConflict('the request changed meanwhile; reload it');
+    return viewOf(tx, ctx, self, r.id);
+  };
+  /** Period, overlap and balance checks for a request of `employeeId`; `own` is the request being edited, left out of both. */
+  const checked = async (tx: TxHandle, employeeId: string, r: Period, own?: LeaveRow) => {
+    const days = leavePeriod(r.startDate, r.endDate, r.startDate <= r.endDate ? await repo.holidays(tx, r.startDate, r.endDate) : []);
+    // One request at a time per employee: the overlap and balance checks below hold until commit.
+    assertEmployed({ status: (await repo.lockEmployee(tx, employeeId))! });
+    const [type] = await repo.types(tx, r.leaveTypeId);
+    if (!type) throw new HrInvalid('leave type not found');
+    if (await repo.overlaps(tx, employeeId, r.startDate, r.endDate, own?.id)) throw new HrConflict('the period overlaps another pending or approved request');
+    if (type.annualDays !== null) {
+      const year = r.startDate.slice(0, 4);
+      const u = (await repo.usage(tx, employeeId, Number(year))).get(type.id) ?? { taken: 0, pending: 0 };
+      const ownDays = own && own.leaveTypeId === type.id && own.startDate.slice(0, 4) === year ? own.days : 0; // still pending under the old period
+      assertWithinBalance(days, balance(type.annualDays, u.taken, u.pending - ownDays));
+    }
+    return { days, leaveTypeId: type.id };
   };
   const assertTypeAdmin = (ctx: ErpContext) => {
     if (!ctx.tenant?.permissions.includes('hr.leave.approve') || ctx.tenant.scopes['hr.leave.approve'] !== 'tenant') {
@@ -88,42 +131,40 @@ export function leave(tenantTx: TenantTx, hr: HrRepository, repo: LeaveRepositor
 
     requests: (ctx) => run(ctx, async (tx) => {
       const self = await me(tx, ctx);
-      return (await repo.requests(tx, ctx, self)).map((r) => view(r, self));
+      return views(tx, ctx, await repo.requests(tx, ctx, self, undefined, await workflow.visibleTo(tx, ctx, TYPE)));
     }),
 
     request: (ctx, r) => run(ctx, async (tx) => {
-      const days = leavePeriod(r.startDate, r.endDate, r.startDate <= r.endDate ? await repo.holidays(tx, r.startDate, r.endDate) : []);
       const self = await me(tx, ctx);
       const e = await subject(tx, ctx, self, r.employeeId);
       if (!e.write) throw denied('the employee is outside your hr.leave.write scope');
-      // One request at a time per employee: the overlap and balance checks below hold until commit.
-      assertEmployed({ status: (await repo.lockEmployee(tx, e.id))! });
-      const [type] = await repo.types(tx, r.leaveTypeId);
-      if (!type) throw new HrInvalid('leave type not found');
-      if (await repo.overlaps(tx, e.id, r.startDate, r.endDate)) throw new HrConflict('the period overlaps another pending or approved request');
-      if (type.annualDays !== null) {
-        const u = (await repo.usage(tx, e.id, Number(r.startDate.slice(0, 4)))).get(type.id) ?? { taken: 0, pending: 0 };
-        assertWithinBalance(days, balance(type.annualDays, u.taken, u.pending));
-      }
-      const id = await repo.insertRequest(tx, { employeeId: e.id, leaveTypeId: type.id, startDate: r.startDate, endDate: r.endDate, days, reason: r.reason });
+      const { days, leaveTypeId } = await checked(tx, e.id, r);
+      const id = await repo.insertRequest(tx, { employeeId: e.id, leaveTypeId, startDate: r.startDate, endDate: r.endDate, days, reason: r.reason });
+      await workflow.submit(tx, ctx, TYPE, id, e.id); // blocked → 409, and the request is rolled back with it
       const [made] = await repo.requests(tx, ctx, self, id);
       if (!made) throw outOfScope('hr.leave.read');
-      return view(made, self);
+      return (await views(tx, ctx, [made]))[0];
     }),
 
-    decide: (ctx, id, to, note) => run(ctx, async (tx) => {
+    resubmit: (ctx, id, r) => run(ctx, async (tx) => {
       const self = await me(tx, ctx);
-      const r = await readable(tx, ctx, self, id);
-      // Own record whatever its status: `self` is null for someone who left, which would let them approve their own request.
-      const own = UUID.test(ctx.subject.userId) ? (await hr.employeeByUser(tx, ctx.subject.userId))?.id : undefined;
-      if (r.employeeId === self || r.employeeId === own) throw denied('you cannot decide your own leave request');
-      if (!mayDecide(r, self) || !UUID.test(ctx.subject.userId)) throw denied('only the employee\'s manager or hr.leave.approve over them decides');
-      return transition(tx, ctx, self, r, to, { by: ctx.subject.userId, note });
+      const old = await readable(tx, ctx, self, id);
+      if (!(await workflow.status(tx, ctx, TYPE, [id]))[id]?.canEdit) throw denied('only the requester edits a request returned to them');
+      const { days, leaveTypeId } = await checked(tx, old.employeeId, r, old);
+      if (!(await repo.updateRequest(tx, id, { leaveTypeId, startDate: r.startDate, endDate: r.endDate, days, reason: r.reason }))) throw changed();
+      await workflow.resubmit(tx, ctx, TYPE, id);
+      return viewOf(tx, ctx, self, id);
     }),
 
     cancel: (ctx, id) => run(ctx, async (tx) => {
       const self = await me(tx, ctx);
       const r = await readable(tx, ctx, self, id);
+      const wf = r.status === 'pending' ? (await workflow.status(tx, ctx, TYPE, [id]))[id] : undefined;
+      if (wf) {
+        if (!wf.canWithdraw) throw denied('this request can no longer be withdrawn');
+        await workflow.withdraw(tx, ctx, TYPE, id);
+        return viewOf(tx, ctx, self, id);
+      }
       if (!r.write) throw denied('the employee is outside your hr.leave.write scope');
       return transition(tx, ctx, self, r, 'cancelled');
     }),
