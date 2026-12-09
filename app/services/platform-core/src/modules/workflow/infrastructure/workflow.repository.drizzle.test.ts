@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Pool, type Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ErpContext, Graph, TxHandle } from '@erp/contracts';
+import type { ErpContext, TxHandle } from '@erp/contracts';
 import { TenantConnectionProvider } from '@erp/nest-platform';
 import { asTenant, connect, urls } from '@erp/testing';
 import { TenantTxAdapter } from '../../../shared/infrastructure/tenant-tx.adapter';
 import { WorkflowConflict } from '../domain/flow';
+import { defaultGraph } from '../domain/graph';
 import { DrizzleWorkflowRepository } from './workflow.repository.drizzle';
 
 // Against the dev database as erp_app (never the owner): the workflow tables force RLS and keep tenants apart.
@@ -13,7 +14,7 @@ import { DrizzleWorkflowRepository } from './workflow.repository.drizzle';
 const pool = new Pool({ connectionString: urls.app, max: 4 });
 const tenantTx = new TenantTxAdapter(new TenantConnectionProvider(pool));
 const repo = new DrizzleWorkflowRepository();
-const G = { levels: [], settings: {} } as unknown as Graph;
+const G = defaultGraph();
 const run = <T>(tenantId: string, fn: (tx: TxHandle) => Promise<T>) => tenantTx.run({
   v: 1, requestId: 'r', issuedAt: 0, expiresAt: 1, subject: { userId: 'u', username: 'u' },
   tenant: { tenantId, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {} },
@@ -102,6 +103,21 @@ describe('workflow repository', () => {
       expect(await repo.decisions(tx, [])).toEqual([]);
       await expect(repo.insertRequest(tx, r)).rejects.toBeInstanceOf(WorkflowConflict);
     });
+  });
+
+  it.each([['tenant-wide', null], ['one department', randomUUID()]])('assign %s twice keeps one row, the second definition; null removes it', async (_n, dept) => {
+    const out = await run(A, async (tx) => {
+      const d1 = await repo.insertDefinition(tx, { documentType: 'hr.a', name: `a1-${dept}`, draft: G });
+      const d2 = await repo.insertDefinition(tx, { documentType: 'hr.a', name: `a2-${dept}`, draft: G });
+      await repo.assign(tx, 'hr.a', dept, d1);
+      await repo.assign(tx, 'hr.a', dept, d2);
+      const after = (await repo.assignments(tx, 'hr.a')).filter((a) => a.departmentId === dept);
+      await repo.assign(tx, 'hr.a', dept, null);
+      const removed = (await repo.assignments(tx, 'hr.a')).filter((a) => a.departmentId === dept);
+      return { after, d2, removed };
+    });
+    expect(out.after).toEqual([{ departmentId: dept, definitionId: out.d2 }]);
+    expect(out.removed).toEqual([]);
   });
 
   it('another tenant sees none of it', async () => {
