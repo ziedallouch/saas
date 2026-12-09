@@ -56,6 +56,24 @@ describe('named', () => {
   });
 });
 
+describe('department_manager edge cases', () => {
+  it('requester managing two departments up the chain names the next manager up', () => {
+    const f = facts({ chain: [
+      { departmentId: 'a', managerEmployeeId: 'e-req', managerUserId: 'u-req' },
+      { departmentId: 'b', managerEmployeeId: 'e-req', managerUserId: 'u-req' },
+      { departmentId: 'root', managerEmployeeId: 'e-ceo', managerUserId: 'u-ceo' },
+    ] });
+    expect([...named([DEPT], f)]).toEqual(['u-ceo']);
+  });
+  it('nearest manager without a login: names nobody, does not climb', () => {
+    const f = facts({ chain: [
+      { departmentId: 'a', managerEmployeeId: 'e-x', managerUserId: null },
+      { departmentId: 'root', managerEmployeeId: 'e-ceo', managerUserId: 'u-ceo' },
+    ] });
+    expect(named([DEPT], f).size).toBe(0);
+  });
+});
+
 describe('levelApprovers', () => {
   it('removes the requester at every level', () => {
     const f = facts({ permissionHolders: [
@@ -99,4 +117,27 @@ describe('levelApprovers', () => {
     expect(levelApprovers([PERM], settings({ fallback: [DEPT] }), facts({ chain: [] }))).toEqual({ users: [], why: 'nobody' }));
   it("nobody + null fallback → why 'nobody'", () =>
     expect(levelApprovers([PERM], settings(), facts())).toEqual({ users: [], why: 'nobody' }));
+  it('escalate: requester manages their department, no direct manager → parent manager', () => {
+    const f = facts({
+      requester: { employeeId: 'e-req', userId: 'u-req', managerUserId: null },
+      chain: [
+        { departmentId: 'prod', managerEmployeeId: 'e-req', managerUserId: 'u-req' },
+        { departmentId: 'root', managerEmployeeId: 'e-ceo', managerUserId: 'u-ceo' },
+      ],
+      permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }],
+    });
+    expect(levelApprovers([PERM], settings(), f)).toEqual({ users: ['u-ceo'], via: 'escalated' });
+  });
+  it('escalate: own userId as direct manager (bad data) uses the department manager rule', () => {
+    const f = facts({
+      requester: { employeeId: 'e-req', userId: 'u-req', managerUserId: 'u-req' },
+      permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }],
+    });
+    expect(levelApprovers([PERM], settings(), f)).toEqual({ users: ['u-pm'], via: 'escalated' });
+  });
+  it('a fallback that names only the requester → why nobody', () => {
+    const f = facts({ permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }] });
+    expect(levelApprovers([{ kind: 'employees', employeeIds: ['gone'] }], settings({ fallback: [PERM] }), f))
+      .toEqual({ users: [], why: 'nobody' });
+  });
 });

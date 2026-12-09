@@ -75,7 +75,8 @@ export function levelApprovers(sources: Source[], settings: WorkflowSettings, f:
   if (first.size > 0) { // only the requester was named
     if (settings.selfOnly === 'skip') return { users: [], why: 'self_only_skip' };
     if (settings.selfOnly === 'escalate') {
-      const up = f.requester.managerUserId ?? departmentManager(f);
+      const dm = f.requester.managerUserId;
+      const up = dm && dm !== me ? dm : departmentManager(f); // bad data: own manager = self
       if (up && up !== me) return { users: [up], via: 'escalated' };
     }
     return { users: [], why: 'self_only_block' };
