@@ -105,6 +105,17 @@ describe('workflow repository', () => {
     });
   });
 
+  it('decisions written in one transaction come back in the order written', async () => {
+    await run(A, async (tx) => {
+      await repo.ensureDefault(tx, 'hr.o', G, null);
+      const [d] = await repo.definitions(tx, 'hr.o');
+      const id = await repo.insertRequest(tx, { documentType: 'hr.o', documentId: randomUUID(), versionId: d.latest!.versionId, requesterEmployeeId: randomUUID(), filedBy: null, status: 'in_progress', level: 'l1' });
+      const states = Array.from({ length: 8 }, (_, i) => `s${i}`); // with now() they would tie and sort by random id
+      for (const state of states) await repo.insertDecision(tx, { requestId: id, revision: 0, level: 'l1', state, action: 'choose', actor: null, comment: null });
+      expect((await repo.decisions(tx, [id])).map((h) => h.state)).toEqual(states);
+    });
+  });
+
   it.each([['tenant-wide', null], ['one department', randomUUID()]])('assign %s twice keeps one row, the second definition; null removes it', async (_n, dept) => {
     const out = await run(A, async (tx) => {
       const d1 = await repo.insertDefinition(tx, { documentType: 'hr.a', name: `a1-${dept}`, draft: G });

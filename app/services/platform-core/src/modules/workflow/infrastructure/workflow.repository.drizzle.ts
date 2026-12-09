@@ -115,7 +115,8 @@ export class DrizzleWorkflowRepository implements WorkflowRepository {
   }
 
   async insertDecision(tx: TxHandle, d: Parameters<WorkflowRepository['insertDecision']>[1]) {
-    await dbOf(tx).insert(decision).values({ tenantId: currentTenant, ...d });
+    // clock_timestamp, not the column default now(): several decisions in one transaction keep their order.
+    await dbOf(tx).insert(decision).values({ tenantId: currentTenant, ...d, at: sql`clock_timestamp()` });
   }
 
   decisions(tx: TxHandle, requestIds: string[]) {
