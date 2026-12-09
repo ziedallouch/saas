@@ -26,7 +26,7 @@ export interface WorkflowRepository {
   insertDefinition(tx: TxHandle, d: { documentType: string; name: string; draft: Graph }): Promise<string>;
   setDraft(tx: TxHandle, id: string, draft: Graph | null): Promise<boolean>;
   /** number = max + 1; clears the draft. */
-  publish(tx: TxHandle, definitionId: string, graph: Graph, by: string): Promise<{ versionId: string; number: number }>;
+  publish(tx: TxHandle, definitionId: string, graph: Graph, by: string | null): Promise<{ versionId: string; number: number }>;
   version(tx: TxHandle, versionId: string): Promise<{ id: string; definitionId: string; number: number; graph: Graph } | undefined>;
   assignments(tx: TxHandle, documentType: string): Promise<{ departmentId: string | null; definitionId: string }[]>;
   /** null definition = remove. */

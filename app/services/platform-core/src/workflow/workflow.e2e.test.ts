@@ -222,3 +222,276 @@ describe('approval workflow over HTTP', () => {
     expect((await decide(boss.as, made.body.workflow.requestId, 'approved', null, 1)).status).toBe(404); // no longer his to see: never decided, not current
   }, 30_000);
 });
+
+// ---- Tenant-admin: editor, assignments, stuck-request recovery ----
+
+const adminOf = (t: string) => envelope({
+  subject: { userId: randomUUID(), username: 'a' },
+  tenant: { tenantId: t, isolationMode: 'shared', status: 'active', features: ['hr.employee', 'hr.leave'], permissions: [], scopes: {}, admin: true },
+});
+type To = { kind: 'level'; level: string } | { kind: 'requester' } | { kind: 'approved' } | { kind: 'refused' };
+const state = (key: string, to: To, comment: 'optional' | 'required' = 'optional') => ({ key, name: key, fires: 'any', comment, to });
+const SETTINGS = { selfOnly: 'escalate', fallback: null, resubmit: 'first', withdraw: 'until_final' };
+const level = (key: string, name: string, sources: unknown[], states: unknown[]) => ({ key, name, sources, states });
+/** One level: Manager (direct manager); approve goes to `next`, refuse is final, correct returns. */
+const managerOnly = (next: To = { kind: 'approved' }) => level('manager', 'Manager', [{ kind: 'direct_manager' }], [
+  state('approved', next), state('refused', { kind: 'refused' }, 'required'), state('correct', { kind: 'requester' }, 'required'),
+]);
+/** Creates and publishes a workflow for hr.leave; returns its id. */
+async function published(admin: ReturnType<typeof user>, name: string, graph: unknown) {
+  const made = await call('POST', '/workflow/admin/definitions', admin, { documentType: 'hr.leave', name, graph });
+  expect(made.status).toBe(201);
+  expect((await call('POST', `/workflow/admin/definitions/${made.body.id}/publish`, admin)).status).toBe(200);
+  return made.body.id as string;
+}
+const assign = (admin: ReturnType<typeof user>, departmentId: string | null, definitionId: string | null) =>
+  call('PUT', '/workflow/admin/assignments', admin, { documentType: 'hr.leave', departmentId, definitionId });
+const leaveOn = (o: Awaited<ReturnType<typeof org>>, id: string) => call('PATCH', `/hr/employees/${id}`, o.admin, { status: 'left', leftOn: '2026-11-30' });
+
+describe('workflow administration over HTTP', () => {
+  it('non-admins get 403 on every admin route', async () => {
+    const o = await org();
+    const id = randomUUID();
+    const graph = { levels: [managerOnly()], settings: SETTINGS };
+    const routes: [string, string, unknown?][] = [
+      ['GET', '/workflow/admin/types'], ['GET', '/workflow/admin/directory'], ['GET', '/workflow/admin/definitions?type=hr.leave'],
+      ['POST', '/workflow/admin/definitions', { documentType: 'hr.leave', name: 'X', graph }],
+      ['PUT', `/workflow/admin/definitions/${id}/draft`, { graph }], ['POST', `/workflow/admin/definitions/${id}/publish`],
+      ['GET', '/workflow/admin/assignments?type=hr.leave'], ['PUT', '/workflow/admin/assignments', { documentType: 'hr.leave', departmentId: null, definitionId: id }],
+      ['GET', '/workflow/admin/requests?stuck=true'],
+      ['POST', `/workflow/admin/requests/${id}/return`, { comment: 'x' }], ['POST', `/workflow/admin/requests/${id}/move`, { level: 'manager', comment: 'x' }],
+      ['POST', `/workflow/admin/requests/${id}/cancel`, { comment: 'x' }],
+    ];
+    for (const [method, path, body] of routes) {
+      expect(await call(method, path, o.admin, body), `${method} ${path}`)
+        .toMatchObject({ status: 403, body: { error: { code: 'PERMISSION_DENIED', message: 'requires tenant-admin' } } });
+    }
+  }, 30_000);
+
+  it('lists the entitled types and the directory', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    expect((await call('GET', '/workflow/admin/types', admin)).body).toEqual([{ code: 'hr.leave', name: 'Leave request' }]);
+    const noLeave = envelope({ ...admin, tenant: { ...admin.tenant!, features: ['hr.employee'] } });
+    expect((await call('GET', '/workflow/admin/types', noLeave)).body).toEqual([]);
+    expect((await call('GET', '/workflow/admin/definitions?type=hr.leave', noLeave)).status).toBe(400);
+    // Without the feature, its workflows are out of reach.
+    const wf = await published(admin, 'Leave wf', { levels: [managerOnly()], settings: SETTINGS });
+    expect((await call('POST', `/workflow/admin/definitions/${wf}/publish`, noLeave)).status).toBe(404);
+    expect((await call('GET', '/workflow/admin/definitions', noLeave)).body).toEqual([]);
+    const boss = await o.hire('Boss');
+    const dir = (await call('GET', '/workflow/admin/directory', admin)).body;
+    expect(dir.employees).toEqual([{ id: boss.id, name: expect.stringContaining('Boss') }]);
+    expect(dir.departments).toEqual([{ id: o.company.id, name: 'Company', parentId: null }]);
+    expect(dir.roles.map((r: { name: string }) => r.name)).toContain('HR Manager');
+  }, 30_000);
+
+  it('publish refuses an invalid graph with its messages', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const lonely = level('lonely', 'Lonely', [{ kind: 'direct_manager' }], [state('approved', { kind: 'approved' })]);
+    const made = await call('POST', '/workflow/admin/definitions', admin, { documentType: 'hr.leave', name: 'Broken', graph: { levels: [managerOnly(), lonely], settings: SETTINGS } });
+    expect(made.status).toBe(201);
+    const pub = await call('POST', `/workflow/admin/definitions/${made.body.id}/publish`, admin);
+    expect(pub).toMatchObject({ status: 400, body: { error: { code: 'INVALID_REQUEST' } } });
+    expect(pub.body.error.message).toContain('level "Lonely" cannot be reached');
+    // Structural checks happen on save; duplicates and unknown types are refused.
+    expect((await call('POST', '/workflow/admin/definitions', admin, { documentType: 'hr.leave', name: 'Bad key', graph: { levels: [{ ...lonely, key: 'Bad Key' }], settings: SETTINGS } })).status).toBe(400);
+    expect((await call('POST', '/workflow/admin/definitions', admin, { documentType: 'hr.nope', name: 'X', graph: { levels: [lonely], settings: SETTINGS } })).status).toBe(400);
+    expect((await call('POST', '/workflow/admin/definitions', admin, { documentType: 'hr.leave', name: 'Broken', graph: { levels: [lonely], settings: SETTINGS } })).status).toBe(409);
+    // The fixed draft publishes as version 1; then there is nothing left to publish.
+    expect((await call('PUT', `/workflow/admin/definitions/${made.body.id}/draft`, admin, { graph: { levels: [managerOnly()], settings: SETTINGS } })).status).toBe(200);
+    expect(await call('POST', `/workflow/admin/definitions/${made.body.id}/publish`, admin)).toMatchObject({ status: 200, body: { number: 1 } });
+    expect((await call('POST', `/workflow/admin/definitions/${made.body.id}/publish`, admin)).status).toBe(409);
+    const defs = (await call('GET', '/workflow/admin/definitions?type=hr.leave', admin)).body;
+    expect(defs).toMatchObject([{ id: made.body.id, name: 'Broken', draft: null, latest: { number: 1, graph: { levels: [{ key: 'manager' }] } } }]);
+    // Assigning needs a published version.
+    const draftOnly = (await call('POST', '/workflow/admin/definitions', admin, { documentType: 'hr.leave', name: 'Draft', graph: { levels: [lonely], settings: SETTINGS } })).body.id;
+    expect(await assign(admin, null, draftOnly)).toMatchObject({ status: 409, body: { error: { message: 'publish the workflow before assigning it' } } });
+  }, 30_000);
+
+  it("another tenant's admin reaches none of it", async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const mine = await published(admin, 'Mine', { levels: [managerOnly()], settings: SETTINGS });
+    expect((await assign(admin, null, mine)).status).toBe(200);
+    const boss = await o.hire('Boss');
+    const ada = await o.hire('Ada', { managerId: boss.id });
+    const made = await o.file(ada.asRequester);
+    await leaveOn(o, boss.id);
+    expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toMatchObject([{ requestId: made.body.workflow.requestId }]);
+
+    const other = adminOf(await newTenant());
+    expect((await call('GET', '/workflow/admin/definitions?type=hr.leave', other)).body).toEqual([]);
+    expect((await call('GET', '/workflow/admin/assignments?type=hr.leave', other)).body).toEqual([]);
+    expect((await call('PUT', `/workflow/admin/definitions/${mine}/draft`, other, { graph: { levels: [managerOnly()], settings: SETTINGS } })).status).toBe(404);
+    expect((await call('POST', `/workflow/admin/definitions/${mine}/publish`, other)).status).toBe(404);
+    expect((await assign(other, null, mine)).status).toBe(404);
+    expect((await call('GET', '/workflow/admin/requests?stuck=true', other)).body).toEqual([]);
+    expect((await call('POST', `/workflow/admin/requests/${made.body.workflow.requestId}/cancel`, other, { comment: 'mine now' })).status).toBe(404);
+    expect((await call('GET', '/workflow/admin/directory', other)).body).toMatchObject({ employees: [], departments: [] });
+    // Untouched in its own tenant.
+    expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body[0]).toMatchObject({ status: 'pending', workflow: { status: 'in_progress', stuck: true } });
+  }, 30_000);
+
+  it('two levels with a correction loop', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const hrRole = (await call('GET', '/workflow/admin/directory', admin)).body.roles.find((r: { name: string }) => r.name === 'HR Manager').id;
+    const eng = (await call('POST', '/hr/departments', o.admin, { name: 'Engineering', parentId: o.company.id })).body;
+    const boss = await o.hire('Boss');
+    const hr = await o.hire('Hr');
+    await grantApprove(o.t, hr.login);
+    const ada = await o.hire('Ada', { departmentId: eng.id, managerId: boss.id });
+    const id = await published(admin, 'Manager then HR', { settings: SETTINGS, levels: [
+      managerOnly({ kind: 'level', level: 'hr' }),
+      level('hr', 'HR', [{ kind: 'roles', roleIds: [hrRole] }], [
+        state('approved', { kind: 'approved' }), state('refused', { kind: 'refused' }, 'required'), state('correct', { kind: 'requester' }, 'required'),
+      ]),
+    ] });
+    expect((await assign(admin, eng.id, id)).status).toBe(200);
+    expect((await call('GET', '/workflow/admin/assignments?type=hr.leave', admin)).body).toEqual([{ departmentId: eng.id, definitionId: id }]);
+
+    const made = await o.file(ada.asRequester);
+    expect(made.body.workflow).toMatchObject({ status: 'in_progress', level: { key: 'manager', name: 'Manager' } });
+    const rid = made.body.workflow.requestId;
+    expect((await decide(boss.as, rid, 'approved')).body).toMatchObject({ status: 'in_progress', level: { key: 'hr' }, revision: 1 });
+    expect((await call('GET', '/workflow/inbox', hr.as)).body).toMatchObject([{ requestId: rid, level: 'HR' }]);
+    expect((await decide(hr.as, rid, 'correct', 'change the period', 1)).body).toMatchObject({ status: 'returned', level: null });
+    const edit = { leaveTypeId: o.type.id, startDate: '2027-03-02', endDate: '2027-03-03', reason: null };
+    expect((await call('POST', `/hr/leave/requests/${made.body.id}/resubmit`, ada.asRequester, edit)).body.workflow).toMatchObject({ level: { key: 'manager' }, revision: 3 });
+    expect((await decide(boss.as, rid, 'approved', null, 3)).body).toMatchObject({ level: { key: 'hr' } });
+    expect((await decide(hr.as, rid, 'approved', null, 4)).body).toMatchObject({ status: 'approved' });
+    const done = (await call('GET', '/hr/leave/requests', ada.asRequester)).body[0];
+    expect(done.status).toBe('approved');
+    // The brief lists a third choose before the resubmit; the flow it describes records two (Boss, then HR's correct).
+    expect(done.workflow.history.map((h: { action: string }) => h.action)).toEqual(['submit', 'choose', 'choose', 'resubmit', 'choose', 'choose']);
+    expect(done.workflow.history[2]).toMatchObject({ level: 'hr', state: 'correct', actor: hr.login, comment: 'change the period' });
+  }, 30_000);
+
+  it("a sub-department inherits its parent's assignment; its own overrides it", async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const eng = (await call('POST', '/hr/departments', o.admin, { name: 'Engineering', parentId: o.company.id })).body;
+    const backend = (await call('POST', '/hr/departments', o.admin, { name: 'Backend', parentId: eng.id })).body;
+    const engWf = await published(admin, 'Eng', { levels: [{ ...managerOnly(), name: 'Eng approval' }], settings: SETTINGS });
+    const backWf = await published(admin, 'Backend', { levels: [{ ...managerOnly(), name: 'Backend approval' }], settings: SETTINGS });
+    await assign(admin, eng.id, engWf);
+    const boss = await o.hire('Boss');
+    const bo = await o.hire('Bo', { departmentId: backend.id, managerId: boss.id });
+    const al = await o.hire('Al', { managerId: boss.id });
+    expect((await o.file(bo.asRequester, '2027-03-01', '2027-03-01')).body.workflow.level.name).toBe('Eng approval');
+    expect((await o.file(al.asRequester, '2027-03-01', '2027-03-01')).body.workflow.level.name).toBe('Approval'); // tenant default
+    await assign(admin, backend.id, backWf);
+    expect((await o.file(bo.asRequester, '2027-03-08', '2027-03-08')).body.workflow.level.name).toBe('Backend approval');
+    // Removing the override falls back to the parent again.
+    await assign(admin, backend.id, null);
+    expect((await o.file(bo.asRequester, '2027-03-15', '2027-03-15')).body.workflow.level.name).toBe('Eng approval');
+  }, 30_000);
+
+  it('version pinning', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const boss = await o.hire('Boss');
+    const kim = await o.hire('Kim');
+    const ada = await o.hire('Ada', { managerId: boss.id });
+    const id = await published(admin, 'Pinned', { levels: [managerOnly()], settings: SETTINGS });
+    await assign(admin, null, id);
+    const first = await o.file(ada.asRequester, '2027-03-01', '2027-03-01');
+    expect((await call('PUT', `/workflow/admin/definitions/${id}/draft`, admin, { graph: { settings: SETTINGS, levels: [
+      managerOnly({ kind: 'level', level: 'kim' }),
+      level('kim', 'Kim', [{ kind: 'employees', employeeIds: [kim.id] }], [state('approved', { kind: 'approved' })]),
+    ] } })).status).toBe(200);
+    expect(await call('POST', `/workflow/admin/definitions/${id}/publish`, admin)).toMatchObject({ status: 200, body: { number: 2 } });
+    // In flight on v1: one decision ends it.
+    expect((await decide(boss.as, first.body.workflow.requestId, 'approved')).body).toMatchObject({ status: 'approved' });
+    // A new request takes v2: two levels.
+    const second = await o.file(ada.asRequester, '2027-03-08', '2027-03-08');
+    expect((await decide(boss.as, second.body.workflow.requestId, 'approved')).body).toMatchObject({ status: 'in_progress', level: { key: 'kim' } });
+    expect((await decide(kim.as, second.body.workflow.requestId, 'approved', null, 1)).body).toMatchObject({ status: 'approved' });
+  }, 30_000);
+
+  it('stuck request is listed and recovered', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const boss = await o.hire('Boss');
+    const kim = await o.hire('Kim');
+    const ada = await o.hire('Ada', { managerId: boss.id });
+    const dan = await o.hire('Dan', { managerId: kim.id });
+    // Only the direct manager approves, at both levels: nobody else can keep it moving.
+    const id = await published(admin, 'Manager only', { settings: SETTINGS, levels: [
+      managerOnly({ kind: 'level', level: 'again' }), { ...managerOnly(), key: 'again', name: 'Again' },
+    ] });
+    await assign(admin, null, id);
+    const made = await o.file(ada.asRequester);
+    const healthy = await o.file(dan.asRequester);
+    const rid = made.body.workflow.requestId;
+    expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toEqual([]);
+    expect((await leaveOn(o, boss.id)).status).toBe(200);
+
+    const stuck = await call('GET', '/workflow/admin/requests?stuck=true', admin);
+    expect(stuck).toMatchObject({ status: 200, body: [{
+      requestId: rid, documentType: 'hr.leave', documentId: made.body.id, stuck: true, revision: 0,
+      title: 'Ada L · Annual · 2027-03-01–2027-03-03', route: '/hr/leave', level: { key: 'manager', name: 'Manager' },
+      levels: [{ key: 'manager', name: 'Manager' }, { key: 'again', name: 'Again' }],
+    }] });
+    expect(stuck.body).toHaveLength(1);
+    expect((await call('GET', '/workflow/admin/requests', admin)).status).toBe(400);
+    expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body[0].workflow).toMatchObject({ stuck: true });
+
+    expect(await call('POST', `/workflow/admin/requests/${rid}/move`, admin, { level: 'again', comment: 'try again' }))
+      .toMatchObject({ status: 409, body: { error: { message: 'level "Again" has no approver for this request' } } });
+    expect((await call('POST', `/workflow/admin/requests/${rid}/move`, admin, { level: 'nowhere', comment: 'x' })).status).toBe(400);
+    expect((await call('POST', `/workflow/admin/requests/${rid}/return`, admin, { comment: '  ' })).status).toBe(400);
+    const back = await call('POST', `/workflow/admin/requests/${rid}/return`, admin, { comment: 'your manager left; pick a new one' });
+    expect(back).toMatchObject({ status: 200, body: { status: 'returned', level: null, stuck: false } });
+    expect(back.body.history.at(-1)).toMatchObject({ action: 'admin_return', level: 'manager', state: null, actor: admin.subject.userId, comment: 'your manager left; pick a new one' });
+    expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body[0]).toMatchObject({ status: 'pending', workflow: { status: 'returned', canEdit: true } });
+    expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toEqual([]);
+
+    // Not stuck: no recovery.
+    expect(await call('POST', `/workflow/admin/requests/${healthy.body.workflow.requestId}/cancel`, admin, { comment: 'no' }))
+      .toMatchObject({ status: 409, body: { error: { message: 'only a stuck request can be recovered' } } });
+    // Kim leaves too; cancel withdraws it and leave follows.
+    await leaveOn(o, kim.id);
+    const gone = await call('POST', `/workflow/admin/requests/${healthy.body.workflow.requestId}/cancel`, admin, { comment: 'nobody left to approve' });
+    expect(gone).toMatchObject({ status: 200, body: { status: 'withdrawn' } });
+    expect(gone.body.history.at(-1)).toMatchObject({ action: 'admin_cancel', comment: 'nobody left to approve' });
+    expect((await call('GET', '/hr/leave/requests', dan.asRequester)).body[0].status).toBe('cancelled');
+  }, 30_000);
+
+  it('admin move lands on a level that has an approver', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const boss = await o.hire('Boss');
+    const kim = await o.hire('Kim');
+    const ada = await o.hire('Ada', { managerId: boss.id });
+    const id = await published(admin, 'Manager then Kim', { settings: SETTINGS, levels: [
+      managerOnly({ kind: 'level', level: 'kim' }),
+      level('kim', 'Kim', [{ kind: 'employees', employeeIds: [kim.id] }], [state('approved', { kind: 'approved' })]),
+    ] });
+    await assign(admin, null, id);
+    const made = await o.file(ada.asRequester);
+    await leaveOn(o, boss.id);
+    const moved = await call('POST', `/workflow/admin/requests/${made.body.workflow.requestId}/move`, admin, { level: 'kim', comment: 'skip the manager' });
+    expect(moved).toMatchObject({ status: 200, body: { status: 'in_progress', level: { key: 'kim' }, stuck: false, revision: 1 } });
+    expect(moved.body.history.at(-1)).toMatchObject({ action: 'admin_move', level: 'manager', comment: 'skip the manager' });
+    expect((await decide(kim.as, made.body.workflow.requestId, 'approved', null, 1)).body).toMatchObject({ status: 'approved' });
+  }, 30_000);
+
+  it('fallback applies live', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const boss = await o.hire('Boss');
+    const lead = await o.hire('Lead');
+    const ada = await o.hire('Ada', { managerId: boss.id });
+    const id = await published(admin, 'With fallback', { levels: [managerOnly()], settings: { ...SETTINGS, fallback: [{ kind: 'employees', employeeIds: [lead.id] }] } });
+    await assign(admin, null, id);
+    const made = await o.file(ada.asRequester);
+    expect((await call('GET', '/workflow/inbox', lead.as)).body).toEqual([]);
+    await leaveOn(o, boss.id);
+    expect((await call('GET', '/workflow/inbox', lead.as)).body).toMatchObject([{ requestId: made.body.workflow.requestId }]);
+    expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toEqual([]);
+    expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body[0].workflow).toMatchObject({ stuck: false });
+  }, 30_000);
+});

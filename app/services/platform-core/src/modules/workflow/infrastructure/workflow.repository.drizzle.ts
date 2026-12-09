@@ -37,7 +37,7 @@ export class DrizzleWorkflowRepository implements WorkflowRepository {
     return rows.length === 1;
   }
 
-  async publish(tx: TxHandle, definitionId: string, graph: Graph, by: string) {
+  async publish(tx: TxHandle, definitionId: string, graph: Graph, by: string | null) {
     const db = dbOf(tx);
     const [m] = await db.select({ n: max(version.number) }).from(version).where(eq(version.definitionId, definitionId));
     const number = (m?.n ?? 0) + 1;

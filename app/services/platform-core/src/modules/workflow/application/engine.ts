@@ -18,15 +18,35 @@ export interface Engine {
   decide(ctx: ErpContext, requestId: string, d: { revision: number; state: string; comment: string | null }): Promise<WorkflowStatus>;
   /** In-progress requests waiting for the caller's choice, across the entitled document types. */
   inbox(ctx: ErpContext): Promise<InboxItem[]>;
+  /** Registered document types the tenant is entitled to. */
+  types(ctx: ErpContext): DocumentType[];
+  /** Tenant-admin: in-progress requests nobody can move, across the entitled document types. */
+  stuck(ctx: ErpContext): Promise<StuckItem[]>;
+  /** Tenant-admin: return, move or cancel a stuck request; the only actions not taken by an approver. */
+  recover(ctx: ErpContext, requestId: string, a: Recovery): Promise<WorkflowStatus>;
 }
+export interface StuckItem {
+  requestId: string; documentType: string; documentId: string; title: string; route: string; stuck: true; revision: number; since: string;
+  level: { key: string; name: string };
+  /** The pinned version's levels: where an admin may move it. */
+  levels: { key: string; name: string }[];
+}
+export type Recovery = { action: 'return' | 'cancel'; comment: string } | { action: 'move'; level: string; comment: string };
 export const ENGINE = Symbol('ENGINE');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The caller's login as recorded on decisions; null for a non-uuid subject (service callers). */
+export const loginOf = (ctx: ErpContext) => (UUID.test(ctx.subject.userId) ? ctx.subject.userId : null);
 const CHANGED = 'the request changed meanwhile; reload it';
 const notFound = () => apiError(404, 'NOT_FOUND', 'workflow request not found');
 
+/** Configuring workflows and recovering requests: tenant-admin only, as roles (access/application/roles.ts). */
+export function requireTenantAdmin(ctx: ErpContext) {
+  if (!ctx.tenant?.admin) throw apiError(403, 'PERMISSION_DENIED', 'requires tenant-admin');
+}
+
 /** Domain refusals leave as the shared envelope, also through the caller's transaction. */
-const mapped = <T>(p: Promise<T>): Promise<T> => p.catch((e) => {
+export const mapped = <T>(p: Promise<T>): Promise<T> => p.catch((e) => {
   if (e instanceof WorkflowConflict) throw apiError(409, 'CONFLICT', e.message);
   if (e instanceof WorkflowDenied) throw apiError(403, 'PERMISSION_DENIED', e.message);
   throw e;
@@ -42,7 +62,7 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
     return t;
   };
   const entitled = (ctx: ErpContext, code: string) => { const t = types.get(code); return !!t && !!ctx.tenant?.features.includes(t.feature); };
-  const me = (ctx: ErpContext) => (UUID.test(ctx.subject.userId) ? ctx.subject.userId : null);
+  const me = loginOf;
   /** The employee the request is for, through their login, or whoever filed it for them. */
   const isRequester = (ctx: ErpContext, r: RequestRow, f: Facts) => { const u = me(ctx); return u !== null && (u === f.requester.userId || u === r.filedBy); };
   const approversOf = (g: Graph, f: Facts) => (key: string) => levelApprovers(g.levels.find((l) => l.key === key)!.sources, g.settings, f);
@@ -95,6 +115,8 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
     const chose = new Set(hs.filter((h) => h.action === 'choose' && h.revision === r.revision && h.level === r.level).map((h) => h.actor));
     return x.approvers.filter((u) => !chose.has(u));
   };
+  /** In progress and nobody left to choose: only a tenant admin can move it. */
+  const isStuck = (r: RequestRow, x: Loaded, hs: DecisionRow[]) => r.status === 'in_progress' && waiting(r, x, hs).length === 0;
   const anyChoice = (r: RequestRow, hs: DecisionRow[]) => hs.some((h) => h.action === 'choose' && h.revision === r.revision);
 
   // shortcut: one requester lookup per request; batch PeopleDirectory.requester if a leave list gets slow.
@@ -110,7 +132,7 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
       const mine = isRequester(ctx, r, x.facts);
       out[r.documentId] = {
         requestId: r.id, status: r.status, level: x.level ? { key: x.level.key, name: x.level.name } : null,
-        stuck: r.status === 'in_progress' && open.length === 0,
+        stuck: isStuck(r, x, hs),
         choices: x.level && u && open.includes(u) ? x.level.states.map(({ key, name, comment }) => ({ key, name, comment })) : [],
         revision: r.revision, canEdit: mine && r.status === 'returned',
         canWithdraw: mine && mayWithdraw(x.graph.settings.withdraw, r.status, anyChoice(r, hs)),
@@ -252,5 +274,63 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
       }
       return items;
     })),
+
+    types: (ctx) => [...types.values()].filter((t) => entitled(ctx, t.code)),
+
+    stuck: async (ctx) => {
+      requireTenantAdmin(ctx);
+      return mapped(tenantTx.run(ctx, async (tx) => {
+        const read = reader(tx);
+        const items: StuckItem[] = [];
+        for (const type of types.values()) {
+          if (!entitled(ctx, type.code)) continue;
+          // shortcut: resolves every in-progress request per call, like the inbox.
+          const rows = await repo.requests(tx, { documentType: type.code, statuses: ['in_progress'] });
+          const all = await repo.decisions(tx, rows.map((r) => r.id));
+          const found: { r: RequestRow; x: Loaded }[] = [];
+          for (const r of rows) {
+            const x = await read.load(r);
+            if (isStuck(r, x, all.filter((h) => h.requestId === r.id))) found.push({ r, x });
+          }
+          if (!found.length) continue;
+          const sums = await type.subject.summaries(tx, found.map(({ r }) => r.documentId));
+          for (const { r, x } of found) {
+            const s = sums[r.documentId] ?? { title: type.name, route: '' };
+            items.push({
+              requestId: r.id, documentType: type.code, documentId: r.documentId, title: s.title, route: s.route, stuck: true,
+              revision: r.revision, since: r.updatedAt.toISOString(),
+              level: { key: r.level!, name: x.level?.name ?? r.level! }, levels: x.graph.levels.map(({ key, name }) => ({ key, name })),
+            });
+          }
+        }
+        return items;
+      }));
+    },
+
+    recover: async (ctx, requestId, a) => {
+      requireTenantAdmin(ctx);
+      return mapped(tenantTx.run(ctx, async (tx) => {
+        const r = await repo.lockRequestById(tx, requestId);
+        if (!r || !entitled(ctx, r.documentType)) throw notFound();
+        const x = await reader(tx).load(r);
+        if (!isStuck(r, x, await repo.decisions(tx, [r.id]))) throw new WorkflowConflict('only a stuck request can be recovered');
+        if (a.action === 'move') {
+          const to = x.graph.levels.find((l) => l.key === a.level);
+          if (!to) throw apiError(400, 'INVALID_REQUEST', `this request's workflow has no level "${a.level}"`);
+          // Lands on the chosen level itself, no skip-following: the admin picked it.
+          if (approversOf(x.graph, x.facts)(to.key).users.length === 0) throw new WorkflowConflict(`level "${to.name}" has no approver for this request`);
+          await move(tx, r, { status: 'in_progress', level: to.key });
+        } else if (a.action === 'return') {
+          await move(tx, r, { status: 'returned', level: null, returnedFrom: r.level });
+          await x.type.subject.onReturned(tx, r.documentId);
+        } else {
+          await move(tx, r, { status: 'withdrawn', level: null });
+          await x.type.subject.onWithdrawn(tx, r.documentId);
+        }
+        await repo.insertDecision(tx, { requestId: r.id, revision: r.revision, level: r.level, state: null, action: `admin_${a.action}`, actor: me(ctx), comment: a.comment });
+        const after = (await repo.lockRequestById(tx, r.id))!;
+        return (await statuses(tx, ctx, [after]))[after.documentId];
+      }));
+    },
   };
 }
