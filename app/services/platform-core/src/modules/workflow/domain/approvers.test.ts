@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import type { Source, WorkflowSettings } from '@erp/contracts';
+import { levelApprovers, named, type Facts } from './approvers';
+
+const facts = (over: Partial<Facts> = {}): Facts => ({
+  requester: { employeeId: 'e-req', userId: 'u-req', managerUserId: 'u-dm' },
+  chain: [
+    { departmentId: 'prod', managerEmployeeId: 'e-pm', managerUserId: 'u-pm' },
+    { departmentId: 'root', managerEmployeeId: 'e-ceo', managerUserId: 'u-ceo' },
+  ],
+  permissionHolders: [], roleMembers: [], employeeUsers: {}, ...over,
+});
+const settings = (over: Partial<WorkflowSettings> = {}): WorkflowSettings =>
+  ({ selfOnly: 'escalate', fallback: null, resubmit: 'first', withdraw: 'until_final', ...over });
+const DM: Source = { kind: 'direct_manager' };
+const DEPT: Source = { kind: 'department_manager' };
+const PERM: Source = { kind: 'approve_permission' };
+
+describe('named', () => {
+  it('direct manager and department manager are combined', () =>
+    expect([...named([DM, DEPT], facts())].sort()).toEqual(['u-dm', 'u-pm']));
+  it('department manager is the nearest one up the tree', () => {
+    const f = facts({ chain: [
+      { departmentId: 'prod', managerEmployeeId: null, managerUserId: null },
+      { departmentId: 'root', managerEmployeeId: 'e-ceo', managerUserId: 'u-ceo' },
+    ] });
+    expect([...named([DEPT], f)]).toEqual(['u-ceo']);
+  });
+  it("requester who manages their department gets the parent department's manager", () => {
+    const f = facts({ chain: [
+      { departmentId: 'prod', managerEmployeeId: 'e-req', managerUserId: 'u-req' },
+      { departmentId: 'root', managerEmployeeId: 'e-ceo', managerUserId: 'u-ceo' },
+    ] });
+    expect([...named([DEPT], f)]).toEqual(['u-ceo']);
+  });
+  it('department scope covers the subtree only', () => {
+    const f = facts({ permissionHolders: [
+      { userId: 'u-prod', scope: 'department', departmentId: 'prod' },
+      { userId: 'u-eng', scope: 'department', departmentId: 'eng' },
+      { userId: 'u-none', scope: 'department', departmentId: null },
+      { userId: 'u-self', scope: 'self', departmentId: 'prod' },
+      { userId: 'u-all', scope: 'tenant', departmentId: null },
+    ] });
+    expect([...named([PERM], f)].sort()).toEqual(['u-all', 'u-prod']);
+  });
+  it('a role member without a covering approve permission is not eligible', () => {
+    const f = facts({
+      roleMembers: [{ userId: 'u-a', roleId: 'r1' }, { userId: 'u-b', roleId: 'r1' }, { userId: 'u-c', roleId: 'r2' }],
+      permissionHolders: [{ userId: 'u-a', scope: 'tenant', departmentId: null }],
+    });
+    expect([...named([{ kind: 'roles', roleIds: ['r1'] }], f)]).toEqual(['u-a']);
+  });
+  it('approvers without a login are not eligible', () => {
+    const f = facts({ employeeUsers: { e1: null, e2: 'u-2' } });
+    expect([...named([{ kind: 'employees', employeeIds: ['e1', 'e2', 'e3'] }], f)]).toEqual(['u-2']);
+  });
+});
+
+describe('levelApprovers', () => {
+  it('removes the requester at every level', () => {
+    const f = facts({ permissionHolders: [
+      { userId: 'u-req', scope: 'tenant', departmentId: null },
+      { userId: 'u-hr', scope: 'tenant', departmentId: null },
+    ] });
+    expect(levelApprovers([PERM], settings(), f)).toEqual({ users: ['u-hr'], via: 'sources' });
+  });
+  it("self only + escalate → the requester's direct manager, via 'escalated'", () => {
+    const f = facts({ permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }] });
+    expect(levelApprovers([PERM], settings(), f)).toEqual({ users: ['u-dm'], via: 'escalated' });
+  });
+  it('self only + escalate falls back to the department manager rule', () => {
+    const f = facts({
+      requester: { employeeId: 'e-req', userId: 'u-req', managerUserId: null },
+      permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }],
+    });
+    expect(levelApprovers([PERM], settings(), f)).toEqual({ users: ['u-pm'], via: 'escalated' });
+  });
+  it("self only + escalate with no manager anywhere → why 'self_only_block'", () => {
+    const f = facts({
+      requester: { employeeId: 'e-req', userId: 'u-req', managerUserId: null },
+      chain: [{ departmentId: 'prod', managerEmployeeId: null, managerUserId: null }],
+      permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }],
+    });
+    expect(levelApprovers([PERM], settings(), f)).toEqual({ users: [], why: 'self_only_block' });
+  });
+  it("self only + skip → why 'self_only_skip'; block → 'self_only_block'", () => {
+    const f = facts({ permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }] });
+    expect(levelApprovers([PERM], settings({ selfOnly: 'skip' }), f)).toEqual({ users: [], why: 'self_only_skip' });
+    expect(levelApprovers([PERM], settings({ selfOnly: 'block' }), f)).toEqual({ users: [], why: 'self_only_block' });
+  });
+  it('fallback is not applied in the self-only case', () => {
+    const f = facts({ permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }] });
+    expect(levelApprovers([PERM], settings({ selfOnly: 'skip', fallback: [DM] }), f))
+      .toEqual({ users: [], why: 'self_only_skip' });
+  });
+  it("nobody + fallback → fallback users, via 'fallback'", () =>
+    expect(levelApprovers([PERM], settings({ fallback: [DM] }), facts())).toEqual({ users: ['u-dm'], via: 'fallback' }));
+  it("nobody + fallback empty → why 'nobody'", () =>
+    expect(levelApprovers([PERM], settings({ fallback: [DEPT] }), facts({ chain: [] }))).toEqual({ users: [], why: 'nobody' }));
+  it("nobody + null fallback → why 'nobody'", () =>
+    expect(levelApprovers([PERM], settings(), facts())).toEqual({ users: [], why: 'nobody' }));
+});
