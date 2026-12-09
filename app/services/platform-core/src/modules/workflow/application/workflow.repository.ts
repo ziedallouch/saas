@@ -24,6 +24,8 @@ export type NewRequest = {
 export interface WorkflowRepository {
   definitions(tx: TxHandle, documentType?: string): Promise<DefinitionRow[]>;
   insertDefinition(tx: TxHandle, d: { documentType: string; name: string; draft: Graph }): Promise<string>;
+  /** Locks the definition until commit (FOR UPDATE), so a draft save cannot slip between reading and publishing it. */
+  lockDefinition(tx: TxHandle, id: string): Promise<{ id: string; documentType: string; draft: Graph | null } | undefined>;
   setDraft(tx: TxHandle, id: string, draft: Graph | null): Promise<boolean>;
   /** number = max + 1; clears the draft. */
   publish(tx: TxHandle, definitionId: string, graph: Graph, by: string | null): Promise<{ versionId: string; number: number }>;

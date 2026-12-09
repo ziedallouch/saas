@@ -4,7 +4,7 @@ import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
 import { parse } from '../../../shared/errors';
 import { DEFINITIONS, type Definitions } from '../application/definitions';
-import { ENGINE, type Engine } from '../application/engine';
+import { ENGINE, type Engine, requireTenantAdmin } from '../application/engine';
 
 const Id = z.string().uuid();
 const Key = z.string().regex(/^[a-z0-9_]{1,32}$/);
@@ -44,6 +44,9 @@ const Assignment = z.object({ documentType: Code, departmentId: Id.nullable(), d
 const WithComment = z.object({ comment: Comment }).strict();
 const Move = z.object({ level: Key, comment: Comment }).strict();
 
+/** The caller, once known to be tenant-admin: checked before any parsing, so a non-admin hears 403 whatever the body. */
+const admin = () => { const ctx = currentContext(); requireTenantAdmin(ctx); return ctx; };
+
 /** The tenant admin's workflow editor and stuck-request recovery; every route is tenant-admin only. */
 @Controller('workflow/admin')
 export class DefinitionsController {
@@ -54,68 +57,69 @@ export class DefinitionsController {
 
   @Get('types')
   types() {
-    return this.defs.types(currentContext());
+    return this.defs.types(admin());
   }
 
   @Get('directory')
   directory() {
-    return this.defs.directory(currentContext());
+    return this.defs.directory(admin());
   }
 
   @Get('definitions')
   list(@Query('type') type: unknown) {
-    return this.defs.list(currentContext(), parse(Code.optional(), type));
+    return this.defs.list(admin(), parse(Code.optional(), type));
   }
 
   @Post('definitions')
   @HttpCode(201)
   create(@Body() body: unknown) {
-    return this.defs.create(currentContext(), parse(NewDefinition, body));
+    return this.defs.create(admin(), parse(NewDefinition, body));
   }
 
   @Put('definitions/:id/draft')
   saveDraft(@Param('id') id: string, @Body() body: unknown) {
-    return this.defs.saveDraft(currentContext(), parse(Id, id), parse(Draft, body).graph);
+    return this.defs.saveDraft(admin(), parse(Id, id), parse(Draft, body).graph);
   }
 
   @Post('definitions/:id/publish')
   @HttpCode(200)
   publish(@Param('id') id: string) {
-    return this.defs.publish(currentContext(), parse(Id, id));
+    return this.defs.publish(admin(), parse(Id, id));
   }
 
   @Get('assignments')
   assignments(@Query('type') type: unknown) {
-    return this.defs.assignments(currentContext(), parse(Code, type));
+    return this.defs.assignments(admin(), parse(Code, type));
   }
 
   @Put('assignments')
   assign(@Body() body: unknown) {
-    return this.defs.assign(currentContext(), parse(Assignment, body));
+    return this.defs.assign(admin(), parse(Assignment, body));
   }
 
   /** Only the stuck list exists for now: `stuck=true` is required. */
   @Get('requests')
   stuck(@Query('stuck') stuck: unknown) {
+    const ctx = admin();
     parse(z.literal('true'), stuck);
-    return this.engine.stuck(currentContext());
+    return this.engine.stuck(ctx);
   }
 
   @Post('requests/:id/return')
   @HttpCode(200)
   return(@Param('id') id: string, @Body() body: unknown) {
-    return this.engine.recover(currentContext(), parse(Id, id), { action: 'return', ...parse(WithComment, body) });
+    return this.engine.recover(admin(), parse(Id, id), { action: 'return', ...parse(WithComment, body) });
   }
 
   @Post('requests/:id/move')
   @HttpCode(200)
   move(@Param('id') id: string, @Body() body: unknown) {
-    return this.engine.recover(currentContext(), parse(Id, id), { action: 'move', ...parse(Move, body) });
+    return this.engine.recover(admin(), parse(Id, id), { action: 'move', ...parse(Move, body) });
   }
 
   @Post('requests/:id/cancel')
   @HttpCode(200)
   cancel(@Param('id') id: string, @Body() body: unknown) {
-    return this.engine.recover(currentContext(), parse(Id, id), { action: 'cancel', ...parse(WithComment, body) });
+    return this.engine.recover(admin(), parse(Id, id), { action: 'cancel', ...parse(WithComment, body) });
   }
 }

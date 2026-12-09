@@ -2,7 +2,7 @@ import type { AccessApi, ErpContext, Graph, PeopleDirectory, TxHandle } from '@e
 import { apiError } from '../../../shared/errors';
 import type { TenantTx } from '../../../shared/tenant-tx';
 import { WorkflowConflict } from '../domain/flow';
-import { validateGraph } from '../domain/graph';
+import { defaultGraph, validateGraph } from '../domain/graph';
 import { type Engine, loginOf, mapped, requireTenantAdmin } from './engine';
 import type { DefinitionRow, WorkflowRepository } from './workflow.repository';
 
@@ -34,12 +34,13 @@ export function definitions(tenantTx: TenantTx, repo: WorkflowRepository, engine
     return mapped(tenantTx.run(ctx, fn));
   };
   const known = (ctx: ErpContext, documentType: string) => {
-    if (!engine.types(ctx).some((t) => t.code === documentType)) throw apiError(400, 'INVALID_REQUEST', `unknown document type "${documentType}"`);
+    if (!entitledTo(ctx, documentType)) throw apiError(400, 'INVALID_REQUEST', `unknown document type "${documentType}"`);
   };
+  const entitledTo = (ctx: ErpContext, documentType: string) => engine.types(ctx).some((t) => t.code === documentType);
   /** A definition of this tenant, of a type it is entitled to; else 404. */
   const find = async (tx: TxHandle, ctx: ErpContext, id: string) => {
     const d = (await repo.definitions(tx)).find((x) => x.id === id);
-    if (!d || !engine.types(ctx).some((t) => t.code === d.documentType)) throw notFound();
+    if (!d || !entitledTo(ctx, d.documentType)) throw notFound();
     return d;
   };
 
@@ -53,8 +54,10 @@ export function definitions(tenantTx: TenantTx, repo: WorkflowRepository, engine
 
     list: (ctx, documentType) => run(ctx, async (tx) => {
       if (documentType) known(ctx, documentType);
-      const codes = new Set(engine.types(ctx).map((t) => t.code));
-      const rows = (await repo.definitions(tx, documentType)).filter((d) => codes.has(d.documentType));
+      const codes = documentType ? [documentType] : engine.types(ctx).map((t) => t.code);
+      // The editor shows the tenant default before anyone has filed a request (submission creates it too).
+      for (const code of codes) await repo.ensureDefault(tx, code, defaultGraph(), loginOf(ctx));
+      const rows = (await repo.definitions(tx, documentType)).filter((d) => codes.includes(d.documentType));
       return Promise.all(rows.map(async (d) => ({
         ...d, latest: d.latest && { ...d.latest, graph: (await repo.version(tx, d.latest.versionId))!.graph },
       })));
@@ -72,7 +75,8 @@ export function definitions(tenantTx: TenantTx, repo: WorkflowRepository, engine
     }),
 
     publish: (ctx, id) => run(ctx, async (tx) => {
-      const d = await find(tx, ctx, id);
+      const d = await repo.lockDefinition(tx, id); // a draft saved meanwhile waits for this commit, not lost
+      if (!d || !entitledTo(ctx, d.documentType)) throw notFound();
       if (!d.draft) throw new WorkflowConflict('nothing to publish');
       const errors = validateGraph(d.draft);
       if (errors.length) throw apiError(400, 'INVALID_REQUEST', errors.join('; '));

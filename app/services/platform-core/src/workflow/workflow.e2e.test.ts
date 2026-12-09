@@ -268,6 +268,32 @@ describe('workflow administration over HTTP', () => {
     }
   }, 30_000);
 
+  it('non-admins get 403 before their input is even read', async () => {
+    const o = await org();
+    const junk = { junk: true };
+    const routes: [string, string, unknown?][] = [
+      ['GET', '/workflow/admin/definitions?type=x%20y'], ['POST', '/workflow/admin/definitions', junk],
+      ['PUT', '/workflow/admin/definitions/not-a-uuid/draft', junk], ['POST', '/workflow/admin/definitions/not-a-uuid/publish'],
+      ['GET', '/workflow/admin/assignments'], ['PUT', '/workflow/admin/assignments', junk], ['GET', '/workflow/admin/requests'],
+      ['POST', '/workflow/admin/requests/not-a-uuid/return', junk], ['POST', '/workflow/admin/requests/not-a-uuid/move', junk],
+      ['POST', '/workflow/admin/requests/not-a-uuid/cancel', junk],
+    ];
+    for (const [method, path, body] of routes) {
+      expect((await call(method, path, o.admin, body)).status, `${method} ${path}`).toBe(403);
+      expect((await call(method, path, adminOf(o.t), body)).status, `${method} ${path} as admin`).toBe(400); // the same input is malformed
+    }
+  }, 30_000);
+
+  it("a fresh tenant's editor shows the default workflow", async () => {
+    const o = await org();
+    const defs = (await call('GET', '/workflow/admin/definitions?type=hr.leave', adminOf(o.t))).body;
+    expect(defs).toMatchObject([{ documentType: 'hr.leave', name: 'Default', draft: null, latest: { number: 1, graph: { levels: [{ key: 'l1', name: 'Approval' }] } } }]);
+    expect(defs).toHaveLength(1);
+    // Listing twice creates nothing more; a request filed later uses that same default.
+    expect((await call('GET', '/workflow/admin/definitions', adminOf(o.t))).body).toHaveLength(1);
+    expect((await call('GET', '/workflow/admin/assignments?type=hr.leave', adminOf(o.t))).body).toEqual([{ departmentId: null, definitionId: defs[0].id }]);
+  }, 30_000);
+
   it('lists the entitled types and the directory', async () => {
     const o = await org();
     const admin = adminOf(o.t);
@@ -304,7 +330,8 @@ describe('workflow administration over HTTP', () => {
     expect(await call('POST', `/workflow/admin/definitions/${made.body.id}/publish`, admin)).toMatchObject({ status: 200, body: { number: 1 } });
     expect((await call('POST', `/workflow/admin/definitions/${made.body.id}/publish`, admin)).status).toBe(409);
     const defs = (await call('GET', '/workflow/admin/definitions?type=hr.leave', admin)).body;
-    expect(defs).toMatchObject([{ id: made.body.id, name: 'Broken', draft: null, latest: { number: 1, graph: { levels: [{ key: 'manager' }] } } }]);
+    expect(defs.map((d: { name: string }) => d.name)).toEqual(['Broken', 'Default']);
+    expect(defs[0]).toMatchObject({ id: made.body.id, draft: null, latest: { number: 1, graph: { levels: [{ key: 'manager' }] } } });
     // Assigning needs a published version.
     const draftOnly = (await call('POST', '/workflow/admin/definitions', admin, { documentType: 'hr.leave', name: 'Draft', graph: { levels: [lonely], settings: SETTINGS } })).body.id;
     expect(await assign(admin, null, draftOnly)).toMatchObject({ status: 409, body: { error: { message: 'publish the workflow before assigning it' } } });
@@ -322,8 +349,10 @@ describe('workflow administration over HTTP', () => {
     expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toMatchObject([{ requestId: made.body.workflow.requestId }]);
 
     const other = adminOf(await newTenant());
-    expect((await call('GET', '/workflow/admin/definitions?type=hr.leave', other)).body).toEqual([]);
-    expect((await call('GET', '/workflow/admin/assignments?type=hr.leave', other)).body).toEqual([]);
+    expect((await call('GET', '/workflow/admin/definitions?type=hr.leave', other)).body.map((d: { name: string }) => d.name)).toEqual(['Default']); // its own only
+    const theirs = (await call('GET', '/workflow/admin/assignments?type=hr.leave', other)).body;
+    expect(theirs).toHaveLength(1); // its own default only
+    expect(theirs[0].definitionId).not.toBe(mine);
     expect((await call('PUT', `/workflow/admin/definitions/${mine}/draft`, other, { graph: { levels: [managerOnly()], settings: SETTINGS } })).status).toBe(404);
     expect((await call('POST', `/workflow/admin/definitions/${mine}/publish`, other)).status).toBe(404);
     expect((await assign(other, null, mine)).status).toBe(404);
@@ -445,6 +474,7 @@ describe('workflow administration over HTTP', () => {
     expect((await call('POST', `/workflow/admin/requests/${rid}/return`, admin, { comment: '  ' })).status).toBe(400);
     const back = await call('POST', `/workflow/admin/requests/${rid}/return`, admin, { comment: 'your manager left; pick a new one' });
     expect(back).toMatchObject({ status: 200, body: { status: 'returned', level: null, stuck: false } });
+    expect(back.body.history.map((h: { action: string }) => h.action)).toEqual(['submit', 'admin_return']); // one row; the refused move left none
     expect(back.body.history.at(-1)).toMatchObject({ action: 'admin_return', level: 'manager', state: null, actor: admin.subject.userId, comment: 'your manager left; pick a new one' });
     expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body[0]).toMatchObject({ status: 'pending', workflow: { status: 'returned', canEdit: true } });
     expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toEqual([]);
@@ -475,6 +505,7 @@ describe('workflow administration over HTTP', () => {
     await leaveOn(o, boss.id);
     const moved = await call('POST', `/workflow/admin/requests/${made.body.workflow.requestId}/move`, admin, { level: 'kim', comment: 'skip the manager' });
     expect(moved).toMatchObject({ status: 200, body: { status: 'in_progress', level: { key: 'kim' }, stuck: false, revision: 1 } });
+    expect(moved.body.history.map((h: { action: string }) => h.action)).toEqual(['submit', 'admin_move']);
     expect(moved.body.history.at(-1)).toMatchObject({ action: 'admin_move', level: 'manager', comment: 'skip the manager' });
     expect((await decide(kim.as, made.body.workflow.requestId, 'approved', null, 1)).body).toMatchObject({ status: 'approved' });
   }, 30_000);

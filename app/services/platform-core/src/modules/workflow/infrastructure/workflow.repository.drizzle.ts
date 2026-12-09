@@ -32,6 +32,12 @@ export class DrizzleWorkflowRepository implements WorkflowRepository {
     return r.id;
   }
 
+  async lockDefinition(tx: TxHandle, id: string) {
+    const [d] = await dbOf(tx).select({ id: definition.id, documentType: definition.documentType, draft: definition.draft })
+      .from(definition).where(eq(definition.id, id)).for('update');
+    return d && { ...d, draft: d.draft as Graph | null };
+  }
+
   async setDraft(tx: TxHandle, id: string, draft: Graph | null) {
     const rows = await dbOf(tx).update(definition).set({ draft }).where(eq(definition.id, id)).returning({ id: definition.id });
     return rows.length === 1;

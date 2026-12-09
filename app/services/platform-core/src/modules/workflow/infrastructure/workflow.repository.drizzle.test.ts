@@ -131,8 +131,28 @@ describe('workflow repository', () => {
     expect(out.removed).toEqual([]);
   });
 
+  it('lockDefinition returns the draft; a draft save waits for the lock', async () => {
+    const id = await run(A, (tx) => repo.insertDefinition(tx, { documentType: 'hr.leave', name: 'locked', draft: G }));
+    let release!: () => void;
+    const held = new Promise<void>((ok) => { release = ok; });
+    let saved = false;
+    const holder = run(A, async (tx) => {
+      expect(await repo.lockDefinition(tx, id)).toEqual({ id, documentType: 'hr.leave', draft: G });
+      await held;
+      expect(saved).toBe(false); // the save is blocked behind the lock
+    });
+    await new Promise((ok) => setTimeout(ok, 50));
+    const save = run(A, (tx) => repo.setDraft(tx, id, null)).then((r) => { saved = true; return r; });
+    await new Promise((ok) => setTimeout(ok, 150));
+    release();
+    await holder;
+    expect(await save).toBe(true);
+  });
+
   it('another tenant sees none of it', async () => {
     const seen = await run(B, (tx) => repo.definitions(tx));
     expect(seen).toEqual([]);
+    const [d] = await run(A, (tx) => repo.definitions(tx));
+    expect(await run(B, (tx) => repo.lockDefinition(tx, d.id))).toBeUndefined();
   });
 });
