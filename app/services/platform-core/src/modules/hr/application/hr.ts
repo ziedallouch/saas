@@ -217,4 +217,8 @@ export function employees(tenantTx: TenantTx, repo: HrRepository, cache: CacheBu
 /** HR's side of the PeopleDirectory port that access reads on its own tenant transaction. */
 export const peopleDirectory = (repo: HrRepository): PeopleDirectory => ({
   whoIs: (userId, tx) => repo.whoIs(tx, userId),
+  requester: (id, tx) => repo.requester(tx, id),
+  usersOf: (ids, tx) => repo.usersOf(tx, ids),
+  departmentsOf: (ids, tx) => repo.departmentsOf(tx, ids),
+  directory: (tx) => repo.directory(tx),
 });

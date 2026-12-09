@@ -43,7 +43,7 @@ afterAll(async () => {
 describe('createTenant', () => {
   it('creates the tenant and seeds its roles on the same transaction', async () => {
     let seededFor: string | undefined;
-    const t = await createTenantWith({ onTenantCreated: async (id) => { seededFor = id; }, assignments: async () => [] });
+    const t = await createTenantWith({ onTenantCreated: async (id) => { seededFor = id; }, assignments: async () => [], permissionHolders: async () => [], roles: async () => [] });
     expect(t).toMatchObject({ name: 'T', status: 'active', isolationMode: 'shared' });
     expect(seededFor).toBe(t.id);
     expect(await countTenants()).toBe(1);
@@ -51,7 +51,7 @@ describe('createTenant', () => {
 
   it('leaves no tenant when role seeding fails', async () => {
     const before = await countTenants();
-    await expect(createTenantWith({ onTenantCreated: async () => { throw new Error('boom'); }, assignments: async () => [] })).rejects.toThrow('boom');
+    await expect(createTenantWith({ onTenantCreated: async () => { throw new Error('boom'); }, assignments: async () => [], permissionHolders: async () => [], roles: async () => [] })).rejects.toThrow('boom');
     expect(await countTenants()).toBe(before);
   });
 });

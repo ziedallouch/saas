@@ -84,6 +84,18 @@ export class DrizzleRoleRepository implements RoleRepository {
       .orderBy(asc(role.name));
   }
 
+  async holders(tx: TxHandle, permission: string): Promise<{ userId: string; scope: Scope }[]> {
+    const rank = { self: 1, department: 2, tenant: 3 } as const;
+    const widest = new Map<string, Scope>();
+    for (const g of await dbOf(tx).select({ userId: userRole.userId, scope: userRole.scope }).from(userRole)
+      .innerJoin(rolePermission, and(eq(rolePermission.tenantId, userRole.tenantId), eq(rolePermission.roleId, userRole.roleId)))
+      .where(and(eq(rolePermission.permission, permission), notExists(dbOf(tx).select({ one: sql`1` }).from(tenantUser)
+        .where(and(eq(tenantUser.id, userRole.userId), eq(tenantUser.status, 'disabled'))))))) {
+      if (rank[g.scope] > rank[widest.get(g.userId) ?? 'self'] || !widest.has(g.userId)) widest.set(g.userId, g.scope);
+    }
+    return [...widest].map(([userId, scope]) => ({ userId, scope }));
+  }
+
   async recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void> {
     // No RETURNING: erp_app may only append here.
     await dbOf(tx).insert(securityEvent).values({ tenantId: currentTenant, kind: 'permission_denied', actorId, requestId, detail: { permission } });

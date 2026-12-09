@@ -163,3 +163,37 @@ describe('setUserRoles and grants', () => {
     expect(await grants(b, u)).toEqual([]);
   });
 });
+
+describe('facts for the approval engine', () => {
+  const user = (t: string) => asTenant(db, t, async () => {
+    const id = randomUUID();
+    await db.query('INSERT INTO platform.tenant_user (id, tenant_id, email, first_name, last_name, status) VALUES ($1, $2, $3, $4, $4, $5)',
+      [id, t, `${id}@x.test`, 'U', 'active']);
+    return id;
+  });
+  const roleId = async (t: string, name: string) =>
+    (await tenantTx.run(tenantCtx(t), (tx) => repo.list(tx))).find((r) => r.name === name)!.id;
+  const byUser = (x: { userId: string }, y: { userId: string }) => x.userId.localeCompare(y.userId);
+
+  it('permissionHolders keeps the widest scope, per tenant', async () => {
+    const [wide, narrow, none] = [await user(a), await user(a), await user(a)];
+    const [manager, employee] = [await roleId(a, `${S} Manager`), await roleId(a, `${S} Employee`)];
+    const second = (await tenantTx.run(tenantCtx(a), (tx) => repo.insert(tx, `${S} Second`)))!;
+    await tenantTx.run(tenantCtx(a), (tx) => repo.addPermissions(tx, second, [`${S}.leave.approve`]));
+    const set = (id: string, roles: { roleId: string; scope: 'self' | 'department' | 'tenant' }[]) =>
+      tenantTx.run(tenantCtx(a), (tx) => repo.setUserRoles(tx, id, roles));
+    await set(wide, [{ roleId: manager, scope: 'self' }, { roleId: second, scope: 'tenant' }]);
+    await set(narrow, [{ roleId: manager, scope: 'department' }]);
+    await set(none, [{ roleId: employee, scope: 'tenant' }]); // Employee lacks the approve permission
+    const held = (t: string) => tenantTx.run(tenantCtx(t), (tx) => api.permissionHolders(`${S}.leave.approve`, tx));
+    expect((await held(a)).filter((h) => ([wide, narrow, none] as string[]).includes(h.userId)).sort(byUser)).toEqual([{ userId: wide, scope: 'tenant' }, { userId: narrow, scope: 'department' }].sort(byUser));
+    expect(await held(b)).toEqual([]);
+  });
+
+  it('roles lists roles without holders too', async () => {
+    const mine = (await tenantTx.run(tenantCtx(a), (tx) => api.roles(tx))).filter((r) => r.name.startsWith(S));
+    expect(mine.map((r) => r.name)).toEqual(expect.arrayContaining([`${S} Employee`, `${S} Manager`, `${S} Viewer`]));
+    expect(Object.keys(mine[0]).sort()).toEqual(['id', 'name']);
+    expect(await tenantTx.run(tenantCtx(b), (tx) => api.roles(tx))).toEqual(expect.not.arrayContaining([expect.objectContaining({ name: `${S} Second` })]));
+  });
+});

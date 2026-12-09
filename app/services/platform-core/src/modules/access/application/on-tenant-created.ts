@@ -12,4 +12,6 @@ export const accessApi = (catalog: CatalogApi, repo: RoleRepository): AccessApi 
     await repo.seedSystemRoles(tx, tenantId, await catalog.systemRoles(tx));
   },
   assignments: (tx) => repo.assignments(tx),
+  permissionHolders: (permission, tx) => repo.holders(tx, permission),
+  roles: async (tx) => (await repo.list(tx)).map(({ id, name }) => ({ id, name })),
 });

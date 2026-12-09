@@ -1,4 +1,4 @@
-import type { ErpContext, TxHandle } from '@erp/contracts';
+import type { ErpContext, PeopleDirectory, TxHandle } from '@erp/contracts';
 import type { Contract, ContractType, Department, Employee } from '../domain/hr';
 
 export type NewEmployee = Omit<Employee, 'id' | 'status' | 'leftOn' | 'timezone' | 'createdAt'> & { timezone?: string | null };
@@ -26,6 +26,11 @@ export interface HrRepository {
   employeeByUser(tx: TxHandle, userId: string): Promise<Employee | undefined>;
   /** The active employee linked to a login, for PeopleDirectory. */
   whoIs(tx: TxHandle, userId: string): Promise<{ employeeId: string; departmentId: string } | null>;
+  /** Facts for PeopleDirectory; see its docs. */
+  requester(tx: TxHandle, employeeId: string): Promise<Awaited<ReturnType<PeopleDirectory['requester']>>>;
+  usersOf(tx: TxHandle, employeeIds: string[]): Promise<Record<string, string | null>>;
+  departmentsOf(tx: TxHandle, userIds: string[]): Promise<Record<string, string | null>>;
+  directory(tx: TxHandle): Promise<Awaited<ReturnType<PeopleDirectory['directory']>>>;
   insertEmployee(tx: TxHandle, e: NewEmployee): Promise<string>;
   updateEmployee(tx: TxHandle, id: string, e: EmployeeChanges): Promise<void>;
   /** Locks (FOR NO KEY UPDATE) every employee of the tenant for this transaction: id → manager. */

@@ -59,7 +59,7 @@ afterAll(async () => {
   const m = await connect(urls.migrator);
   for (const t of [A, B]) {
     await asTenant(m, t, async () => {
-      for (const table of ['hr.contract', 'hr.employee', 'hr.department']) await m.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [t]);
+      for (const table of ['hr.contract', 'hr.department_manager', 'hr.employee', 'hr.department']) await m.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [t]);
       await m.query('DELETE FROM platform.tenant WHERE id = $1', [t]);
     });
   }
@@ -145,5 +145,57 @@ describe('people directory and integrity', () => {
   it('a department with employees or children is not deleted', async () => {
     await expect(inA((tx) => repo.deleteDepartment(tx, d.a1))).rejects.toThrow('the department still has employees or child departments');
     await expect(inA((tx) => repo.deleteDepartment(tx, d.root))).rejects.toBeInstanceOf(HrConflict);
+  });
+});
+
+describe('facts for the approval engine', () => {
+  it('requester returns the chain root-ward with managers\' logins', async () => {
+    const [uMgr, uBoss] = [randomUUID(), randomUUID()];
+    await inA(async (tx) => {
+      await repo.updateEmployee(tx, e.mgr, { userId: uMgr });
+      await repo.updateEmployee(tx, e.boss, { userId: uBoss });
+      await repo.setDepartmentManager(tx, d.a, e.mgr);
+      await repo.setDepartmentManager(tx, d.root, e.boss);
+    });
+    expect(await inA((tx) => repo.requester(tx, e.e1))).toEqual({
+      employeeId: e.e1, userId: userOfE1, status: 'active', managerUserId: uMgr,
+      chain: [
+        { departmentId: d.a1, managerEmployeeId: null, managerUserId: null },
+        { departmentId: d.a, managerEmployeeId: e.mgr, managerUserId: uMgr },
+        { departmentId: d.root, managerEmployeeId: e.boss, managerUserId: uBoss },
+      ],
+    });
+    expect(await inA((tx) => repo.requester(tx, randomUUID()))).toBeNull();
+    expect(await inB((tx) => repo.requester(tx, e.e1))).toBeNull(); // another tenant's employee
+  });
+
+  it('a manager who left yields managerUserId null', async () => {
+    const login = randomUUID();
+    const m = await inA((tx) => repo.insertEmployee(tx, person('leaver', d.b, { userId: login })));
+    const w = await inA((tx) => repo.insertEmployee(tx, person('worker', d.b, { managerId: m })));
+    await inA((tx) => repo.setDepartmentManager(tx, d.b, m));
+    await inA((tx) => repo.updateEmployee(tx, m, { status: 'left', leftOn: '2026-03-01' }));
+    const r = await inA((tx) => repo.requester(tx, w));
+    expect(r?.managerUserId).toBeNull();
+    expect(r?.chain[0]).toEqual({ departmentId: d.b, managerEmployeeId: m, managerUserId: null });
+  });
+
+  it('usersOf and departmentsOf map every requested id, null when unusable; never across tenants', async () => {
+    const ghost = randomUUID();
+    expect(await inA((tx) => repo.usersOf(tx, [e.e1, e.e2, ghost]))).toEqual({ [e.e1]: userOfE1, [e.e2]: null, [ghost]: null });
+    expect(await inB((tx) => repo.usersOf(tx, [e.e1]))).toEqual({ [e.e1]: null });
+    expect(await inA((tx) => repo.departmentsOf(tx, [userOfE1, ghost]))).toEqual({ [userOfE1]: d.a1, [ghost]: null });
+    expect(await inB((tx) => repo.departmentsOf(tx, [userOfE1]))).toEqual({ [userOfE1]: null });
+    const login = randomUUID();
+    const gone = await inA((tx) => repo.insertEmployee(tx, person('gone2', d.b, { userId: login })));
+    await inA((tx) => repo.updateEmployee(tx, gone, { status: 'left', leftOn: '2026-03-01' }));
+    expect(await inA((tx) => repo.usersOf(tx, [gone]))).toEqual({ [gone]: null });
+    expect(await inA((tx) => repo.departmentsOf(tx, [login]))).toEqual({ [login]: null });
+  });
+
+  it('directory lists this tenant\'s employees and departments only', async () => {
+    expect(await inB((tx) => repo.directory(tx))).toEqual({
+      employees: [{ id: e.y, name: 'y Test' }], departments: [{ id: d.x, name: 'x', parentId: null }],
+    });
   });
 });

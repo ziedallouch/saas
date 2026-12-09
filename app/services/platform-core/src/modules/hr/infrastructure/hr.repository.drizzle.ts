@@ -1,6 +1,6 @@
 import type { TxHandle } from '@erp/contracts';
 import { scopeFilter, type ScopeTarget } from '@erp/nest-platform';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { dbOf } from '../../../shared/infrastructure/db';
 import type { HrRepository } from '../application/hr.repository';
 import { HrConflict, HrInvalid } from '../domain/hr';
@@ -90,6 +90,51 @@ export class DrizzleHrRepository implements HrRepository {
     const [e] = await dbOf(tx).select({ employeeId: employee.id, departmentId: employee.departmentId }).from(employee)
       .where(and(eq(employee.userId, userId), eq(employee.status, 'active')));
     return e ?? null;
+  }
+
+  async requester(tx: TxHandle, id: string) {
+    const db = dbOf(tx);
+    const [e] = await db.select({ employeeId: employee.id, userId: employee.userId, status: employee.status, departmentId: employee.departmentId, managerId: employee.managerId })
+      .from(employee).where(eq(employee.id, id));
+    if (!e) return null;
+    const [mgr] = e.managerId ? await db.select({ userId: employee.userId }).from(employee).where(and(eq(employee.id, e.managerId), eq(employee.status, 'active'))) : [];
+    // Department ids are acyclic (assertAcyclic on every write), so the recursion ends at the root.
+    const { rows } = await db.execute(sql`
+      WITH RECURSIVE chain AS (
+        SELECT id, parent_id, 0 AS depth FROM hr.department WHERE id = ${e.departmentId}
+        UNION ALL SELECT p.id, p.parent_id, c.depth + 1 FROM hr.department p JOIN chain c ON p.id = c.parent_id)
+      SELECT c.id AS "departmentId", dm.employee_id AS "managerEmployeeId",
+             CASE WHEN m.status = 'active' THEN m.user_id END AS "managerUserId"
+      FROM chain c LEFT JOIN hr.department_manager dm ON dm.department_id = c.id
+                   LEFT JOIN hr.employee m ON m.id = dm.employee_id
+      ORDER BY c.depth`);
+    return { employeeId: e.employeeId, userId: e.userId, status: e.status, managerUserId: mgr?.userId ?? null,
+      chain: rows as { departmentId: string; managerEmployeeId: string | null; managerUserId: string | null }[] };
+  }
+
+  async usersOf(tx: TxHandle, ids: string[]) {
+    const out: Record<string, string | null> = Object.fromEntries(ids.map((i) => [i, null]));
+    if (!ids.length) return out;
+    for (const r of await dbOf(tx).select({ id: employee.id, userId: employee.userId }).from(employee)
+      .where(and(inArray(employee.id, ids), eq(employee.status, 'active')))) out[r.id] = r.userId;
+    return out;
+  }
+
+  async departmentsOf(tx: TxHandle, userIds: string[]) {
+    const out: Record<string, string | null> = Object.fromEntries(userIds.map((i) => [i, null]));
+    if (!userIds.length) return out;
+    for (const r of await dbOf(tx).select({ userId: employee.userId, departmentId: employee.departmentId }).from(employee)
+      .where(and(inArray(employee.userId, userIds), eq(employee.status, 'active')))) out[r.userId!] = r.departmentId;
+    return out;
+  }
+
+  async directory(tx: TxHandle) {
+    const db = dbOf(tx);
+    const people = await db.select({ id: employee.id, first: employee.firstName, last: employee.lastName }).from(employee).orderBy(asc(employee.lastName), asc(employee.firstName), asc(employee.id));
+    return {
+      employees: people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` })),
+      departments: await db.select({ id: department.id, name: department.name, parentId: department.parentId }).from(department).orderBy(asc(department.name), asc(department.id)),
+    };
   }
 
   async insertEmployee(tx: TxHandle, e: Parameters<HrRepository['insertEmployee']>[1]) {
