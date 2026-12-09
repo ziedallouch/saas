@@ -41,6 +41,12 @@ async function org() {
     call('POST', '/hr/leave/requests', as, { leaveTypeId: type.id, startDate, endDate, reason: null });
   return { t, admin, company, type, hire, file };
 }
+/** Gives `userId` the system role HR Manager (hr.leave.approve among others) at tenant scope, as a real role assignment. */
+async function grantApprove(t: string, userId: string) {
+  const tenantAdmin = envelope({ subject: { userId: randomUUID(), username: 'a' }, tenant: { tenantId: t, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin: true } });
+  const hrRole = (await call('GET', '/roles', tenantAdmin)).body.find((r: { name: string }) => r.name === 'HR Manager').id;
+  expect((await call('PUT', `/users/${userId}/roles`, tenantAdmin, { roles: [{ roleId: hrRole, scope: 'tenant' }] })).status).toBe(200);
+}
 const decide = (as: ReturnType<typeof user>, requestId: string, state: string, comment: string | null = null, revision = 0) =>
   call('POST', `/workflow/requests/${requestId}/decide`, as, { revision, state, comment });
 
@@ -80,10 +86,16 @@ describe('approval workflow over HTTP', () => {
     const o = await org();
     const boss = await o.hire('Boss');
     const ada = await o.hire('Ada', { managerId: boss.id });
-    const made = await o.file(ada.asRequester);
-    const withApprove = user(o.t, { userId: ada.login, employeeId: ada.id, departmentId: o.company.id }); // tenant scope on hr.leave.approve
-    expect((await decide(withApprove, made.body.workflow.requestId, 'approved')).status).toBe(403);
-    expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body[0]).toMatchObject({ status: 'pending', workflow: { status: 'in_progress', choices: [] } });
+    await grantApprove(o.t, ada.login); // Ada holds hr.leave.approve over everyone, herself included
+    const asAda = user(o.t, { userId: ada.login, employeeId: ada.id, departmentId: o.company.id }); // tenant scope on every HR permission
+    const made = await o.file(asAda);
+    expect(made.body.workflow).toMatchObject({ status: 'in_progress', choices: [] });
+    expect(await decide(asAda, made.body.workflow.requestId, 'approved')).toMatchObject({ status: 403, body: { error: { code: 'PERMISSION_DENIED' } } });
+    expect((await call('GET', '/hr/leave/requests', asAda)).body.find((r: { id: string }) => r.id === made.body.id))
+      .toMatchObject({ status: 'pending', workflow: { status: 'in_progress', revision: 0, choices: [] } });
+    // Boss is still the approver.
+    expect((await call('GET', '/workflow/inbox', boss.as)).body).toMatchObject([{ documentId: made.body.id }]);
+    expect((await decide(boss.as, made.body.workflow.requestId, 'approved')).status).toBe(200);
   }, 30_000);
 
   it('refuse needs a comment', async () => {
@@ -146,10 +158,8 @@ describe('approval workflow over HTTP', () => {
   it('whoever files for someone does not approve it', async () => {
     const o = await org();
     // An HR user holding hr.leave.approve at tenant scope through a real role (not only in the envelope).
-    const tenantAdmin = envelope({ subject: { userId: randomUUID(), username: 'a' }, tenant: { tenantId: o.t, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin: true } });
-    const hrRole = (await call('GET', '/roles', tenantAdmin)).body.find((r: { name: string }) => r.name === 'HR Manager').id;
     const hrLogin = await login(o.t);
-    expect((await call('PUT', `/users/${hrLogin}/roles`, tenantAdmin, { roles: [{ roleId: hrRole, scope: 'tenant' }] })).status).toBe(200);
+    await grantApprove(o.t, hrLogin);
     const asHr = user(o.t, { userId: hrLogin });
 
     // Ada has nobody else: the filer is her only approver, so the default (escalate, then block) blocks it.

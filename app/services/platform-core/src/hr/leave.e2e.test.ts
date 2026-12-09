@@ -43,6 +43,10 @@ describe('hr.leave over HTTP', () => {
     expect(type).toMatchObject({ status: 201, body: { name: 'Annual', paid: true, annualDays: 20 } });
     expect((await call('PATCH', `/hr/leave/types/${type.body.id}`, admin, { annualDays: 22.5 })).body.annualDays).toBe(22.5);
 
+    // Ada holds hr.leave.approve at tenant scope through a real role: still not over her own request.
+    const tenantAdmin = envelope({ subject: { userId: randomUUID(), username: 'a' }, tenant: { tenantId: t, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin: true } });
+    const hrRole = (await call('GET', '/roles', tenantAdmin)).body.find((r: { name: string }) => r.name === 'HR Manager').id;
+    expect((await call('PUT', `/users/${adaLogin}/roles`, tenantAdmin, { roles: [{ roleId: hrRole, scope: 'tenant' }] })).status).toBe(200);
     const asAda = user(t, { userId: adaLogin, employeeId: ada.id, departmentId: dept.id, scope: 'self', permissions: ['hr.leave.read', 'hr.leave.write'] });
     // A date that does not exist is a 400, not a database error.
     expect((await call('POST', '/hr/leave/requests', asAda, { leaveTypeId: type.body.id, startDate: '2027-02-30', endDate: '2027-03-03' })).status).toBe(400);
@@ -54,7 +58,9 @@ describe('hr.leave over HTTP', () => {
     ]);
     expect(made.body).toMatchObject({ employeeName: 'Ada L', days: 3, status: 'pending', canCancel: true, decidedAt: null, workflow: { status: 'in_progress' } });
     const decide = `/workflow/requests/${made.body.workflow.requestId}/decide`;
-    expect((await call('POST', decide, asAda, { revision: 0, state: 'approved', comment: null })).status).toBe(403); // own request
+    const adaApproving = user(t, { userId: adaLogin, employeeId: ada.id, departmentId: dept.id }); // tenant scope, as her role gives
+    expect((await call('POST', decide, adaApproving, { revision: 0, state: 'approved', comment: null })).status).toBe(403); // own request
+    expect(made.body.workflow.choices).toEqual([]);
     // The single-step decision routes are gone: the engine decides.
     expect((await call('POST', `/hr/leave/requests/${made.body.id}/approve`, asAda, {})).status).toBe(404);
 
