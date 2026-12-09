@@ -1,7 +1,8 @@
 import type { Source, WorkflowSettings } from '@erp/contracts';
 
 export interface Facts {
-  requester: { employeeId: string; userId: string | null; managerUserId: string | null };
+  /** filerUserId: whoever filed the request for the requester; excluded from approving it like the requester (separation of duties). */
+  requester: { employeeId: string; userId: string | null; managerUserId: string | null; filerUserId?: string | null };
   /** The requester's department first, then each ancestor to the root. */
   chain: { departmentId: string; managerEmployeeId: string | null; managerUserId: string | null }[];
   /** Holders of the document type's approve permission, widest scope; departmentId from their employee record (null: none). */
@@ -10,12 +11,15 @@ export interface Facts {
   employeeUsers: Record<string, string | null>; // employeeId → userId
 }
 
-/** Nearest department manager up the chain, skipping the requester; null when none or the manager has no login. */
+/** The logins that count as the request's own side: the requester and whoever filed it. */
+const selves = (f: Facts) => new Set([f.requester.userId, f.requester.filerUserId].filter((u): u is string => !!u));
+
+/** Nearest department manager up the chain, skipping the requester and the filer; null when none or the manager has no login. */
 function departmentManager(f: Facts): string | null {
   for (const d of f.chain) {
     if (d.managerEmployeeId === null && d.managerUserId === null) continue;
     const self = d.managerEmployeeId === f.requester.employeeId
-      || (f.requester.userId !== null && d.managerUserId === f.requester.userId);
+      || (d.managerUserId !== null && selves(f).has(d.managerUserId));
     if (self) continue;
     return d.managerUserId; // a manager without a login is never named; do not look further up
   }
@@ -63,21 +67,21 @@ export type LevelApprovers =
   | { users: string[]; via: 'sources' | 'escalated' | 'fallback' }
   | { users: []; why: 'self_only_block' | 'self_only_skip' | 'nobody' };
 
-/** The level's approvers after removing the requester and applying selfOnly / fallback. */
+/** The level's approvers after removing the requester and the filer, and applying selfOnly / fallback. */
 export function levelApprovers(sources: Source[], settings: WorkflowSettings, f: Facts): LevelApprovers {
-  const me = f.requester.userId;
-  const others = (set: Set<string>) => [...set].filter((u) => u !== me).sort();
+  const me = selves(f);
+  const others = (set: Set<string>) => [...set].filter((u) => !me.has(u)).sort();
   const first = named(sources, f);
 
   const users = others(first);
   if (users.length > 0) return { users, via: 'sources' };
 
-  if (first.size > 0) { // only the requester was named
+  if (first.size > 0) { // only the requester and/or the filer were named
     if (settings.selfOnly === 'skip') return { users: [], why: 'self_only_skip' };
     if (settings.selfOnly === 'escalate') {
       const dm = f.requester.managerUserId;
-      const up = dm && dm !== me ? dm : departmentManager(f); // bad data: own manager = self
-      if (up && up !== me) return { users: [up], via: 'escalated' };
+      const up = dm && !me.has(dm) ? dm : departmentManager(f); // bad data: own manager = self; never the filer
+      if (up && !me.has(up)) return { users: [up], via: 'escalated' };
     }
     return { users: [], why: 'self_only_block' };
   }

@@ -70,11 +70,12 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
       if (!r) throw new WorkflowConflict('the requester is not an employee');
       return r;
     };
-    const facts = async (type: DocumentType, g: Graph, r: Awaited<ReturnType<typeof requester>>): Promise<Facts> => {
+    /** `filer`: the request's filedBy, excluded from approving like the requester. */
+    const facts = async (type: DocumentType, g: Graph, r: Awaited<ReturnType<typeof requester>>, filer: string | null): Promise<Facts> => {
       members ??= access.assignments(tx).then((a) => a.map(({ userId, roleId }) => ({ userId, roleId })));
       const named = [...g.levels.flatMap((l) => l.sources), ...(g.settings.fallback ?? [])].flatMap((s) => (s.kind === 'employees' ? s.employeeIds : []));
       return {
-        requester: { employeeId: r.employeeId, userId: r.userId, managerUserId: r.managerUserId }, chain: r.chain,
+        requester: { employeeId: r.employeeId, userId: r.userId, managerUserId: r.managerUserId, filerUserId: filer }, chain: r.chain,
         permissionHolders: await holdersOf(type.approvePermission), roleMembers: await members,
         employeeUsers: await people.usersOf([...new Set(named)], tx),
       };
@@ -82,7 +83,7 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
     const load = async (r: RequestRow): Promise<Loaded> => {
       const type = typeOf(r.documentType);
       const graph = await graphOf(r.versionId);
-      const f = await facts(type, graph, await requester(r.requesterEmployeeId));
+      const f = await facts(type, graph, await requester(r.requesterEmployeeId), r.filedBy);
       const level = r.status === 'in_progress' ? graph.levels.find((l) => l.key === r.level) : undefined;
       return { type, graph, facts: f, level, approvers: level ? levelApprovers(level.sources, graph.settings, f).users : [] };
     };
@@ -159,7 +160,7 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
       const def = (await repo.definitions(tx, code)).find((d) => d.id === definitionId);
       if (!def?.latest) throw new WorkflowConflict('no published workflow applies to this request');
       const graph = (await repo.version(tx, def.latest.versionId))!.graph;
-      const f = await read.facts(type, graph, rq);
+      const f = await read.facts(type, graph, rq, by);
       const at = enter(graph, { kind: 'level', level: graph.levels[0].key }, approversOf(graph, f));
       if (at.kind === 'requester') throw new WorkflowConflict('the workflow sends this request straight back to the requester');
       const level = at.kind === 'level' ? at.level : null;

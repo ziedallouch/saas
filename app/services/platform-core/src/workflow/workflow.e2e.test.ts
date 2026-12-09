@@ -143,6 +143,30 @@ describe('approval workflow over HTTP', () => {
     expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body).toEqual([]);
   }, 30_000);
 
+  it('whoever files for someone does not approve it', async () => {
+    const o = await org();
+    // An HR user holding hr.leave.approve at tenant scope through a real role (not only in the envelope).
+    const tenantAdmin = envelope({ subject: { userId: randomUUID(), username: 'a' }, tenant: { tenantId: o.t, isolationMode: 'shared', status: 'active', features: [], permissions: [], scopes: {}, admin: true } });
+    const hrRole = (await call('GET', '/roles', tenantAdmin)).body.find((r: { name: string }) => r.name === 'HR Manager').id;
+    const hrLogin = await login(o.t);
+    expect((await call('PUT', `/users/${hrLogin}/roles`, tenantAdmin, { roles: [{ roleId: hrRole, scope: 'tenant' }] })).status).toBe(200);
+    const asHr = user(o.t, { userId: hrLogin });
+
+    // Ada has nobody else: the filer is her only approver, so the default (escalate, then block) blocks it.
+    const ada = await o.hire('Ada');
+    expect(await call('POST', '/hr/leave/requests', asHr, { employeeId: ada.id, leaveTypeId: o.type.id, startDate: '2027-03-01', endDate: '2027-03-03' })).toMatchObject({
+      status: 409, body: { error: { code: 'CONFLICT', message: 'level "Approval": the requester or whoever filed the request is its only approver' } },
+    });
+    // Ada has a manager: he alone approves; the filer neither sees it in the inbox nor decides it.
+    const boss = await o.hire('Boss');
+    await call('PATCH', `/hr/employees/${ada.id}`, o.admin, { managerId: boss.id });
+    const made = await call('POST', '/hr/leave/requests', asHr, { employeeId: ada.id, leaveTypeId: o.type.id, startDate: '2027-03-01', endDate: '2027-03-03' });
+    expect(made.status).toBe(201);
+    expect((await call('GET', '/workflow/inbox', asHr)).body).toEqual([]);
+    expect((await call('GET', '/workflow/inbox', boss.as)).body).toMatchObject([{ documentId: made.body.id }]);
+    expect((await decide(asHr, made.body.workflow.requestId, 'approved')).status).toBe(403);
+  }, 30_000);
+
   it('self only escalates', async () => {
     const o = await org();
     const ceo = await o.hire('Ceo');

@@ -135,6 +135,29 @@ describe('levelApprovers', () => {
     });
     expect(levelApprovers([PERM], settings(), f)).toEqual({ users: ['u-pm'], via: 'escalated' });
   });
+  it('the filer is excluded like the requester', () => {
+    const filed = (over: Partial<Facts['requester']>, rest: Partial<Facts> = {}) =>
+      facts({ requester: { employeeId: 'e-req', userId: null, managerUserId: 'u-dm', filerUserId: 'u-hr', ...over }, ...rest });
+    const hr = { permissionHolders: [{ userId: 'u-hr', scope: 'tenant' as const, departmentId: null }] };
+    // From the sources, next to another approver.
+    expect(levelApprovers([PERM, DM], settings(), filed({}, hr))).toEqual({ users: ['u-dm'], via: 'sources' });
+    // Named alone: the self-only setting applies, as for the requester.
+    expect(levelApprovers([PERM], settings(), filed({}, hr))).toEqual({ users: ['u-dm'], via: 'escalated' });
+    expect(levelApprovers([PERM], settings({ selfOnly: 'block' }), filed({}, hr))).toEqual({ users: [], why: 'self_only_block' });
+    // Requester and filer both named, nobody else: still self-only.
+    expect(levelApprovers([PERM], settings({ selfOnly: 'skip' }), filed({ userId: 'u-req' }, {
+      permissionHolders: [{ userId: 'u-hr', scope: 'tenant', departmentId: null }, { userId: 'u-req', scope: 'tenant', departmentId: null }],
+    }))).toEqual({ users: [], why: 'self_only_skip' });
+    // Escalation never lands on the filer: their being the direct manager falls to the department manager.
+    expect(levelApprovers([PERM], settings(), filed({ managerUserId: 'u-hr' }, hr))).toEqual({ users: ['u-pm'], via: 'escalated' });
+    // The department-manager source climbs past the filer, as past the requester.
+    expect([...named([DEPT], filed({}, { chain: [
+      { departmentId: 'prod', managerEmployeeId: 'e-hr', managerUserId: 'u-hr' },
+      { departmentId: 'root', managerEmployeeId: 'e-ceo', managerUserId: 'u-ceo' },
+    ] }))]).toEqual(['u-ceo']);
+    // Fallback.
+    expect(levelApprovers([DEPT], settings({ fallback: [PERM] }), filed({}, { ...hr, chain: [] }))).toEqual({ users: [], why: 'nobody' });
+  });
   it('a fallback that names only the requester → why nobody', () => {
     const f = facts({ permissionHolders: [{ userId: 'u-req', scope: 'tenant', departmentId: null }] });
     expect(levelApprovers([{ kind: 'employees', employeeIds: ['gone'] }], settings({ fallback: [PERM] }), f))

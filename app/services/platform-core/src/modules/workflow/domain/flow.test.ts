@@ -77,7 +77,7 @@ describe('enter', () => {
     const gr = g([lv('l1', { kind: 'approved' })]);
     const to = { kind: 'level', level: 'l1' } as const;
     expect(() => enter(gr, to, () => ({ users: [], why: 'nobody' }))).toThrowError(new WorkflowConflict('level "L1" has no approver for this request'));
-    expect(() => enter(gr, to, () => ({ users: [], why: 'self_only_block' }))).toThrowError(new WorkflowConflict('level "L1": the requester is its only approver'));
+    expect(() => enter(gr, to, () => ({ users: [], why: 'self_only_block' }))).toThrowError(new WorkflowConflict('level "L1": the requester or whoever filed the request is its only approver'));
   });
   it('an unknown level is a conflict', () => {
     expect(() => enter(g([]), { kind: 'level', level: 'x' }, () => ok())).toThrow(WorkflowConflict);

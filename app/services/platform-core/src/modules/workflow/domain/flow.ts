@@ -38,7 +38,7 @@ export function enter(g: Graph, to: Destination, approvers: (levelKey: string) =
     const why = 'why' in a ? a.why : 'nobody';
     if (why === 'self_only_skip') { at = level.states[0].to; continue; }
     throw new WorkflowConflict(why === 'self_only_block'
-      ? `level "${level.name}": the requester is its only approver`
+      ? `level "${level.name}": the requester or whoever filed the request is its only approver`
       : `level "${level.name}" has no approver for this request`);
   }
 }
