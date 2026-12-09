@@ -60,16 +60,20 @@ spec:
         - CREATE ROLE erp_app NOLOGIN NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE;
         - CREATE SCHEMA IF NOT EXISTS platform AUTHORIZATION erp_migrator;
         - CREATE SCHEMA IF NOT EXISTS hr AUTHORIZATION erp_migrator;
+        - CREATE SCHEMA IF NOT EXISTS workflow AUTHORIZATION erp_migrator;
         - REVOKE ALL ON SCHEMA public FROM PUBLIC;
         - GRANT USAGE ON SCHEMA platform TO erp_app;
         - GRANT USAGE ON SCHEMA hr TO erp_app;
+        - GRANT USAGE ON SCHEMA workflow TO erp_app;
         # Future tables created by the migrator become usable by the app automatically.
         # Without this, every migration would need an explicit GRANT and one day someone
         # forgets, and the failure looks like a bug in the app rather than a missing grant.
         - ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA platform GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;
         - ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA hr GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;
+        - ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA workflow GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;
         - ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA platform GRANT USAGE, SELECT ON SEQUENCES TO erp_app;
         - ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA hr GRANT USAGE, SELECT ON SEQUENCES TO erp_app;
+        - ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA workflow GRANT USAGE, SELECT ON SEQUENCES TO erp_app;
         # Deliberately NOT granted: CREATE on any schema. The application must never be
         # able to create a table, which is what keeps "the app runs migrations on boot"
         # from becoming an option someone reaches for at 2am.

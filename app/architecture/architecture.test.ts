@@ -31,7 +31,7 @@ const OWNERS: Record<string, string[]> = {
 /** A module's read-only mirror of another owner's table (a column subset, no writes): exempt from ownership and uniqueness. */
 const READ_ONLY_MIRRORS = new Set(['access:platform.tenant_user']);
 /** Any other schema belongs whole to one module: a new module adds `<m>: '<m>'` here (MODULE_CONTRACT §0). */
-const SCHEMA_OWNERS: Record<string, string> = { hr: 'hr' };
+const SCHEMA_OWNERS: Record<string, string> = { hr: 'hr', workflow: 'workflow' };
 
 // `x.table('t'` with x = pgSchema('s'), `pgSchema('s').table('t'`, or `pgTable('t'` (schema public).
 const TABLE = /(?:(\w+)|pgSchema\(\s*['"](\w+)['"]\s*\))\.table\(\s*['"]([a-z_]+)['"]|pgTable\(\s*['"]([a-z_]+)['"]/g;
