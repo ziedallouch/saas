@@ -19,7 +19,7 @@
         [allowEmpty]="false" ariaLabelledBy="wf-fallback-label" />
     @if (settings().fallback; as fallback) {
         <div class="mt-4">
-            <app-source-picker [sources]="fallback" (sourcesChange)="patch({ fallback: $event })" [directory]="directory()" idPrefix="wf-fb" />
+            <app-source-picker [sources]="fallback" (sourcesChange)="patch({ fallback: $event })" [directory]="directory()" idPrefix="wf-fb" [approvePermission]="approvePermission()" />
         </div>
     }
 </div>

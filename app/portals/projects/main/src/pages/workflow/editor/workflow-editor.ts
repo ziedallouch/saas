@@ -29,6 +29,7 @@ export class WorkflowEditor implements OnInit {
 
     def = signal<DefinitionView | null>(null);
     typeName = signal('');
+    approvePermission = signal('');
     directory = signal<Directory>({ employees: [], departments: [], roles: [] });
     graph = signal<Graph | null>(null);
     /** Publish validation messages, one per line. */
@@ -132,7 +133,9 @@ export class WorkflowEditor implements OnInit {
             const d = defs.find((x) => x.id === this.id);
             if (!d) throw new Error('This workflow does not exist.');
             this.def.set(d);
-            this.typeName.set(types.find((t) => t.code === d.documentType)?.name ?? d.documentType);
+            const type = types.find((t) => t.code === d.documentType);
+            this.typeName.set(type?.name ?? d.documentType);
+            this.approvePermission.set(type?.approvePermission ?? '');
             this.directory.set(directory);
             this.graph.set(d.draft ?? d.latest?.graph ?? null);
         } catch (e) {

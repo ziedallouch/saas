@@ -12,7 +12,7 @@
     <input pInputText [id]="id() + '-name'" [ngModel]="level().name" (ngModelChange)="patch({ name: $event })" maxlength="100" class="w-full md:w-96" />
 
     <div class="font-bold mt-6 mb-3">Approvers <span class="font-normal text-muted-color text-sm">(everyone ticked, the requester excluded)</span></div>
-    <app-source-picker [sources]="level().sources" (sourcesChange)="setSources($event)" [directory]="directory()" [idPrefix]="id()" />
+    <app-source-picker [sources]="level().sources" (sourcesChange)="setSources($event)" [directory]="directory()" [idPrefix]="id()" [approvePermission]="approvePermission()" />
 
     <div class="font-bold mt-6 mb-3">States <span class="font-normal text-muted-color text-sm">(the choices an approver has here)</span></div>
     <div class="flex flex-col gap-3">

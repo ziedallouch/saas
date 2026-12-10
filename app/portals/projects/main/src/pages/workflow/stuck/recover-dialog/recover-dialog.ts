@@ -19,7 +19,7 @@ const TITLES: Record<RecoverAction, string> = { return: 'Return to the requester
     template: `
         <p-dialog [(visible)]="visible" [style]="{ width: '450px' }" [breakpoints]="{ '640px': '95vw' }" [header]="title" [modal]="true">
             <ng-template #content>
-                <p class="mt-0">{{ item?.title }} — stuck at {{ item?.level?.name }}.</p>
+                <p class="mt-0">{{ item?.title }} — stuck at {{ item?.level?.name ?? 'the requester' }}.</p>
                 @if (action === 'move') {
                     <label for="wf-move-level" class="block font-bold mb-2">Level</label>
                     <p-select inputId="wf-move-level" [options]="levels" optionLabel="name" optionValue="key" [(ngModel)]="level" fluid appendTo="body" class="mb-4" />
@@ -49,7 +49,7 @@ export class RecoverDialog {
     comment = '';
 
     open(item: StuckItem, action: RecoverAction) {
-        Object.assign(this, { item, action, title: TITLES[action], level: null, comment: '', levels: item.levels.filter((l) => l.key !== item.level.key) });
+        Object.assign(this, { item, action, title: TITLES[action], level: null, comment: '', levels: item.levels.filter((l) => l.key !== item.level?.key) });
         this.visible.set(true);
         this.cdr.markForCheck();
     }

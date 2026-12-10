@@ -39,10 +39,10 @@
     <div class="card text-muted-color">Loading…</div>
 } @else if (graph(); as g) {
     @for (l of g.levels; track l.key; let i = $index) {
-        <app-level-card [level]="l" (levelChange)="setLevel(i, $event)" [index]="i" [directory]="directory()" [targets]="targets()" [canRemove]="g.levels.length > 1" (remove)="removeLevel(i)" />
+        <app-level-card [level]="l" (levelChange)="setLevel(i, $event)" [index]="i" [directory]="directory()" [approvePermission]="approvePermission()" [targets]="targets()" [canRemove]="g.levels.length > 1" (remove)="removeLevel(i)" />
     }
     <div class="mb-4">
         <p-button label="Add level" icon="pi pi-plus" severity="secondary" (onClick)="addLevel()" />
     </div>
-    <app-settings-panel [settings]="g.settings" (settingsChange)="setSettings($event)" [directory]="directory()" />
+    <app-settings-panel [settings]="g.settings" (settingsChange)="setSettings($event)" [directory]="directory()" [approvePermission]="approvePermission()" />
 }

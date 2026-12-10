@@ -1,7 +1,7 @@
 @if (error()) {
     <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
 }
-<p class="text-muted-color mt-0">Requests whose current level has nobody left to decide. Every action is recorded in the request's history with your comment.</p>
+<p class="text-muted-color mt-0">Requests whose current level has nobody left to decide, or sent back to a requester nobody can act for. Every action is recorded in the request's history with your comment.</p>
 <p-table [value]="items()" [loading]="loading()" dataKey="requestId" sortField="since" [sortOrder]="1" [tableStyle]="{ 'min-width': '48rem' }">
     <ng-template #header>
         <tr>
@@ -20,10 +20,10 @@
                     {{ s.title }}
                 }
             </td>
-            <td>{{ s.level.name }}</td>
+            <td>{{ s.level?.name ?? 'With the requester' }}</td>
             <td>{{ s.since | date: 'medium' }}</td>
             <td>
-                <p-button label="Return" icon="pi pi-undo" severity="secondary" [outlined]="true" size="small" class="mr-2" [ariaLabel]="'Return ' + s.title" (onClick)="dialog().open(s, 'return')" />
+                <p-button label="Return" icon="pi pi-undo" severity="secondary" [outlined]="true" size="small" class="mr-2" [disabled]="!s.level" [ariaLabel]="'Return ' + s.title" (onClick)="dialog().open(s, 'return')" />
                 <p-button label="Move" icon="pi pi-arrow-right-arrow-left" severity="secondary" [outlined]="true" size="small" class="mr-2" [ariaLabel]="'Move ' + s.title" (onClick)="dialog().open(s, 'move')" />
                 <p-button label="Cancel" icon="pi pi-ban" severity="danger" [outlined]="true" size="small" [ariaLabel]="'Cancel ' + s.title" (onClick)="dialog().open(s, 'cancel')" />
             </td>

@@ -15,6 +15,7 @@ import { SourcePicker } from '../source-picker/source-picker';
 export class SettingsPanel {
     settings = model.required<WorkflowSettings>();
     directory = input.required<Directory>();
+    approvePermission = input('');
 
     selfOnly = SELF_ONLY;
     resubmit = RESUBMIT;

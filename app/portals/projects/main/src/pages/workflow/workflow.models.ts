@@ -37,7 +37,8 @@ export interface WorkflowStatus {
 export interface InboxItem { requestId: string; documentType: string; documentId: string; title: string; route: string; level: string; since: string }
 export interface StuckItem {
     requestId: string; documentType: string; documentId: string; title: string; route: string; stuck: true; revision: number; since: string;
-    level: { key: string; name: string };
+    /** null: returned, with the requester (nobody left to correct it). */
+    level: { key: string; name: string } | null;
     /** The pinned version's levels: where an admin may move it. */
     levels: { key: string; name: string }[];
 }
@@ -48,10 +49,10 @@ export interface DefinitionView {
 export interface Directory {
     employees: { id: string; name: string }[];
     departments: { id: string; name: string; parentId: string | null }[];
-    roles: { id: string; name: string }[];
+    roles: { id: string; name: string; permissions: string[] }[];
 }
 export interface Assignment { departmentId: string | null; definitionId: string }
-export interface DocumentTypeView { code: string; name: string }
+export interface DocumentTypeView { code: string; name: string; approvePermission: string }
 
 type Option<T> = { label: string; value: T }[];
 export const SELF_ONLY: Option<WorkflowSettings['selfOnly']> = [

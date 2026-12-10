@@ -19,6 +19,7 @@ export class LevelCard {
     level = model.required<WorkflowLevel>();
     index = input.required<number>();
     directory = input.required<Directory>();
+    approvePermission = input('');
     /** "Goes to" choices: every level, the requester, final approved, final refused. */
     targets = input.required<{ label: string; value: string }[]>();
     canRemove = input(true);

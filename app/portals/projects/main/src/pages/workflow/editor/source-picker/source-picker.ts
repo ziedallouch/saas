@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CheckboxModule } from 'primeng/checkbox';
+import { MessageModule } from 'primeng/message';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { Directory, Source, SOURCES } from '../../workflow.models';
 
@@ -8,7 +9,7 @@ import { Directory, Source, SOURCES } from '../../workflow.models';
 @Component({
     selector: 'app-source-picker',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, CheckboxModule, MultiSelectModule],
+    imports: [FormsModule, CheckboxModule, MessageModule, MultiSelectModule],
     template: `
         <div class="flex flex-col gap-3">
             @for (k of kinds; track k.kind) {
@@ -24,6 +25,11 @@ import { Directory, Source, SOURCES } from '../../workflow.models';
                             [filter]="true" display="chip" placeholder="Pick employees" ariaLabel="Employees" class="w-full md:w-96" appendTo="body" />
                     }
                 </div>
+                @if (k.kind === 'roles' && on().has('roles')) {
+                    @for (r of withoutApprove(); track r.id) {
+                        <p-message severity="warn" size="small" variant="simple">{{ r.name }}: This role does not hold {{ approvePermission() }}; its members cannot approve.</p-message>
+                    }
+                }
             }
         </div>
     `
@@ -33,11 +39,17 @@ export class SourcePicker {
     directory = input.required<Directory>();
     /** Keeps checkbox ids unique when several pickers are on the page. */
     idPrefix = input.required<string>();
+    /** The document type's approve permission: a ticked role without it names nobody (roles count only covering holders). */
+    approvePermission = input('');
 
     kinds = SOURCES;
     on = computed(() => new Set(this.sources().map((s) => s.kind)));
     roleIds = computed(() => this.sources().flatMap((s) => (s.kind === 'roles' ? s.roleIds : [])));
     employeeIds = computed(() => this.sources().flatMap((s) => (s.kind === 'employees' ? s.employeeIds : [])));
+    withoutApprove = computed(() => {
+        const p = this.approvePermission();
+        return p ? this.directory().roles.filter((r) => this.roleIds().includes(r.id) && !r.permissions.includes(p)) : [];
+    });
 
     toggle(kind: Source['kind'], checked: boolean) {
         const rest = this.sources().filter((s) => s.kind !== kind);
