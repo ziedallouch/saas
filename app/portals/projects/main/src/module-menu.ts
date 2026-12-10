@@ -24,7 +24,8 @@ export function tenantMenu(workspace: any[]) {
         const admin = currentUser().admin
             ? [{ label: 'Administration', icon: 'pi pi-cog', path: '/admin', items: [
                     { label: 'Users', icon: 'pi pi-fw pi-user', routerLink: ['/admin/users'] },
-                    { label: 'Roles', icon: 'pi pi-fw pi-shield', routerLink: ['/admin/roles'] }
+                    { label: 'Roles', icon: 'pi pi-fw pi-shield', routerLink: ['/admin/roles'] },
+                    { label: 'Workflows', icon: 'pi pi-fw pi-sitemap', routerLink: ['/admin/workflows'] }
                 ] }]
             : [];
         return computed(() => [

@@ -1,0 +1,35 @@
+@if (error()) {
+    <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+}
+@if (types().length > 1) {
+    <div class="mb-4">
+        <label for="wf-assign-type" class="block font-bold mb-2">Document</label>
+        <p-select inputId="wf-assign-type" [options]="types()" optionLabel="name" optionValue="code" [ngModel]="type()" (ngModelChange)="setType($event)" class="w-full md:w-80" />
+    </div>
+}
+<p class="text-muted-color mt-0">A department set to "Inherit" uses its parent's workflow. Only published workflows can be assigned.</p>
+<p-table [value]="rows()" [loading]="loading()" [tableStyle]="{ 'min-width': '36rem' }">
+    <ng-template #header>
+        <tr>
+            <th>Department</th>
+            <th style="width: 20rem">Workflow</th>
+        </tr>
+    </ng-template>
+    <ng-template #body let-r>
+        <tr>
+            <td [style.padding-left.rem]="1 + r.depth * 1.5" [class.font-bold]="r.id === null">{{ r.name }}</td>
+            <td>
+                @if (r.id === null) {
+                    <p-select [options]="options()" optionLabel="label" optionValue="value" [ngModel]="r.value" (ngModelChange)="assign(null, $event)"
+                        placeholder="Not set (Default)" fluid appendTo="body" ariaLabel="Workflow for the whole company" />
+                } @else {
+                    <p-select [options]="inheritOptions()" optionLabel="label" optionValue="value" [ngModel]="r.value" (ngModelChange)="assign(r.id, $event)"
+                        fluid appendTo="body" [ariaLabel]="'Workflow for ' + r.name" />
+                }
+            </td>
+        </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+        <tr><td colspan="2">No departments yet.</td></tr>
+    </ng-template>
+</p-table>

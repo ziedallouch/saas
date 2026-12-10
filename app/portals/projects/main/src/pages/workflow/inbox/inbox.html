@@ -1,0 +1,40 @@
+<div class="card">
+    @if (error()) {
+        <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
+    }
+    <p-table #dt [value]="items()" [rows]="10" [paginator]="true" [rowsPerPageOptions]="[10, 20, 50]" [globalFilterFields]="['title', 'level']" [rowHover]="true"
+        dataKey="requestId" sortField="since" [sortOrder]="1" [loading]="loading()" [tableStyle]="{ 'min-width': '40rem' }">
+        <ng-template #caption>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h5 class="m-0">Waiting for my decision</h5>
+                <p-iconfield>
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input pInputText type="text" (input)="dt.filterGlobal($any($event.target).value, 'contains')" placeholder="Search..." aria-label="Search approvals" />
+                </p-iconfield>
+            </div>
+        </ng-template>
+        <ng-template #header>
+            <tr>
+                <th pSortableColumn="title" style="min-width: 18rem">Request <p-sortIcon field="title" /></th>
+                <th pSortableColumn="level" style="min-width: 10rem">Level <p-sortIcon field="level" /></th>
+                <th pSortableColumn="since" style="min-width: 10rem">Waiting since <p-sortIcon field="since" /></th>
+            </tr>
+        </ng-template>
+        <ng-template #body let-i>
+            <tr>
+                <td>
+                    @if (i.route) {
+                        <a [routerLink]="i.route" class="text-primary">{{ i.title }}</a>
+                    } @else {
+                        {{ i.title }}
+                    }
+                </td>
+                <td>{{ i.level }}</td>
+                <td>{{ i.since | date: 'medium' }}</td>
+            </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+            <tr><td colspan="3">Nothing waits for your decision.</td></tr>
+        </ng-template>
+    </p-table>
+</div>

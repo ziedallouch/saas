@@ -1,0 +1,25 @@
+<div class="card mb-4">
+    <h5 class="mt-0 mb-4">Workflow settings</h5>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+            <label for="wf-self" class="block font-bold mb-2">When the requester is the only approver of a level</label>
+            <p-select inputId="wf-self" [options]="selfOnly" optionLabel="label" optionValue="value" [ngModel]="settings().selfOnly" (ngModelChange)="patch({ selfOnly: $event })" fluid appendTo="body" />
+        </div>
+        <div>
+            <label for="wf-resubmit" class="block font-bold mb-2">After the requester corrects and resubmits</label>
+            <p-select inputId="wf-resubmit" [options]="resubmit" optionLabel="label" optionValue="value" [ngModel]="settings().resubmit" (ngModelChange)="patch({ resubmit: $event })" fluid appendTo="body" />
+        </div>
+        <div>
+            <label for="wf-withdraw" class="block font-bold mb-2">The requester may withdraw</label>
+            <p-select inputId="wf-withdraw" [options]="withdraw" optionLabel="label" optionValue="value" [ngModel]="settings().withdraw" (ngModelChange)="patch({ withdraw: $event })" fluid appendTo="body" />
+        </div>
+    </div>
+    <div id="wf-fallback-label" class="font-bold mt-6 mb-2">When a level has nobody eligible</div>
+    <p-selectbutton [options]="fallbackModes" optionLabel="label" optionValue="value" [ngModel]="settings().fallback ? 'fallback' : 'block'" (ngModelChange)="setFallbackMode($event)"
+        [allowEmpty]="false" ariaLabelledBy="wf-fallback-label" />
+    @if (settings().fallback; as fallback) {
+        <div class="mt-4">
+            <app-source-picker [sources]="fallback" (sourcesChange)="patch({ fallback: $event })" [directory]="directory()" idPrefix="wf-fb" />
+        </div>
+    }
+</div>

@@ -3,7 +3,7 @@ import { CanActivateFn, Router, Routes } from '@angular/router';
 import { authReady, currentUser } from '@/auth/auth';
 
 /** Same signal as the menu (tenant-admin realm role). UI only: the API refuses non-admins on every call. */
-const tenantAdmin: CanActivateFn = async () => {
+export const tenantAdmin: CanActivateFn = async () => {
     const router = inject(Router);
     await authReady();
     return currentUser().admin || router.parseUrl('/accessdenied?reason=admin');
