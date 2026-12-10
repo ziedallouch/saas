@@ -51,7 +51,7 @@ export interface WorkflowStatus {
   /** The current level's states, non-empty only when the caller may choose now. */
   choices: { key: string; name: string; comment: 'required' | 'optional' }[];
   revision: number; canEdit: boolean; canWithdraw: boolean;
-  history: { at: string; action: string; level: string | null; state: string | null; actor: string | null; comment: string | null }[];
+  history: { at: string; action: string; level: string | null; levelName: string | null; state: string | null; stateName: string | null; actor: string | null; comment: string | null }[];
 }
 /** The approval engine, called inside the caller's tenant transaction. */
 export interface WorkflowApi {

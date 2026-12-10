@@ -136,7 +136,10 @@ export function engine(tenantTx: TenantTx, repo: WorkflowRepository, people: Peo
         choices: x.level && u && open.includes(u) ? x.level.states.map(({ key, name, comment }) => ({ key, name, comment })) : [],
         revision: r.revision, canEdit: mine && r.status === 'returned',
         canWithdraw: mine && mayWithdraw(x.graph.settings.withdraw, r.status, anyChoice(r, hs)),
-        history: hs.map((h) => ({ at: h.at.toISOString(), action: h.action, level: h.level, state: h.state, actor: h.actor, comment: h.comment })),
+        history: hs.map((h) => {
+          const lv = x.graph.levels.find((l) => l.key === h.level);
+          return { at: h.at.toISOString(), action: h.action, level: h.level, levelName: lv?.name ?? null, state: h.state, stateName: lv?.states.find((st) => st.key === h.state)?.name ?? null, actor: h.actor, comment: h.comment };
+        }),
       };
     }
     return out;

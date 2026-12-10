@@ -118,6 +118,7 @@ describe('approval workflow over HTTP', () => {
     expect((await decide(boss.as, made.body.workflow.requestId, 'correct', 'one day less')).body).toMatchObject({ status: 'returned', level: null });
     const back = (await call('GET', '/hr/leave/requests', ada.asRequester)).body[0];
     expect(back).toMatchObject({ status: 'pending', workflow: { status: 'returned', canEdit: true, canWithdraw: true } });
+    expect(back.workflow.history[1]).toMatchObject({ level: 'l1', levelName: 'Approval', state: 'correct', stateName: 'To correct', comment: 'one day less' });
     // Nobody else edits it; the approver cannot decide it while it is with the requester.
     const edit = { leaveTypeId: o.type.id, startDate: '2027-03-01', endDate: '2027-03-02', reason: 'shorter' };
     expect((await call('POST', `/hr/leave/requests/${made.body.id}/resubmit`, o.admin, edit)).status).toBe(403);
