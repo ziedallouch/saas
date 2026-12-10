@@ -18,7 +18,7 @@ const user = (tenantId: string, o: { permissions?: string[]; scope?: Scope; feat
     },
   });
 };
-const trip = { destination: 'Sfax plant', purpose: 'Audit the line', startDate: '2027-04-05', endDate: '2027-04-07' };
+const trip = { destination: 'Sfax plant', purpose: 'Audit the line', startDate: '2027-04-05', endDate: '2027-04-07', transportMode: 'train', costTransport: 45.5, costMeals: 60 };
 
 describe('hr.mission over HTTP', () => {
   it('guards: feature on every route, permission where declared, input validated', async () => {
@@ -27,6 +27,9 @@ describe('hr.mission over HTTP', () => {
     expect(await call('GET', '/hr/missions', user(t, { permissions: [] }))).toMatchObject({ status: 200, body: [] });
     expect((await call('POST', '/hr/missions', user(t, { permissions: ['hr.mission.read'] }), trip)).body.error.code).toBe('PERMISSION_DENIED');
     expect((await call('POST', '/hr/missions', user(t), { ...trip, destination: '  ' })).status).toBe(400);
+    for (const bad of [{ transportMode: 'rocket' }, { transportMode: undefined }, { costMeals: -1 }, { costMeals: 1.234 }, { currency: 'GBP' }]) {
+      expect((await call('POST', '/hr/missions', user(t), { ...trip, ...bad })).status).toBe(400);
+    }
   });
 
   it('a manager approves; returned missions are edited and resubmitted; overlaps and other tenants are refused', async () => {
@@ -43,18 +46,18 @@ describe('hr.mission over HTTP', () => {
 
     expect((await call('POST', '/hr/missions', asAda, { ...trip, endDate: '2027-04-01' })).status).toBe(400); // ends before it starts
     const made = await call('POST', '/hr/missions', asAda, trip);
-    expect(made).toMatchObject({ status: 201, body: { ...trip, employeeName: 'Ada L', status: 'pending', canCancel: true, workflow: { status: 'in_progress' } } });
+    expect(made).toMatchObject({ status: 201, body: { ...trip, currency: 'TND', costAccommodation: null, costOther: null, employeeName: 'Ada L', status: 'pending', canCancel: true, workflow: { status: 'in_progress' } } });
     expect(Object.keys(made.body).sort()).toEqual([
-      'canCancel', 'createdAt', 'decidedAt', 'decidedBy', 'decisionNote', 'destination', 'employeeId', 'employeeName', 'endDate',
-      'id', 'purpose', 'startDate', 'status', 'workflow',
+      'canCancel', 'costAccommodation', 'costMeals', 'costOther', 'costTransport', 'createdAt', 'currency', 'decidedAt', 'decidedBy',
+      'decisionNote', 'destination', 'employeeId', 'employeeName', 'endDate', 'id', 'purpose', 'startDate', 'status', 'transportMode', 'workflow',
     ]);
     expect((await call('POST', '/hr/missions', asAda, { ...trip, startDate: '2027-04-07', endDate: '2027-04-09' })).status).toBe(409); // overlap
 
     // The boss sends it back; Ada edits and resubmits; the boss approves.
     const decide = `/workflow/requests/${made.body.workflow.requestId}/decide`;
     expect((await call('POST', decide, asBoss, { revision: 0, state: 'correct', comment: 'one day less' })).status).toBe(200);
-    const fixed = await call('POST', `/hr/missions/${made.body.id}/resubmit`, asAda, { ...trip, endDate: '2027-04-06' });
-    expect(fixed).toMatchObject({ status: 200, body: { endDate: '2027-04-06', status: 'pending', workflow: { status: 'in_progress' } } });
+    const fixed = await call('POST', `/hr/missions/${made.body.id}/resubmit`, asAda, { ...trip, endDate: '2027-04-06', transportMode: 'company_car', costTransport: null, currency: 'EUR' });
+    expect(fixed).toMatchObject({ status: 200, body: { endDate: '2027-04-06', transportMode: 'company_car', costTransport: null, costMeals: 60, currency: 'EUR', status: 'pending', workflow: { status: 'in_progress' } } });
     expect(await call('POST', decide, asBoss, { revision: fixed.body.workflow.revision, state: 'approved', comment: 'ok' })).toMatchObject({ status: 200 });
     const [approved] = (await call('GET', '/hr/missions', asBoss)).body;
     expect(approved).toMatchObject({ status: 'approved', decidedBy: bossLogin, decisionNote: 'ok', canCancel: false });

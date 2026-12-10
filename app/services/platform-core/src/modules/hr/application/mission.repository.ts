@@ -2,14 +2,18 @@ import type { ErpContext, TxHandle } from '@erp/contracts';
 import type { EmployeeStatus } from '../domain/hr';
 
 export type MissionStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
-export interface MissionOrder {
+export const TRANSPORT_MODES = ['company_car', 'personal_car', 'train', 'bus', 'plane', 'taxi', 'other'] as const;
+export type TransportMode = (typeof TRANSPORT_MODES)[number];
+/** Estimated costs, each optional, in the mission's currency. */
+export interface MissionCosts { costTransport: number | null; costAccommodation: number | null; costMeals: number | null; costOther: number | null }
+export interface MissionOrder extends MissionCosts {
   id: string; employeeId: string; employeeName: string; destination: string; purpose: string; startDate: string; endDate: string;
-  status: MissionStatus; decidedBy: string | null; decidedAt: Date | null; decisionNote: string | null; createdAt: Date;
+  transportMode: TransportMode; currency: string; status: MissionStatus; decidedBy: string | null; decidedAt: Date | null; decisionNote: string | null; createdAt: Date;
 }
 /** The caller's access over an employee's missions: hr.mission.read scope or their direct manager; hr.mission.write scope. */
 export interface MissionAccess { read: boolean; write: boolean }
 export type MissionRow = MissionOrder & MissionAccess;
-export type MissionFields = { destination: string; purpose: string; startDate: string; endDate: string };
+export type MissionFields = MissionCosts & { destination: string; purpose: string; startDate: string; endDate: string; transportMode: TransportMode; currency: string };
 
 /** The mission table, always on an open tenant transaction (RLS picks the tenant). */
 export interface MissionRepository {

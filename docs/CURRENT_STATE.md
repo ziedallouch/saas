@@ -694,9 +694,12 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   `hr.mission.read/write/approve` (HR Manager all three, HR Employee read+write); menu "Mission orders" (`/hr/missions`).
   Same access rules as leave (scope, direct manager reads, approvers read); overlapping pending/approved missions of one
   employee are refused (409). An approved mission cannot be cancelled yet.
-- **Deliberately small:** the fields are a first draft to discuss with the owner (no transport, costs, advance, printing,
-  or link to attendance yet).
-- **Deploy:** `npm run migrate` (hr/0006), `catalog:sync` of the HR manifest, then add `hr.mission` to a pack version.
+- **Transport and costs** (`migrations/hr/0007_mission_transport_costs.sql`): a required transport mode (company_car,
+  personal_car, train, bus, plane, taxi, other; rows from before 0007 read `other`) and four optional estimates (transport,
+  accommodation, meals, other) in one currency per mission (TND, EUR, USD; TND by default), 2 decimals, never negative.
+  The table shows their total. They are estimates on the request only: no actual expenses, advance or reimbursement.
+- **Still small:** no advance, printing, or link to attendance yet.
+- **Deploy:** `npm run migrate` (hr/0006, hr/0007), `catalog:sync` of the HR manifest, then add `hr.mission` to a pack version.
   On dev, acme was moved to Dev HR v11 (v10's features + `hr.mission`).
 - **Checked:** `src/hr/mission.e2e.test.ts` (guards, approve, correction + resubmit, withdraw, overlap, other tenant);
   in the browser as acme-admin: the menu item, the form, filing for zied (landed on the auto-created "Default · Mission

@@ -81,7 +81,7 @@ export function missions(tenantTx: TenantTx, hr: HrRepository, repo: MissionRepo
       const e = await repo.employee(tx, ctx, self, employeeId);
       if (!e || !(e.read || e.write)) throw notFound('employee');
       if (!e.write) throw denied('the employee is outside your hr.mission.write scope');
-      const fields = { destination: m.destination, purpose: m.purpose, startDate: m.startDate, endDate: m.endDate };
+      const { employeeId: _, ...fields } = m;
       await checked(tx, employeeId, fields);
       const id = await repo.insert(tx, { employeeId, ...fields });
       await workflow.submit(tx, ctx, TYPE, id, employeeId); // blocked → 409, and the mission is rolled back with it

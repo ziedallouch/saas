@@ -9,7 +9,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { WorkflowHistory } from '../../../workflow/workflow-history/workflow-history';
-import { LeaveView, MissionOrder, MissionStatus } from '../../hr.models';
+import { LeaveView, MissionOrder, MissionStatus, TRANSPORT_LABELS } from '../../hr.models';
 
 const SEVERITY: Record<MissionStatus, 'warn' | 'success' | 'danger' | 'secondary'> = { pending: 'warn', approved: 'success', rejected: 'danger', cancelled: 'secondary' };
 const LABEL: Record<MissionStatus, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Refused', cancelled: 'Cancelled' };
@@ -36,10 +36,18 @@ export class MissionTable {
     expanded: Record<string, boolean> = {};
     cols = [
         { field: 'employeeName', header: 'Employee' }, { field: 'destination', header: 'Destination' }, { field: 'startDate', header: 'From' },
-        { field: 'endDate', header: 'To' }, { field: 'purpose', header: 'Purpose' }, { field: 'status', header: 'Status' }
+        { field: 'endDate', header: 'To' }, { field: 'transportMode', header: 'Transport' }, { field: 'currency', header: 'Currency' },
+        { field: 'costTransport', header: 'Transport cost' }, { field: 'costAccommodation', header: 'Accommodation' }, { field: 'costMeals', header: 'Meals' },
+        { field: 'costOther', header: 'Other costs' }, { field: 'purpose', header: 'Purpose' }, { field: 'status', header: 'Status' }
     ];
 
     /** In progress shows where it waits; returned shows that it needs the requester. */
     stage = (m: MissionOrder) => (m.workflow?.status === 'returned' ? 'Returned' : m.status === 'pending' ? (m.workflow?.level?.name ?? 'Pending') : LABEL[m.status]);
+    transport = (m: MissionOrder) => TRANSPORT_LABELS[m.transportMode];
+    /** Sum of the estimates, or null when none was given. */
+    cost = (m: MissionOrder) => {
+        const parts = [m.costTransport, m.costAccommodation, m.costMeals, m.costOther].filter((c): c is number => c !== null);
+        return parts.length ? `${parts.reduce((a, b) => a + b, 0).toFixed(2)} ${m.currency}` : null;
+    };
     severity = (m: MissionOrder) => (m.workflow?.status === 'returned' ? 'info' : SEVERITY[m.status]);
 }

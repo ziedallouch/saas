@@ -30,8 +30,18 @@ export interface LeaveRequest {
     createdAt: string; canCancel: boolean; workflow: WorkflowStatus | null;
 }
 export type MissionStatus = LeaveStatus;
-export interface MissionOrder {
-    id: string; employeeId: string; employeeName: string; destination: string; purpose: string; startDate: string; endDate: string;
+export type TransportMode = 'company_car' | 'personal_car' | 'train' | 'bus' | 'plane' | 'taxi' | 'other';
+export const TRANSPORT_LABELS: Record<TransportMode, string> = {
+    company_car: 'Company car', personal_car: 'Personal car', train: 'Train', bus: 'Bus', plane: 'Plane', taxi: 'Taxi', other: 'Other'
+};
+export const MISSION_CURRENCIES = ['TND', 'EUR', 'USD'];
+/** What the requester fills in; costs are optional estimates in `currency`. */
+export interface MissionFields {
+    destination: string; purpose: string; startDate: string; endDate: string; transportMode: TransportMode; currency: string;
+    costTransport: number | null; costAccommodation: number | null; costMeals: number | null; costOther: number | null;
+}
+export interface MissionOrder extends MissionFields {
+    id: string; employeeId: string; employeeName: string;
     status: MissionStatus; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string;
     canCancel: boolean; workflow: WorkflowStatus | null;
 }

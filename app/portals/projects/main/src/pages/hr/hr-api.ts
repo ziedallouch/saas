@@ -3,7 +3,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
 import {
-    AttendanceEntry, AttendanceSettings, Contract, ContractType, Department, Employee, GeoLocation, Holiday, LeaveBalance, LeaveRequest, LeaveType, MissionOrder,
+    AttendanceEntry, AttendanceSettings, Contract, ContractType, Department, Employee, GeoLocation, Holiday, LeaveBalance, LeaveRequest, LeaveType, MissionFields, MissionOrder,
     PatternAssignment, PlanRow, ReportRow, TimeRange, WeekResult, WorkPattern
 } from './hr.models';
 
@@ -47,13 +47,12 @@ export class HrApi {
     resubmitLeave = (id: string, body: { leaveTypeId: string; startDate: string; endDate: string; reason: string | null }) =>
         firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests/${id}/resubmit`, body));
     cancelLeave = (id: string) => firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests/${id}/cancel`, {}));
-    /** Own balances when employeeId is omitted. */
     missions = () => firstValueFrom(this.http.get<MissionOrder[]>(`${this.url}/missions`));
-    createMission = (body: { employeeId?: string; destination: string; purpose: string; startDate: string; endDate: string }) =>
-        firstValueFrom(this.http.post<MissionOrder>(`${this.url}/missions`, body));
-    resubmitMission = (id: string, body: { destination: string; purpose: string; startDate: string; endDate: string }) =>
-        firstValueFrom(this.http.post<MissionOrder>(`${this.url}/missions/${id}/resubmit`, body));
+    createMission = (body: MissionFields & { employeeId?: string }) => firstValueFrom(this.http.post<MissionOrder>(`${this.url}/missions`, body));
+    resubmitMission = (id: string, body: MissionFields) => firstValueFrom(this.http.post<MissionOrder>(`${this.url}/missions/${id}/resubmit`, body));
     cancelMission = (id: string) => firstValueFrom(this.http.post<MissionOrder>(`${this.url}/missions/${id}/cancel`, {}));
+
+    /** Own balances when employeeId is omitted. */
 
     leaveBalances = (employeeId?: string) =>
         firstValueFrom(this.http.get<LeaveBalance[]>(`${this.url}/leave/balances`, { params: employeeId ? { employeeId } : {} }));

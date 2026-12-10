@@ -74,7 +74,8 @@ export class Missions implements OnInit {
     }
 
     async submit(f: MissionForm) {
-        const fields = { destination: f.destination, purpose: f.purpose, startDate: f.startDate, endDate: f.endDate };
+        const { id: _, employeeId: __, ...rest } = f;
+        const fields = { ...rest, transportMode: f.transportMode! }; // the dialog refuses to emit without one
         this.busy.set(true);
         try {
             if (f.id) await this.api.resubmitMission(f.id, fields);

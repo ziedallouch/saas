@@ -1,8 +1,9 @@
 import type { ErpContext, TxHandle } from '@erp/contracts';
 import { scopeFilter } from '@erp/nest-platform';
 import { and, desc, eq, gte, inArray, lte, ne, or, type SQL, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { dbOf } from '../../../shared/infrastructure/db';
-import type { MissionRepository, MissionStatus } from '../application/mission.repository';
+import type { MissionFields, MissionRepository, MissionStatus } from '../application/mission.repository';
 import { HrInvalid } from '../domain/hr';
 import { employeeTarget } from './hr.repository.drizzle';
 import { employee, missionOrder } from './schema';
@@ -12,6 +13,11 @@ import { employee, missionOrder } from './schema';
 const currentTenant = sql`current_setting('app.tenant_id')::uuid`;
 const bool = (s: SQL | undefined) => sql<boolean>`(${s})`;
 const name = sql<string>`${employee.firstName} || ' ' || ${employee.lastName}`;
+// numeric columns travel as strings in pg; the application speaks numbers.
+const money = (n: number | null) => (n === null ? null : n.toFixed(2));
+const stored = <T extends MissionFields>(m: T) =>
+  ({ ...m, costTransport: money(m.costTransport), costAccommodation: money(m.costAccommodation), costMeals: money(m.costMeals), costOther: money(m.costOther) });
+const amount = (c: AnyPgColumn) => sql<number | null>`${c}`.mapWith(Number);
 const access = (ctx: ErpContext, me: string | null) => ({
   read: bool(or(scopeFilter(ctx, 'hr.mission.read', employeeTarget), me ? eq(employee.managerId, me) : sql`false`)),
   write: bool(scopeFilter(ctx, 'hr.mission.write', employeeTarget)),
@@ -37,6 +43,8 @@ export class DrizzleMissionRepository implements MissionRepository {
     return dbOf(tx).select({
       id: missionOrder.id, employeeId: missionOrder.employeeId, employeeName: name,
       destination: missionOrder.destination, purpose: missionOrder.purpose, startDate: missionOrder.startDate, endDate: missionOrder.endDate,
+      transportMode: missionOrder.transportMode, currency: missionOrder.currency, costTransport: amount(missionOrder.costTransport),
+      costAccommodation: amount(missionOrder.costAccommodation), costMeals: amount(missionOrder.costMeals), costOther: amount(missionOrder.costOther),
       status: missionOrder.status, decidedBy: missionOrder.decidedBy, decidedAt: missionOrder.decidedAt,
       decisionNote: missionOrder.decisionNote, createdAt: missionOrder.createdAt, ...a,
     }).from(missionOrder)
@@ -54,12 +62,12 @@ export class DrizzleMissionRepository implements MissionRepository {
   }
 
   async insert(tx: TxHandle, m: Parameters<MissionRepository['insert']>[1]) {
-    const [row] = await mapped(dbOf(tx).insert(missionOrder).values({ tenantId: currentTenant, ...m }).returning({ id: missionOrder.id }));
+    const [row] = await mapped(dbOf(tx).insert(missionOrder).values({ tenantId: currentTenant, ...stored(m) }).returning({ id: missionOrder.id }));
     return row.id;
   }
 
   async update(tx: TxHandle, id: string, m: Parameters<MissionRepository['update']>[2]) {
-    const rows = await dbOf(tx).update(missionOrder).set(m)
+    const rows = await dbOf(tx).update(missionOrder).set(stored(m))
       .where(and(eq(missionOrder.id, id), eq(missionOrder.status, 'pending'))).returning({ id: missionOrder.id });
     return rows.length > 0;
   }

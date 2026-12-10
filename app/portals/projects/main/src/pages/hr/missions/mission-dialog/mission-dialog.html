@@ -26,6 +26,23 @@
                 @if (form.endDate && form.startDate && form.endDate < form.startDate) { <small class="text-red-500">Ends before it starts.</small> }
             </div>
             <div class="col-span-12">
+                <label for="mo-transport" class="block font-bold mb-2">Transport</label>
+                <p-select [(ngModel)]="form.transportMode" inputId="mo-transport" [options]="modes" optionLabel="label" optionValue="value"
+                    placeholder="How the employee travels" appendTo="body" fluid />
+                @if (submitted && !form.transportMode) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-12 flex items-center justify-between">
+                <span class="font-bold">Estimated costs <span class="font-normal text-muted-color">(optional)</span></span>
+                <p-select [(ngModel)]="form.currency" [options]="currencies" appendTo="body" ariaLabel="Currency" />
+            </div>
+            @for (c of costs; track c.key) {
+                <div class="col-span-6">
+                    <label [for]="'mo-' + c.key" class="block mb-2">{{ c.label }}</label>
+                    <p-inputnumber [(ngModel)]="form[c.key]" [inputId]="'mo-' + c.key" [min]="0" [minFractionDigits]="2" [maxFractionDigits]="2" fluid />
+                </div>
+            }
+            <div class="col-span-12 text-right">Total: <strong>{{ total().toFixed(2) }} {{ form.currency }}</strong></div>
+            <div class="col-span-12">
                 <label for="mo-purpose" class="block font-bold mb-2">Purpose</label>
                 <textarea pTextarea id="mo-purpose" [(ngModel)]="form.purpose" rows="3" fluid maxlength="500"></textarea>
                 @if (submitted && !form.purpose.trim()) { <small class="text-red-500">Required.</small> }

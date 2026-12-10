@@ -3,10 +3,17 @@ import { currentContext, RequireFeature, RequirePermission } from '@erp/nest-pla
 import { z } from 'zod';
 import { parse } from '../../../shared/errors';
 import { MISSIONS, type Missions } from '../application/mission';
+import { TRANSPORT_MODES } from '../application/mission.repository';
 import { Day, Id } from './hr.controller';
 
 const Text = z.string().trim().min(1).max(500);
-const Fields = z.object({ destination: Text, purpose: Text, startDate: Day, endDate: Day });
+// An estimate in the mission's currency: optional, never negative, at most 2 decimals.
+const Cost = z.number().nonnegative().max(9_999_999_999).multipleOf(0.01).nullable().default(null);
+const Fields = z.object({
+  destination: Text, purpose: Text, startDate: Day, endDate: Day, transportMode: z.enum(TRANSPORT_MODES),
+  currency: z.enum(['TND', 'EUR', 'USD']).default('TND'),
+  costTransport: Cost, costAccommodation: Cost, costMeals: Cost, costOther: Cost,
+});
 const NewMission = Fields.extend({ employeeId: Id.optional() }).strict();
 
 // Feature hr.mission on every route. Deciding is the workflow engine's (POST /workflow/requests/:id/decide).
