@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { dbOf } from '../../../shared/infrastructure/db';
 import type { HrRepository } from '../application/hr.repository';
 import { HrConflict, HrInvalid } from '../domain/hr';
-import { departmentChain } from './department-chain';
+import { departmentChain, loginEnabled } from './department-chain';
 import { contract, department, departmentManager, employee } from './schema';
 
 // Every call runs on the caller's tenant transaction (TenantTx), so RLS decides which tenant;
@@ -98,7 +98,7 @@ export class DrizzleHrRepository implements HrRepository {
     const [e] = await db.select({ employeeId: employee.id, userId: employee.userId, status: employee.status, departmentId: employee.departmentId, managerId: employee.managerId })
       .from(employee).where(eq(employee.id, id));
     if (!e) return null;
-    const [mgr] = e.managerId ? await db.select({ userId: employee.userId }).from(employee).where(and(eq(employee.id, e.managerId), eq(employee.status, 'active'))) : [];
+    const [mgr] = e.managerId ? await db.select({ userId: employee.userId }).from(employee).where(and(eq(employee.id, e.managerId), eq(employee.status, 'active'), loginEnabled(employee.userId))) : [];
     return { employeeId: e.employeeId, userId: e.userId, status: e.status, managerUserId: mgr?.userId ?? null,
       chain: await departmentChain(tx, e.departmentId) };
   }
@@ -107,7 +107,7 @@ export class DrizzleHrRepository implements HrRepository {
     const out: Record<string, string | null> = Object.fromEntries(ids.map((i) => [i, null]));
     if (!ids.length) return out;
     for (const r of await dbOf(tx).select({ id: employee.id, userId: employee.userId }).from(employee)
-      .where(and(inArray(employee.id, ids), eq(employee.status, 'active')))) out[r.id] = r.userId;
+      .where(and(inArray(employee.id, ids), eq(employee.status, 'active'), loginEnabled(employee.userId)))) out[r.id] = r.userId;
     return out;
   }
 

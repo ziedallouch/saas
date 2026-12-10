@@ -59,7 +59,7 @@ afterAll(async () => {
   const m = await connect(urls.migrator);
   for (const t of [A, B]) {
     await asTenant(m, t, async () => {
-      for (const table of ['hr.contract', 'hr.department_manager', 'hr.employee', 'hr.department']) await m.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [t]);
+      for (const table of ['hr.contract', 'hr.department_manager', 'hr.employee', 'hr.department', 'platform.tenant_user']) await m.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [t]);
       await m.query('DELETE FROM platform.tenant WHERE id = $1', [t]);
     });
   }
@@ -178,6 +178,30 @@ describe('facts for the approval engine', () => {
     const r = await inA((tx) => repo.requester(tx, w));
     expect(r?.managerUserId).toBeNull();
     expect(r?.chain[0]).toEqual({ departmentId: d.b, managerEmployeeId: m, managerUserId: null });
+  });
+
+  /** A tenant login in A, the way tenancy inserts it (test-only SQL). */
+  const login = (status: 'active' | 'disabled') => inA(async (tx) => {
+    const id = randomUUID();
+    await (tx as unknown as PoolClient).query("INSERT INTO platform.tenant_user (id, tenant_id, email, first_name, last_name, status) VALUES ($1, current_setting('app.tenant_id')::uuid, $2, 'U', 'Ser', $3)", [id, `${id}@t.test`, status]);
+    return id;
+  });
+
+  it('a manager whose login is disabled yields managerUserId null, like holders()', async () => {
+    const off = await login('disabled');
+    const m = await inA((tx) => repo.insertEmployee(tx, person('disabledMgr', d.b, { userId: off })));
+    const w = await inA((tx) => repo.insertEmployee(tx, person('worker2', d.b, { managerId: m })));
+    await inA((tx) => repo.setDepartmentManager(tx, d.b, m));
+    const r = await inA((tx) => repo.requester(tx, w));
+    expect(r?.managerUserId).toBeNull();
+    expect(r?.chain[0]).toEqual({ departmentId: d.b, managerEmployeeId: m, managerUserId: null });
+  });
+
+  it('usersOf returns null for a disabled login, the login for an active one', async () => {
+    const [off, on] = [await login('disabled'), await login('active')];
+    const a = await inA((tx) => repo.insertEmployee(tx, person('offUser', d.b, { userId: off })));
+    const b = await inA((tx) => repo.insertEmployee(tx, person('onUser', d.b, { userId: on })));
+    expect(await inA((tx) => repo.usersOf(tx, [a, b]))).toEqual({ [a]: null, [b]: on });
   });
 
   it('usersOf and departmentsOf map every requested id, null when unusable; never across tenants', async () => {
