@@ -118,11 +118,11 @@ describe('schema rules, read from catalog metadata', () => {
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-    WHERE c.relkind = 'r' AND n.nspname IN ('platform', 'hr', 'billing')`;
+    WHERE c.relkind = 'r' AND n.nspname IN ('platform', 'hr', 'billing', 'workflow')`;
 
   it('finds the tenant-scoped tables', async () => {
     const { rows } = await migrator.query(tenantTables);
-    expect(rows.map((r) => r.name)).toEqual(expect.arrayContaining(['platform.role', 'platform.user_role']));
+    expect(rows.map((r) => r.name)).toEqual(expect.arrayContaining(['platform.role', 'platform.user_role', 'workflow.request']));
   });
 
   it('every tenant-scoped table has RLS enabled and forced', async () => {
