@@ -671,8 +671,17 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
 - **Portal (main app):** "My approvals" inbox (`?view=decide` opens leave on To decide), Admin → Workflows (editor with
   levels/lines/states, unit assignments, stuck requests with return / move / cancel, comment required), and the leave page shows each request's workflow,
   decide / resubmit / history with level and state names.
-- **Tests:** platform-core 289 passing at the last backend commit; the portal has no unit-test runner.
-- **Browser check:** pending.
+- **Tests:** platform-core 298 passing at the last backend commit; the portal has no unit-test runner.
+- **Browser check 2026-12-10** (acme-admin, dev): built "Browser check 2 levels" (Manager → HR) in the editor, adding a
+  level rewired level 1's pass state to it; ticking role "HR Employee" shows the missing `hr.leave.approve` warning,
+  "HR Manager" clears it; published v1–v3, assigned it to Engineering (Backend/web inherit), filed leave for zied
+  (it landed on "Manager"; versions pinned per request). Admin, as filer, never sees it in "To decide". A level
+  naming nobody with "Block" refuses the submission (409). With the escalation target's login disabled, both test
+  requests showed in Stuck requests; Move to HR was refused (nobody there), Cancel worked, Return sent one back and
+  admin (filer) edited and resubmitted it: history Submitted → Returned (comment) → Resubmitted. All test data was
+  undone (requests cancelled, Engineering back to Inherit, Acme User re-enabled with its role); the unassigned
+  "Browser check 2 levels" workflow stays, as there is no delete. A platform-core started before the last fixes
+  serves stale code (no role permissions in the directory): restart it after pulling.
 - **Follow-ups:** conditions on lines; mission order and authorization to leave as further document types; notifications;
   an approver index (the inbox and the leave list resolve every in-flight request per call); deciding from the inbox itself;
-  renaming a workflow; a warning when a role lacks the approve permission; a portal unit test runner.
+  renaming or deleting a workflow; history shows the actor's login id, not a name; a portal unit test runner.
