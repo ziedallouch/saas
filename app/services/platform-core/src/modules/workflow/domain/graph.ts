@@ -22,7 +22,8 @@ export function validateGraph(g: Graph): string[] {
   const index = new Map<string, number>();
   g.levels.forEach((l, i) => { if (!index.has(l.key)) index.set(l.key, i); });
   const seen = new Set<string>();
-  // edges[i] = levels a line from level i leads to; "requester" goes back to the entry level
+  // edges[i] = levels a line from level i leads to. "requester" adds none: the entry level is always reached, and a
+  // correction is no way out (with resubmit "sender" it comes straight back), so it never counts as reaching a final.
   const edges: Set<number>[] = g.levels.map(() => new Set<number>());
   const final = g.levels.map(() => false);
 
@@ -46,8 +47,7 @@ export function validateGraph(g: Graph): string[] {
         const target = index.get(s.to.level);
         if (target === undefined) errs.push(`state "${s.name}" of "${l.name}" goes to an unknown level`);
         else edges[i].add(target);
-      } else if (s.to.kind === 'requester') edges[i].add(0);
-      else final[i] = true;
+      } else if (s.to.kind !== 'requester') final[i] = true;
     }
   });
 

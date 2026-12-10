@@ -31,9 +31,13 @@ describe('validateGraph', () => {
   });
   it('refuses: unreachable level', () => {
     expect(validateGraph(g([lv('l1', 'L1', fin()), lv('l3', 'L3', fin())]))).toContain('level "L3" cannot be reached');
-    const gr = g([lv('l1', 'L1', fin()), lv('l3', 'L3', fin())]);
-    gr.settings.resubmit = 'sender'; // does not make it reachable
-    expect(validateGraph(gr)).toContain('level "L3" cannot be reached');
+  });
+  it('refuses: a level whose only exit is requester never reaches a final', () => {
+    const e = validateGraph(g([
+      lv('l1', 'L1', [st('a', 'A', { kind: 'level', level: 'l2' }), st('ok', 'OK', { kind: 'approved' })]),
+      lv('l2', 'L2', [st('c', 'Correct', { kind: 'requester' })]),
+    ]));
+    expect(e).toEqual(['level "L2" never reaches a final decision']);
   });
   it('refuses: a level from which no final is reachable', () => {
     const e = validateGraph(g([
