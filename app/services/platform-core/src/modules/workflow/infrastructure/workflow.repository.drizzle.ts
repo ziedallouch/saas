@@ -77,12 +77,13 @@ export class DrizzleWorkflowRepository implements WorkflowRepository {
 
   async ensureDefault(tx: TxHandle, documentType: string, graph: Graph, by: string | null) {
     const db = dbOf(tx);
-    await db.insert(definition).values({ tenantId: currentTenant, documentType, name: 'Default' }).onConflictDoNothing();
+    const created = await db.insert(definition).values({ tenantId: currentTenant, documentType, name: 'Default' }).onConflictDoNothing().returning({ id: definition.id });
     const [def] = await db.select({ id: definition.id }).from(definition)
       .where(and(eq(definition.documentType, documentType), eq(definition.name, 'Default')));
     const [has] = await db.select({ id: version.id }).from(version).where(eq(version.definitionId, def.id)).limit(1);
     if (!has) await db.insert(version).values({ tenantId: currentTenant, definitionId: def.id, number: 1, graph, publishedBy: by }).onConflictDoNothing();
-    await db.insert(assignment).values({ tenantId: currentTenant, documentType, departmentId: null, definitionId: def.id }).onConflictDoNothing();
+    // Only with a Default just created: a tenant-wide assignment the admin removed stays removed.
+    if (created.length) await db.insert(assignment).values({ tenantId: currentTenant, documentType, departmentId: null, definitionId: def.id }).onConflictDoNothing();
   }
 
   async insertRequest(tx: TxHandle, r: Parameters<WorkflowRepository['insertRequest']>[1]) {

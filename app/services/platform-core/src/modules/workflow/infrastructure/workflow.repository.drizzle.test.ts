@@ -88,6 +88,16 @@ describe('workflow repository', () => {
     expect(out.as).toEqual([{ departmentId: null, definitionId: out.defs[0].id }]);
   });
 
+  it('ensureDefault does not bring back a tenant-wide assignment the admin removed', async () => {
+    const as = await run(A, async (tx) => {
+      await repo.ensureDefault(tx, 'hr.r', G, null);
+      await repo.assign(tx, 'hr.r', null, null);
+      await repo.ensureDefault(tx, 'hr.r', G, null);
+      return repo.assignments(tx, 'hr.r');
+    });
+    expect(as).toEqual([]);
+  });
+
   it('move with a stale revision returns false; one request per document', async () => {
     await run(A, async (tx) => {
       await repo.ensureDefault(tx, 'hr.m', G, null);

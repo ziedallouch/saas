@@ -33,7 +33,7 @@ export interface WorkflowRepository {
   assignments(tx: TxHandle, documentType: string): Promise<{ departmentId: string | null; definitionId: string }[]>;
   /** null definition = remove. */
   assign(tx: TxHandle, documentType: string, departmentId: string | null, definitionId: string | null): Promise<void>;
-  /** Idempotent: definition "Default" + version 1 + tenant-wide assignment, each only when missing. */
+  /** Idempotent: definition "Default" + version 1 when missing; the tenant-wide assignment only with a Default just created. */
   ensureDefault(tx: TxHandle, documentType: string, graph: Graph, by: string | null): Promise<void>;
   insertRequest(tx: TxHandle, r: NewRequest): Promise<string>;
   lockRequest(tx: TxHandle, documentType: string, documentId: string): Promise<RequestRow | undefined>;
