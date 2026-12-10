@@ -653,11 +653,12 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   `ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA workflow GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;`
   `ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA workflow GRANT USAGE, SELECT ON SEQUENCES TO erp_app;`
   (run in database `erp`). `gitops/data/erp-postgres.yaml` `postInitSQL` carries the same lines, so **new** clusters get them; an
-  existing cluster database needs the same one-time command, and `postInitSQL` does not rerun on it. Not applied to the cluster.
+  existing cluster database needs the same one-time command, and `postInitSQL` does not rerun on it. Applied on the local dev database; not applied to the cluster.
 - **Leave API change.** `POST hr/leave/requests/:id/approve` and `/reject` are **removed**; decisions go through
-  `POST workflow/requests/:id/decide`. New `POST hr/leave/requests/:id/resubmit`. `LeaveView` has `workflow` (status, level,
-  `canDecide`-like facts per state) instead of `canDecide`. Cancel stays on the leave route.
-- **New routes** (feature guard `hr.leave` via the module): `GET workflow/inbox` (items waiting on the caller),
+  `POST workflow/requests/:id/decide`. New `POST hr/leave/requests/:id/resubmit`. `LeaveView` has `workflow` (status, level, the
+  choices the caller may make now, revision, canEdit/canWithdraw, stuck, history) instead of `canDecide`. Cancel stays
+  `POST hr/leave/requests/:id/cancel`; on a pending request it withdraws through the engine.
+- **New routes** (no controller feature guard; the engine checks the caller's entitlement per document type): `GET workflow/inbox` (items waiting on the caller),
   `workflow/admin/*` (definitions, publish, unit assignments, stuck requests and recovery), tenant-admin only.
 - **Document types are registered in code**, not read from a module manifest as the spec proposed: leave registers itself with
   the workflow module (`WorkflowApi`). A new module adds its own registration; the manifest does not carry it.
@@ -668,7 +669,7 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   - `GET workflow/admin/definitions` **creates** the tenant's Default workflow if it is missing, so the editor never opens empty.
   - Stale-revision decisions answer 409 before visibility; "refuse needs a comment" is 403; an assignment needs a published version.
 - **Portal (main app):** "My approvals" inbox (`?view=decide` opens leave on To decide), Admin → Workflows (editor with
-  levels/lines/states, unit assignments, stuck requests with move/reassign), and the leave page shows each request's workflow,
+  levels/lines/states, unit assignments, stuck requests with return / move / cancel, comment required), and the leave page shows each request's workflow,
   decide / resubmit / history with level and state names.
 - **Tests:** platform-core 289 passing at the last backend commit; the portal has no unit-test runner.
 - **Browser check:** pending.
