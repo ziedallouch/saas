@@ -5,9 +5,10 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
-import { LeaveType } from '../../hr.models';
+import { LeaveRequest, LeaveType } from '../../hr.models';
 
-export interface LeaveRequestForm { employeeId: string | null; leaveTypeId: string | null; startDate: string; endDate: string; reason: string }
+/** id is set when editing a returned request to resubmit it. */
+export interface LeaveRequestForm { id?: string; employeeId: string | null; leaveTypeId: string | null; startDate: string; endDate: string; reason: string }
 
 /** Monday–Friday between two ISO dates, inclusive; the backend computes the same and is the one that counts. */
 function workingDays(start: string, end: string): number {
@@ -39,8 +40,20 @@ export class LeaveRequestDialog {
     form: LeaveRequestForm = { employeeId: null, leaveTypeId: null, startDate: '', endDate: '', reason: '' };
     days = () => workingDays(this.form.startDate, this.form.endDate);
 
+    editing = false;
+
     open(employeeId: string | null) {
+        this.editing = false;
         this.form = { employeeId, leaveTypeId: null, startDate: '', endDate: '', reason: '' };
+        this.submitted = false;
+        this.visible.set(true);
+        this.cdr.markForCheck();
+    }
+
+    /** Edit & resubmit: prefilled, no employee picker (the request keeps its employee). */
+    openEdit(r: LeaveRequest) {
+        this.editing = true;
+        this.form = { id: r.id, employeeId: r.employeeId, leaveTypeId: r.leaveTypeId, startDate: r.startDate, endDate: r.endDate, reason: r.reason ?? '' };
         this.submitted = false;
         this.visible.set(true);
         this.cdr.markForCheck();
@@ -49,7 +62,7 @@ export class LeaveRequestDialog {
     submit() {
         this.submitted = true;
         const f = this.form;
-        if (!f.leaveTypeId || !f.startDate || !f.endDate || f.endDate < f.startDate || (this.others().length && !f.employeeId)) return;
+        if (!f.leaveTypeId || !f.startDate || !f.endDate || f.endDate < f.startDate || (!this.editing && this.others().length && !f.employeeId)) return;
         this.save.emit({ ...f });
     }
 }

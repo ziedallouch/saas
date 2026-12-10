@@ -43,8 +43,9 @@ export class HrApi {
     leaveRequests = () => firstValueFrom(this.http.get<LeaveRequest[]>(`${this.url}/leave/requests`));
     requestLeave = (body: { employeeId?: string; leaveTypeId: string; startDate: string; endDate: string; reason?: string }) =>
         firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests`, body));
-    decideLeave = (id: string, decision: 'approve' | 'reject', note?: string) =>
-        firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests/${id}/${decision}`, note ? { note } : {}));
+    /** Edit a returned (or still-open, if allowed) request and send it again. */
+    resubmitLeave = (id: string, body: { leaveTypeId: string; startDate: string; endDate: string; reason: string | null }) =>
+        firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests/${id}/resubmit`, body));
     cancelLeave = (id: string) => firstValueFrom(this.http.post<LeaveRequest>(`${this.url}/leave/requests/${id}/cancel`, {}));
     /** Own balances when employeeId is omitted. */
     leaveBalances = (employeeId?: string) =>

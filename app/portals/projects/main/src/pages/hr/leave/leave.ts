@@ -1,32 +1,35 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { MessageModule } from 'primeng/message';
 import { ToastModule } from 'primeng/toast';
 import { apiMessage } from '@/api/api-message';
+import { WorkflowApi } from '../../workflow/workflow-api';
+import { Decision, DecisionDialog } from '../../workflow/decision-dialog/decision-dialog';
 import { HrApi } from '../hr-api';
-import { Employee, LeaveBalance, LeaveDecision, LeaveRequest, LeaveType, LeaveView } from '../hr.models';
+import { Employee, LeaveBalance, LeaveRequest, LeaveType, LeaveView } from '../hr.models';
 import { LeaveBalances } from './leave-balances/leave-balances';
-import { LeaveDecisionDialog } from './leave-decision-dialog/leave-decision-dialog';
 import { LeaveRequestDialog, LeaveRequestForm } from './leave-request-dialog/leave-request-dialog';
 import { LeaveRequestTable } from './leave-request-table/leave-request-table';
 import { LeaveTypeForm, LeaveTypesDialog } from './leave-types-dialog/leave-types-dialog';
 
 // Leave: the caller's balances, the requests they can see, and the decisions they may take.
-// Who may approve is decided by the backend (direct manager, or hr.leave.approve over the employee); rows carry canDecide.
+// Approval runs on the workflow engine: each row carries its workflow status (choices, canEdit, history); the backend decides who may act.
 @Component({
     selector: 'app-hr-leave',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ConfirmDialogModule, MessageModule, ToastModule, LeaveBalances, LeaveDecisionDialog, LeaveRequestDialog, LeaveRequestTable, LeaveTypesDialog],
+    imports: [ConfirmDialogModule, MessageModule, ToastModule, LeaveBalances, DecisionDialog, LeaveRequestDialog, LeaveRequestTable, LeaveTypesDialog],
     providers: [MessageService, ConfirmationService],
     templateUrl: './leave.html'
 })
 export class Leave implements OnInit {
     private api = inject(HrApi);
+    private workflow = inject(WorkflowApi);
     private toast = inject(MessageService);
     private confirm = inject(ConfirmationService);
     private requestDialog = viewChild.required(LeaveRequestDialog);
-    private decisionDialog = viewChild.required(LeaveDecisionDialog);
+    private decisionDialog = viewChild.required(DecisionDialog);
     typesDialog = viewChild.required(LeaveTypesDialog);
 
     requests = signal<LeaveRequest[]>([]);
@@ -44,7 +47,7 @@ export class Leave implements OnInit {
     ]);
     rows = computed(() => {
         const v = this.view(), me = this.me()?.id;
-        return this.requests().filter((r) => v === 'all' || (v === 'mine' ? r.employeeId === me : r.canDecide && r.status === 'pending'));
+        return this.requests().filter((r) => v === 'all' || (v === 'mine' ? r.employeeId === me : !!r.workflow?.choices.length));
     });
     others = computed(() =>
         this.employees().filter((e) => e.status === 'active').map((e) => ({ id: e.id, name: `${e.firstName} ${e.lastName}${e.id === this.me()?.id ? ' (me)' : ''}` }))
@@ -65,15 +68,20 @@ export class Leave implements OnInit {
         this.requestDialog().open(this.me()?.id ?? null);
     }
 
+    openEdit(r: LeaveRequest) {
+        this.requestDialog().openEdit(r);
+    }
+
     async submitRequest(f: LeaveRequestForm) {
         this.busy.set(true);
         try {
-            await this.api.requestLeave({
+            if (f.id) await this.api.resubmitLeave(f.id, { leaveTypeId: f.leaveTypeId!, startDate: f.startDate, endDate: f.endDate, reason: f.reason.trim() || null });
+            else await this.api.requestLeave({
                 ...(f.employeeId && f.employeeId !== this.me()?.id ? { employeeId: f.employeeId } : {}),
                 leaveTypeId: f.leaveTypeId!, startDate: f.startDate, endDate: f.endDate, ...(f.reason.trim() ? { reason: f.reason.trim() } : {})
             });
             this.requestDialog().visible.set(false);
-            this.toast.add({ severity: 'success', summary: 'Request sent', detail: `${f.startDate} to ${f.endDate}`, life: 3000 });
+            this.toast.add({ severity: 'success', summary: f.id ? 'Request resubmitted' : 'Request sent', detail: `${f.startDate} to ${f.endDate}`, life: 3000 });
             await this.load();
         } catch (e) {
             this.toast.add({ severity: 'error', summary: 'Not sent', detail: apiMessage(e), life: 6000 });
@@ -82,19 +90,25 @@ export class Leave implements OnInit {
         }
     }
 
-    openDecision(d: { request: LeaveRequest; decision: LeaveDecision }) {
-        this.decisionDialog().open(d.request, d.decision);
+    openDecision(r: LeaveRequest) {
+        const w = r.workflow;
+        if (w) this.decisionDialog().open({ requestId: w.requestId, revision: w.revision, title: r.employeeName, summary: `${r.leaveTypeName}, ${r.startDate} to ${r.endDate} (${r.days} days).`, choices: w.choices });
     }
 
-    async decide({ request: r, decision, note }: { request: LeaveRequest; decision: LeaveDecision; note?: string }) {
+    async decide(d: Decision) {
         this.busy.set(true);
         try {
-            await this.api.decideLeave(r.id, decision, note);
+            await this.workflow.decide(d.requestId, { revision: d.revision, state: d.state, comment: d.comment });
             this.decisionDialog().visible.set(false);
-            this.toast.add({ severity: 'success', summary: decision === 'approve' ? 'Approved' : 'Rejected', detail: r.employeeName, life: 3000 });
+            this.toast.add({ severity: 'success', summary: 'Decision saved', life: 3000 });
             await this.load();
         } catch (e) {
             this.toast.add({ severity: 'error', summary: 'Not saved', detail: apiMessage(e), life: 6000 });
+            // 409: the request moved since this list loaded; show the fresh state.
+            if (e instanceof HttpErrorResponse && e.status === 409) {
+                this.decisionDialog().visible.set(false);
+                await this.load();
+            }
         } finally {
             this.busy.set(false);
         }

@@ -9,9 +9,9 @@
     }
     <app-leave-request-table [rows]="rows()" [loading]="loading()" [views]="views()" [(view)]="view"
         [canRequest]="canRequest()" [canManageTypes]="canManageTypes()"
-        (newRequest)="openRequest()" (manageTypes)="typesDialog().open()" (decide)="openDecision($event)" (cancelRequest)="cancel($event)" />
+        (newRequest)="openRequest()" (manageTypes)="typesDialog().open()" (decide)="openDecision($event)" (edit)="openEdit($event)" (cancelRequest)="cancel($event)" />
 </div>
 
 <app-leave-request-dialog [others]="others()" [types]="types()" [busy]="busy()" (save)="submitRequest($event)" />
-<app-leave-decision-dialog [busy]="busy()" (save)="decide($event)" />
+<app-decision-dialog [busy]="busy()" (save)="decide($event)" />
 <app-leave-types-dialog [types]="types()" [busy]="busy()" (save)="saveType($event)" />

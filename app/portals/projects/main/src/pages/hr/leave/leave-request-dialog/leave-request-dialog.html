@@ -1,7 +1,7 @@
-<p-dialog [(visible)]="visible" [style]="{ width: '520px' }" [breakpoints]="{ '640px': '95vw' }" header="Request leave" [modal]="true">
+<p-dialog [(visible)]="visible" [style]="{ width: '520px' }" [breakpoints]="{ '640px': '95vw' }" [header]="editing ? 'Edit and resubmit' : 'Request leave'" [modal]="true">
     <ng-template #content>
         <div class="grid grid-cols-12 gap-4">
-            @if (others().length) {
+            @if (!editing && others().length) {
                 <div class="col-span-12">
                     <label for="lv-emp" class="block font-bold mb-2">Employee</label>
                     <p-select [(ngModel)]="form.employeeId" inputId="lv-emp" [options]="others()" optionLabel="name" optionValue="id"
@@ -35,6 +35,6 @@
     </ng-template>
     <ng-template #footer>
         <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
-        <p-button label="Send request" icon="pi pi-send" [disabled]="busy()" (onClick)="submit()" />
+        <p-button [label]="editing ? 'Resubmit' : 'Send request'" icon="pi pi-send" [disabled]="busy()" (onClick)="submit()" />
     </ng-template>
 </p-dialog>

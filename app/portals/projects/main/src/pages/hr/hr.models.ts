@@ -1,3 +1,5 @@
+import { WorkflowStatus } from '../workflow/workflow.models';
+
 /** managerId: confirms and overrides planning for this department and those below it. */
 export interface Department { id: string; name: string; parentId: string | null; managerId: string | null }
 export type EmployeeStatus = 'active' | 'left';
@@ -21,12 +23,11 @@ export const CONTRACT_TYPES: { label: string; value: ContractType }[] = [
 
 export interface LeaveType { id: string; name: string; paid: boolean; annualDays: number | null }
 export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
-export type LeaveDecision = 'approve' | 'reject';
 export type LeaveView = 'mine' | 'decide' | 'all';
 export interface LeaveRequest {
     id: string; employeeId: string; employeeName: string; leaveTypeId: string; leaveTypeName: string; startDate: string; endDate: string;
     days: number; reason: string | null; status: LeaveStatus; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
-    createdAt: string; canDecide: boolean; canCancel: boolean;
+    createdAt: string; canCancel: boolean; workflow: WorkflowStatus | null;
 }
 export interface LeaveBalance { leaveTypeId: string; leaveTypeName: string; year: number; allowance: number; taken: number; pending: number; remaining: number }
 export interface DepartmentRow extends Department { path: string; employees: number }
