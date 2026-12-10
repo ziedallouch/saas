@@ -21,6 +21,8 @@ import { InboxItem } from '../workflow.models';
 export class Inbox implements OnInit {
     private api = inject(WorkflowApi);
 
+    /** Document pages that list several views (leave) open on the one to decide; others ignore it. */
+    decideView = { view: 'decide' };
     items = signal<InboxItem[]>([]);
     loading = signal(true);
     error = signal('');

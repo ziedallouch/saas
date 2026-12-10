@@ -8,7 +8,7 @@ import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { apiMessage } from '@/api/api-message';
 import { WorkflowApi } from '../workflow-api';
-import { DefinitionView, Directory, Graph, WorkflowLevel, WorkflowSettings } from '../workflow.models';
+import { DefinitionView, Destination, Directory, Graph, WorkflowLevel, WorkflowSettings } from '../workflow.models';
 import { newLevel } from './graph-edit';
 import { LevelCard } from './level-card/level-card';
 import { SettingsPanel } from './settings-panel/settings-panel';
@@ -54,8 +54,18 @@ export class WorkflowEditor implements OnInit {
         this.edit((g) => ({ ...g, levels: g.levels.map((l, j) => (j === i ? level : l)) }));
     }
 
+    /** Lines into the removed level follow its pass state instead (or go to the requester if that looped back to it),
+     *  so no "goes to" is left blank and a later level reusing the key cannot capture them. */
     removeLevel(i: number) {
-        this.edit((g) => ({ ...g, levels: g.levels.filter((_, j) => j !== i) }));
+        this.edit((g) => {
+            const gone = g.levels[i];
+            const pass = gone.states[0]?.to;
+            const to: Destination = pass && !(pass.kind === 'level' && pass.level === gone.key) ? pass : { kind: 'requester' };
+            const levels = g.levels
+                .filter((_, j) => j !== i)
+                .map((l) => ({ ...l, states: l.states.map((s) => (s.to.kind === 'level' && s.to.level === gone.key ? { ...s, to } : s)) }));
+            return { ...g, levels };
+        });
     }
 
     /** Spec default: the previous last level's pass state now leads to the new level instead of final approval. */

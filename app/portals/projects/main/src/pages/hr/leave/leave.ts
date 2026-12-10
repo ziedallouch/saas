@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -28,6 +29,7 @@ export class Leave implements OnInit {
     private workflow = inject(WorkflowApi);
     private toast = inject(MessageService);
     private confirm = inject(ConfirmationService);
+    private route = inject(ActivatedRoute);
     private requestDialog = viewChild.required(LeaveRequestDialog);
     private decisionDialog = viewChild.required(DecisionDialog);
     typesDialog = viewChild.required(LeaveTypesDialog);
@@ -61,7 +63,8 @@ export class Leave implements OnInit {
 
     async ngOnInit() {
         await this.load();
-        this.view.set(this.me() ? 'mine' : 'decide');
+        // ?view=decide comes from My approvals.
+        this.view.set(this.me() && this.route.snapshot.queryParamMap.get('view') !== 'decide' ? 'mine' : 'decide');
     }
 
     openRequest() {

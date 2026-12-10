@@ -22,7 +22,7 @@ const TITLES: Record<RecoverAction, string> = { return: 'Return to the requester
                 <p class="mt-0">{{ item?.title }} — stuck at {{ item?.level?.name }}.</p>
                 @if (action === 'move') {
                     <label for="wf-move-level" class="block font-bold mb-2">Level</label>
-                    <p-select inputId="wf-move-level" [options]="item?.levels ?? []" optionLabel="name" optionValue="key" [(ngModel)]="level" fluid appendTo="body" class="mb-4" />
+                    <p-select inputId="wf-move-level" [options]="levels" optionLabel="name" optionValue="key" [(ngModel)]="level" fluid appendTo="body" class="mb-4" />
                 }
                 <label for="wf-recover-comment" class="block font-bold mb-2">Comment *</label>
                 <textarea pTextarea id="wf-recover-comment" [(ngModel)]="comment" rows="3" fluid maxlength="2000" required></textarea>
@@ -43,11 +43,13 @@ export class RecoverDialog {
     item: StuckItem | null = null;
     action: RecoverAction = 'return';
     title = '';
+    /** Where it may go: the pinned levels but the one it is stuck at. */
+    levels: StuckItem['levels'] = [];
     level: string | null = null;
     comment = '';
 
     open(item: StuckItem, action: RecoverAction) {
-        Object.assign(this, { item, action, title: TITLES[action], level: null, comment: '' });
+        Object.assign(this, { item, action, title: TITLES[action], level: null, comment: '', levels: item.levels.filter((l) => l.key !== item.level.key) });
         this.visible.set(true);
         this.cdr.markForCheck();
     }

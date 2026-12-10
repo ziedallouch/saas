@@ -24,7 +24,7 @@
             <tr>
                 <td>
                     @if (i.route) {
-                        <a [routerLink]="i.route" class="text-primary">{{ i.title }}</a>
+                        <a [routerLink]="i.route" [queryParams]="decideView" class="text-primary">{{ i.title }}</a>
                     } @else {
                         {{ i.title }}
                     }
