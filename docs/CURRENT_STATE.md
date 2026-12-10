@@ -639,3 +639,39 @@ scope chips read "Whole tenant / Self / Department", and a failed `/users` load 
 As acme-user, `/admin/users` and `/admin/roles` land on Access denied, and Home still works. Two loose ends: the Roles
 dialog also lists permissions of the e2e tests' throwaway modules (`m0…`) left in the dev database, and Access denied
 says "cannot use this application", which is wrong for a tenant user who only lacks tenant-admin.
+
+**Update 2026-12-10 (approval workflow, branch `feature/approval-workflow`):** tenant-configurable multi-level approval engine,
+module `services/platform-core/src/modules/workflow/`; leave is the first document type to use it. Design
+`docs/superpowers/specs/2026-12-09-approval-workflow-design.md`, plan `docs/superpowers/plans/2026-12-09-approval-workflow.md`.
+- **New schema `workflow`.** Migrations `workflow/0001_workflow.sql` (definitions, versions, assignments, requests, decisions;
+  FORCE RLS) and `workflow/0002_leave_backfill.sql` (every existing leave request joins a per-tenant "Default" workflow;
+  cancelled becomes a withdraw decision; idempotent; FORCE RLS on `hr.leave_request` is lifted for one SELECT inside the
+  migration transaction and restored before commit). **An existing database needs a one-time step as superuser, before
+  `npm run migrate`:** the `workflow` lines of `app/dev/initdb/01-roles.sql`:
+  `CREATE SCHEMA IF NOT EXISTS workflow AUTHORIZATION erp_migrator;`
+  `GRANT USAGE ON SCHEMA workflow TO erp_app;`
+  `ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA workflow GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;`
+  `ALTER DEFAULT PRIVILEGES FOR ROLE erp_migrator IN SCHEMA workflow GRANT USAGE, SELECT ON SEQUENCES TO erp_app;`
+  (run in database `erp`). `gitops/data/erp-postgres.yaml` `postInitSQL` carries the same lines, so **new** clusters get them; an
+  existing cluster database needs the same one-time command, and `postInitSQL` does not rerun on it. Not applied to the cluster.
+- **Leave API change.** `POST hr/leave/requests/:id/approve` and `/reject` are **removed**; decisions go through
+  `POST workflow/requests/:id/decide`. New `POST hr/leave/requests/:id/resubmit`. `LeaveView` has `workflow` (status, level,
+  `canDecide`-like facts per state) instead of `canDecide`. Cancel stays on the leave route.
+- **New routes** (feature guard `hr.leave` via the module): `GET workflow/inbox` (items waiting on the caller),
+  `workflow/admin/*` (definitions, publish, unit assignments, stuck requests and recovery), tenant-admin only.
+- **Document types are registered in code**, not read from a module manifest as the spec proposed: leave registers itself with
+  the workflow module (`WorkflowApi`). A new module adds its own registration; the manifest does not carry it.
+- **Rules decided while building (owner should know):**
+  - Whoever files a request for someone else cannot approve it (like the requester: nobody decides what they filed).
+  - A manager who has left, or has no login, names nobody; the level's fallback or stuck handling applies (a left employee
+    cannot approve either).
+  - `GET workflow/admin/definitions` **creates** the tenant's Default workflow if it is missing, so the editor never opens empty.
+  - Stale-revision decisions answer 409 before visibility; "refuse needs a comment" is 403; an assignment needs a published version.
+- **Portal (main app):** "My approvals" inbox (`?view=decide` opens leave on To decide), Admin → Workflows (editor with
+  levels/lines/states, unit assignments, stuck requests with move/reassign), and the leave page shows each request's workflow,
+  decide / resubmit / history with level and state names.
+- **Tests:** platform-core 289 passing at the last backend commit; the portal has no unit-test runner.
+- **Browser check:** pending.
+- **Follow-ups:** conditions on lines; mission order and authorization to leave as further document types; notifications;
+  an approver index (the inbox and the leave list resolve every in-flight request per call); deciding from the inbox itself;
+  renaming a workflow; a warning when a role lacks the approve permission; a portal unit test runner.
