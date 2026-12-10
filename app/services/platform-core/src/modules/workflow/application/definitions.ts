@@ -13,8 +13,8 @@ import type { DefinitionRow, WorkflowRepository } from './workflow.repository';
 
 export type DefinitionView = Omit<DefinitionRow, 'latest'> & { latest: { versionId: string; number: number; graph: Graph } | null };
 export interface Definitions {
-  types(ctx: ErpContext): { code: string; name: string }[];
-  directory(ctx: ErpContext): Promise<{ employees: { id: string; name: string }[]; departments: { id: string; name: string; parentId: string | null }[]; roles: { id: string; name: string }[] }>;
+  types(ctx: ErpContext): { code: string; name: string; approvePermission: string }[];
+  directory(ctx: ErpContext): Promise<{ employees: { id: string; name: string }[]; departments: { id: string; name: string; parentId: string | null }[]; roles: { id: string; name: string; permissions: string[] }[] }>;
   list(ctx: ErpContext, documentType?: string): Promise<DefinitionView[]>;
   create(ctx: ErpContext, d: { documentType: string; name: string; graph: Graph }): Promise<{ id: string }>;
   saveDraft(ctx: ErpContext, id: string, graph: Graph): Promise<{ id: string }>;
@@ -47,7 +47,7 @@ export function definitions(tenantTx: TenantTx, repo: WorkflowRepository, engine
   return {
     types(ctx) {
       requireTenantAdmin(ctx);
-      return engine.types(ctx).map(({ code, name }) => ({ code, name }));
+      return engine.types(ctx).map(({ code, name, approvePermission }) => ({ code, name, approvePermission }));
     },
 
     directory: (ctx) => run(ctx, async (tx) => ({ ...(await people.directory(tx)), roles: await access.roles(tx) })),

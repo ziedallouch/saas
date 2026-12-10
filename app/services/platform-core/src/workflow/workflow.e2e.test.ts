@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Scope } from '@erp/contracts';
 import { describe, expect, it } from 'vitest';
+import { asTenant, connect, urls } from '@erp/testing';
 import { call, envelope, login, platform, startApp } from '../e2e-harness';
 
 // The approval engine over HTTP, with leave as its first document type: the tenant's default workflow
@@ -298,7 +299,7 @@ describe('workflow administration over HTTP', () => {
   it('lists the entitled types and the directory', async () => {
     const o = await org();
     const admin = adminOf(o.t);
-    expect((await call('GET', '/workflow/admin/types', admin)).body).toEqual([{ code: 'hr.leave', name: 'Leave request' }]);
+    expect((await call('GET', '/workflow/admin/types', admin)).body).toEqual([{ code: 'hr.leave', name: 'Leave request', approvePermission: 'hr.leave.approve' }]);
     const noLeave = envelope({ ...admin, tenant: { ...admin.tenant!, features: ['hr.employee'] } });
     expect((await call('GET', '/workflow/admin/types', noLeave)).body).toEqual([]);
     expect((await call('GET', '/workflow/admin/definitions?type=hr.leave', noLeave)).status).toBe(400);
@@ -310,7 +311,7 @@ describe('workflow administration over HTTP', () => {
     const dir = (await call('GET', '/workflow/admin/directory', admin)).body;
     expect(dir.employees).toEqual([{ id: boss.id, name: expect.stringContaining('Boss') }]);
     expect(dir.departments).toEqual([{ id: o.company.id, name: 'Company', parentId: null }]);
-    expect(dir.roles.map((r: { name: string }) => r.name)).toContain('HR Manager');
+    expect(dir.roles.find((r: { name: string }) => r.name === 'HR Manager').permissions).toContain('hr.leave.approve');
   }, 30_000);
 
   it('publish refuses an invalid graph with its messages', async () => {
@@ -525,5 +526,93 @@ describe('workflow administration over HTTP', () => {
     expect((await call('GET', '/workflow/inbox', lead.as)).body).toMatchObject([{ requestId: made.body.workflow.requestId }]);
     expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toEqual([]);
     expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body[0].workflow).toMatchObject({ stuck: false });
+  }, 30_000);
+
+  it('skip: a request whose every level is skipped is refused, not approved by nobody', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const ada = await o.hire('Ada');
+    const id = await published(admin, 'Only Ada', { settings: { ...SETTINGS, selfOnly: 'skip' }, levels: [
+      level('solo', 'Solo', [{ kind: 'employees', employeeIds: [ada.id] }], [state('approved', { kind: 'approved' })]),
+    ] });
+    await assign(admin, null, id);
+    expect(await o.file(ada.asRequester)).toMatchObject({
+      status: 409, body: { error: { code: 'CONFLICT', message: 'every level was skipped; nobody can approve this request' } },
+    });
+    expect((await call('GET', '/hr/leave/requests', ada.asRequester)).body).toEqual([]);
+  }, 30_000);
+
+  it('skip: the requester-only level is passed and the request waits at the next one', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const ada = await o.hire('Ada');
+    const kim = await o.hire('Kim');
+    const id = await published(admin, 'Ada then Kim', { settings: { ...SETTINGS, selfOnly: 'skip' }, levels: [
+      level('solo', 'Solo', [{ kind: 'employees', employeeIds: [ada.id] }], [state('approved', { kind: 'level', level: 'kim' })]),
+      level('kim', 'Kim', [{ kind: 'employees', employeeIds: [kim.id] }], [state('approved', { kind: 'approved' })]),
+    ] });
+    await assign(admin, null, id);
+    const made = await o.file(ada.asRequester);
+    expect(made).toMatchObject({ status: 201, body: { workflow: { status: 'in_progress', level: { key: 'kim' } } } });
+    expect((await decide(kim.as, made.body.workflow.requestId, 'approved')).body).toMatchObject({ status: 'approved' });
+  }, 30_000);
+
+  it("resubmit 'sender': a request corrected at level 2 comes back to level 2", async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const boss = await o.hire('Boss');
+    const kim = await o.hire('Kim');
+    const ada = await o.hire('Ada', { managerId: boss.id });
+    const id = await published(admin, 'Back to sender', { settings: { ...SETTINGS, resubmit: 'sender' }, levels: [
+      managerOnly({ kind: 'level', level: 'kim' }),
+      level('kim', 'Kim', [{ kind: 'employees', employeeIds: [kim.id] }], [state('approved', { kind: 'approved' }), state('correct', { kind: 'requester' })]),
+    ] });
+    await assign(admin, null, id);
+    const made = await o.file(ada.asRequester);
+    const rid = made.body.workflow.requestId;
+    await decide(boss.as, rid, 'approved');
+    expect((await decide(kim.as, rid, 'correct', null, 1)).body).toMatchObject({ status: 'returned' });
+    const edit = { leaveTypeId: o.type.id, startDate: '2027-03-02', endDate: '2027-03-03', reason: null };
+    expect((await call('POST', `/hr/leave/requests/${made.body.id}/resubmit`, ada.asRequester, edit)).body.workflow)
+      .toMatchObject({ status: 'in_progress', level: { key: 'kim' }, revision: 3 });
+  }, 30_000);
+
+  it('a returned request nobody can correct is stuck; the admin cancels or moves it', async () => {
+    const o = await org();
+    const admin = adminOf(o.t);
+    const hrLogin = await login(o.t);
+    const asHr = user(o.t, { userId: hrLogin });
+    const boss = await o.hire('Boss');
+    // Ada has no login: HR files for her.
+    const ada = (await call('POST', '/hr/employees', o.admin, {
+      firstName: 'Ada', lastName: 'L', email: 'p@t.test', departmentId: o.company.id, hireDate: '2026-01-05', managerId: boss.id,
+    })).body;
+    const fileForAda = (startDate: string, endDate: string) =>
+      call('POST', '/hr/leave/requests', asHr, { employeeId: ada.id, leaveTypeId: o.type.id, startDate, endDate });
+    const one = (await fileForAda('2027-03-01', '2027-03-03')).body;
+    const two = (await fileForAda('2027-04-05', '2027-04-05')).body;
+    for (const r of [one, two]) await decide(boss.as, r.workflow.requestId, 'correct', 'fix it');
+    expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toEqual([]); // HR can still correct them
+
+    const db = await connect(urls.app);
+    await asTenant(db, o.t, () => db.query("UPDATE platform.tenant_user SET status = 'disabled' WHERE id = $1", [hrLogin]));
+    await db.end();
+
+    const stuck = (await call('GET', '/workflow/admin/requests?stuck=true', admin)).body;
+    expect(stuck).toHaveLength(2);
+    expect(stuck.find((s: { requestId: string }) => s.requestId === one.workflow.requestId)).toMatchObject({ stuck: true, level: null, revision: 1, levels: [{ key: 'l1' }] });
+    expect(await call('POST', `/workflow/admin/requests/${one.workflow.requestId}/return`, admin, { comment: 'x' }))
+      .toMatchObject({ status: 409, body: { error: { message: 'the request is already with the requester' } } });
+
+    const gone = await call('POST', `/workflow/admin/requests/${one.workflow.requestId}/cancel`, admin, { comment: 'nobody can correct it' });
+    expect(gone).toMatchObject({ status: 200, body: { status: 'withdrawn', stuck: false } });
+    expect(gone.body.history.at(-1)).toMatchObject({ action: 'admin_cancel', level: null });
+    const moved = await call('POST', `/workflow/admin/requests/${two.workflow.requestId}/move`, admin, { level: 'l1', comment: 'decide it as is' });
+    expect(moved).toMatchObject({ status: 200, body: { status: 'in_progress', level: { key: 'l1' }, stuck: false } });
+
+    const leave = (await call('GET', '/hr/leave/requests', o.admin)).body;
+    expect(leave.find((r: { id: string }) => r.id === one.id).status).toBe('cancelled');
+    expect((await call('GET', `/hr/leave/balances?year=2027&employeeId=${ada.id}`, o.admin)).body).toMatchObject([{ taken: 0, pending: 1 }]);
+    expect((await call('GET', '/workflow/admin/requests?stuck=true', admin)).body).toEqual([]);
   }, 30_000);
 });

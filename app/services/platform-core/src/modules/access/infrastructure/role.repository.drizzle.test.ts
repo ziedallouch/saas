@@ -165,14 +165,21 @@ describe('setUserRoles and grants', () => {
 });
 
 describe('facts for the approval engine', () => {
-  const user = (t: string) => asTenant(db, t, async () => {
+  const user = (t: string, status = 'active') => asTenant(db, t, async () => {
     const id = randomUUID();
     await db.query('INSERT INTO platform.tenant_user (id, tenant_id, email, first_name, last_name, status) VALUES ($1, $2, $3, $4, $4, $5)',
-      [id, t, `${id}@x.test`, 'U', 'active']);
+      [id, t, `${id}@x.test`, 'U', status]);
     return id;
   });
   const roleId = async (t: string, name: string) =>
     (await tenantTx.run(tenantCtx(t), (tx) => repo.list(tx))).find((r) => r.name === name)!.id;
+
+  it('disabled names only the disabled logins of this tenant', async () => {
+    const [on, off, unknown] = [await user(a), await user(a, 'disabled'), randomUUID()];
+    expect(await tenantTx.run(tenantCtx(a), (tx) => api.disabled([on, off, unknown], tx))).toEqual([off]);
+    expect(await tenantTx.run(tenantCtx(b), (tx) => api.disabled([off], tx))).toEqual([]);
+    expect(await tenantTx.run(tenantCtx(a), (tx) => api.disabled([], tx))).toEqual([]);
+  });
   const byUser = (x: { userId: string }, y: { userId: string }) => x.userId.localeCompare(y.userId);
 
   it('permissionHolders keeps the widest scope, per tenant', async () => {
@@ -193,7 +200,8 @@ describe('facts for the approval engine', () => {
   it('roles lists roles without holders too', async () => {
     const mine = (await tenantTx.run(tenantCtx(a), (tx) => api.roles(tx))).filter((r) => r.name.startsWith(S));
     expect(mine.map((r) => r.name)).toEqual(expect.arrayContaining([`${S} Employee`, `${S} Manager`, `${S} Viewer`]));
-    expect(Object.keys(mine[0]).sort()).toEqual(['id', 'name']);
+    expect(Object.keys(mine[0]).sort()).toEqual(['id', 'name', 'permissions']);
+    expect(mine.find((r) => r.name === `${S} Manager`)!.permissions).toContain(`${S}.leave.approve`);
     expect(await tenantTx.run(tenantCtx(b), (tx) => api.roles(tx))).toEqual(expect.not.arrayContaining([expect.objectContaining({ name: `${S} Second` })]));
   });
 });

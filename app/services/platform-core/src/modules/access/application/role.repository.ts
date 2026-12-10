@@ -27,6 +27,8 @@ export interface RoleRepository {
   assignments(tx: TxHandle, userId?: string): Promise<RoleAssignment[]>;
   /** Active users holding the permission through a role, one row each with the widest of their scopes. */
   holders(tx: TxHandle, permission: string): Promise<{ userId: string; scope: Scope }[]>;
+  /** Those of userIds whose tenant_user row is disabled. */
+  disabled(tx: TxHandle, userIds: string[]): Promise<string[]>;
   recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void>;
   /** Copies the templates into the tenant as system roles, with their permissions; adds only what is missing, so it can be rerun. */
   seedSystemRoles(tx: TxHandle, tenantId: string, roles: SystemRoleDef[]): Promise<void>;

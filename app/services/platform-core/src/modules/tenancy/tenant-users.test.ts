@@ -12,7 +12,7 @@ const admin: ErpContext = {
 };
 const ada = { email: 'a@a.test', firstName: 'A', lastName: 'L', password: 'temporary1' };
 const tx = { run: async (_ctx: ErpContext, fn: (tx: never) => unknown) => fn(undefined as never) } as unknown as TenantTx;
-const access = { onTenantCreated: async () => {}, assignments: async () => [], permissionHolders: async () => [], roles: async () => [] };
+const access = { onTenantCreated: async () => {}, assignments: async () => [], permissionHolders: async () => [], roles: async () => [], disabled: async () => [] };
 const noCache = { bust: async () => {}, bustPermissions: async () => {} };
 const quiet = { error: () => {} };
 

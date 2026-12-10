@@ -96,6 +96,13 @@ export class DrizzleRoleRepository implements RoleRepository {
     return [...widest].map(([userId, scope]) => ({ userId, scope }));
   }
 
+  async disabled(tx: TxHandle, userIds: string[]): Promise<string[]> {
+    if (!userIds.length) return [];
+    const rows = await dbOf(tx).select({ id: tenantUser.id }).from(tenantUser)
+      .where(and(inArray(tenantUser.id, userIds), eq(tenantUser.status, 'disabled')));
+    return rows.map((r) => r.id);
+  }
+
   async recordDenial(tx: TxHandle, actorId: string, requestId: string, permission: string): Promise<void> {
     // No RETURNING: erp_app may only append here.
     await dbOf(tx).insert(securityEvent).values({ tenantId: currentTenant, kind: 'permission_denied', actorId, requestId, detail: { permission } });

@@ -13,5 +13,6 @@ export const accessApi = (catalog: CatalogApi, repo: RoleRepository): AccessApi 
   },
   assignments: (tx) => repo.assignments(tx),
   permissionHolders: (permission, tx) => repo.holders(tx, permission),
-  roles: async (tx) => (await repo.list(tx)).map(({ id, name }) => ({ id, name })),
+  roles: async (tx) => (await repo.list(tx)).map(({ id, name, permissions }) => ({ id, name, permissions })),
+  disabled: (userIds, tx) => repo.disabled(tx, userIds),
 });

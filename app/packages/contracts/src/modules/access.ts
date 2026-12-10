@@ -9,6 +9,9 @@ export interface AccessApi {
   assignments(tx: TxHandle): Promise<RoleAssignment[]>;
   /** Active users holding the permission through a role, each with their widest scope. */
   permissionHolders(permission: string, tx: TxHandle): Promise<{ userId: string; scope: Scope }[]>;
-  roles(tx: TxHandle): Promise<{ id: string; name: string }[]>;
+  /** Ordered by name, each with its permissions ordered by code. */
+  roles(tx: TxHandle): Promise<{ id: string; name: string; permissions: string[] }[]>;
+  /** Those of the given logins that are disabled in this tenant (the rule permissionHolders applies). */
+  disabled(userIds: string[], tx: TxHandle): Promise<string[]>;
 }
 export const ACCESS_API = Symbol('ACCESS_API');
