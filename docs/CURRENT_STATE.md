@@ -682,6 +682,22 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   undone (requests cancelled, Engineering back to Inherit, Acme User re-enabled with its role); the unassigned
   "Browser check 2 levels" workflow stays, as there is no delete. A platform-core started before the last fixes
   serves stale code (no role permissions in the directory): restart it after pulling.
-- **Follow-ups:** conditions on lines; mission order and authorization to leave as further document types; notifications;
+- **Follow-ups:** conditions on lines; authorization to leave as a further document type; notifications;
   an approver index (the inbox and the leave list resolve every in-flight request per call); deciding from the inbox itself;
   renaming or deleting a workflow; history shows the actor's login id, not a name; a portal unit test runner.
+
+### Mission orders — first small form (2026-12-10)
+
+- **What:** feature `hr.mission`, document type `hr.mission` on the workflow engine, table `hr.mission_order`
+  (`migrations/hr/0006_mission.sql`): employee, destination, purpose, from/to dates, status. Routes `GET/POST /hr/missions`,
+  `POST /hr/missions/:id/resubmit`, `POST /hr/missions/:id/cancel` (withdraw, while the workflow allows). Permissions
+  `hr.mission.read/write/approve` (HR Manager all three, HR Employee read+write); menu "Mission orders" (`/hr/missions`).
+  Same access rules as leave (scope, direct manager reads, approvers read); overlapping pending/approved missions of one
+  employee are refused (409). An approved mission cannot be cancelled yet.
+- **Deliberately small:** the fields are a first draft to discuss with the owner (no transport, costs, advance, printing,
+  or link to attendance yet).
+- **Deploy:** `npm run migrate` (hr/0006), `catalog:sync` of the HR manifest, then add `hr.mission` to a pack version.
+  On dev, acme was moved to Dev HR v11 (v10's features + `hr.mission`).
+- **Checked:** `src/hr/mission.e2e.test.ts` (guards, approve, correction + resubmit, withdraw, overlap, other tenant);
+  in the browser as acme-admin: the menu item, the form, filing for zied (landed on the auto-created "Default · Mission
+  order" workflow, history shown), withdraw. The test mission is cancelled.

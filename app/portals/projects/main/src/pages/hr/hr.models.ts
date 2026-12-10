@@ -29,6 +29,12 @@ export interface LeaveRequest {
     days: number; reason: string | null; status: LeaveStatus; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
     createdAt: string; canCancel: boolean; workflow: WorkflowStatus | null;
 }
+export type MissionStatus = LeaveStatus;
+export interface MissionOrder {
+    id: string; employeeId: string; employeeName: string; destination: string; purpose: string; startDate: string; endDate: string;
+    status: MissionStatus; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string;
+    canCancel: boolean; workflow: WorkflowStatus | null;
+}
 export interface LeaveBalance { leaveTypeId: string; leaveTypeName: string; year: number; allowance: number; taken: number; pending: number; remaining: number }
 export interface DepartmentRow extends Department { path: string; employees: number }
 

@@ -1,0 +1,39 @@
+<p-dialog [(visible)]="visible" [style]="{ width: '520px' }" [breakpoints]="{ '640px': '95vw' }" [header]="editing ? 'Edit and resubmit' : 'New mission order'" [modal]="true">
+    <ng-template #content>
+        <div class="grid grid-cols-12 gap-4">
+            @if (!editing && others().length) {
+                <div class="col-span-12">
+                    <label for="mo-emp" class="block font-bold mb-2">Employee</label>
+                    <p-select [(ngModel)]="form.employeeId" inputId="mo-emp" [options]="others()" optionLabel="name" optionValue="id"
+                        [filter]="true" filterBy="name" placeholder="Select an employee" appendTo="body" fluid />
+                    @if (submitted && !form.employeeId) { <small class="text-red-500">Required.</small> }
+                </div>
+            }
+            <div class="col-span-12">
+                <label for="mo-dest" class="block font-bold mb-2">Destination</label>
+                <input pInputText id="mo-dest" [(ngModel)]="form.destination" maxlength="500" placeholder="e.g. Sfax plant" fluid />
+                @if (submitted && !form.destination.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-6">
+                <label for="mo-start" class="block font-bold mb-2">From</label>
+                <input type="date" pInputText id="mo-start" [(ngModel)]="form.startDate" fluid />
+                @if (submitted && !form.startDate) { <small class="text-red-500">Required.</small> }
+            </div>
+            <div class="col-span-6">
+                <label for="mo-end" class="block font-bold mb-2">To</label>
+                <input type="date" pInputText id="mo-end" [(ngModel)]="form.endDate" [min]="form.startDate" fluid />
+                @if (submitted && !form.endDate) { <small class="text-red-500">Required.</small> }
+                @if (form.endDate && form.startDate && form.endDate < form.startDate) { <small class="text-red-500">Ends before it starts.</small> }
+            </div>
+            <div class="col-span-12">
+                <label for="mo-purpose" class="block font-bold mb-2">Purpose</label>
+                <textarea pTextarea id="mo-purpose" [(ngModel)]="form.purpose" rows="3" fluid maxlength="500"></textarea>
+                @if (submitted && !form.purpose.trim()) { <small class="text-red-500">Required.</small> }
+            </div>
+        </div>
+    </ng-template>
+    <ng-template #footer>
+        <p-button label="Cancel" icon="pi pi-times" text (onClick)="visible.set(false)" />
+        <p-button [label]="editing ? 'Resubmit' : 'Send for approval'" icon="pi pi-send" [disabled]="busy()" (onClick)="submit()" />
+    </ng-template>
+</p-dialog>
