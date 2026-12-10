@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { TimelineModule } from 'primeng/timeline';
-import { WorkflowChoice, WorkflowHistoryEntry } from '../workflow.models';
+import { WorkflowHistoryEntry } from '../workflow.models';
 
 const ACTIONS: Record<string, string> = {
     submit: 'Submitted', resubmit: 'Resubmitted', withdraw: 'Withdrawn',
     admin_return: 'Returned by admin', admin_move: 'Moved by admin', admin_cancel: 'Cancelled by admin'
 };
 
-/** Who did what to a request, oldest first. Actors are logins, shown as they come. */
+/** Who did what to a request, oldest first. Names come from the request's pinned version; actors are logins, shown as they come. */
 @Component({
     selector: 'app-workflow-history',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,7 +16,7 @@ const ACTIONS: Record<string, string> = {
     template: `
         <p-timeline [value]="entries()" styleClass="py-2">
             <ng-template #content let-e>
-                <div class="font-bold">{{ e.label }}</div>
+                <div class="font-bold">{{ e.label }}@if (e.levelName) { <span class="font-normal text-muted-color"> · {{ e.levelName }}</span> }</div>
                 <div class="text-muted-color text-sm">{{ e.actor ?? 'system' }} · {{ e.at | date: 'medium' }}</div>
                 @if (e.comment) { <div class="text-sm">{{ e.comment }}</div> }
             </ng-template>
@@ -25,13 +25,8 @@ const ACTIONS: Record<string, string> = {
 })
 export class WorkflowHistory {
     history = input.required<WorkflowHistoryEntry[]>();
-    /** Names for the current level's states; older entries fall back to the state key. */
-    choices = input<WorkflowChoice[]>([]);
 
-    entries = computed(() => {
-        const names = new Map(this.choices().map((c) => [c.key, c.name]));
-        return this.history().map((h) => ({
-            ...h, label: h.action === 'choose' ? (h.state && (names.get(h.state) ?? h.state)) || 'Decided' : (ACTIONS[h.action] ?? h.action)
-        }));
-    });
+    entries = computed(() =>
+        this.history().map((h) => ({ ...h, label: h.action === 'choose' ? h.stateName ?? h.state ?? 'Decided' : (ACTIONS[h.action] ?? h.action) }))
+    );
 }

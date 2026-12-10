@@ -18,7 +18,9 @@ export interface WorkflowSettings {
 export interface Graph { levels: WorkflowLevel[]; settings: WorkflowSettings }
 
 export interface WorkflowChoice { key: string; name: string; comment: 'required' | 'optional' }
-export interface WorkflowHistoryEntry { at: string; action: string; level: string | null; state: string | null; actor: string | null; comment: string | null }
+export interface WorkflowHistoryEntry {
+    at: string; action: string; level: string | null; levelName: string | null; state: string | null; stateName: string | null; actor: string | null; comment: string | null;
+}
 export interface WorkflowStatus {
     requestId: string;
     status: 'in_progress' | 'returned' | 'approved' | 'refused' | 'withdrawn';

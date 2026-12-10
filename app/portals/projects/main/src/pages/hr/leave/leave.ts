@@ -85,6 +85,11 @@ export class Leave implements OnInit {
             await this.load();
         } catch (e) {
             this.toast.add({ severity: 'error', summary: 'Not sent', detail: apiMessage(e), life: 6000 });
+            // 409 on resubmit: the request moved since this list loaded (withdrawn, recovered…); show the fresh state.
+            if (f.id && e instanceof HttpErrorResponse && e.status === 409) {
+                this.requestDialog().visible.set(false);
+                await this.load();
+            }
         } finally {
             this.busy.set(false);
         }

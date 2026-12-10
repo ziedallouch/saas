@@ -68,7 +68,7 @@
         </tr>
     </ng-template>
     <ng-template #expandedrow let-r>
-        <tr><td colspan="9"><app-workflow-history [history]="r.workflow.history" [choices]="r.workflow.choices" /></td></tr>
+        <tr><td colspan="9"><app-workflow-history [history]="r.workflow.history" /></td></tr>
     </ng-template>
     <ng-template #emptymessage>
         <tr><td colspan="9">No leave requests here.</td></tr>
