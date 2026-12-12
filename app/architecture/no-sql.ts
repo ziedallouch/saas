@@ -22,6 +22,7 @@ export const ALLOW = [
   'services/platform-core/src/modules/hr/infrastructure/department-chain.ts', // the recursive department walk is a sql template
   'scripts/hard-delete-tenant.ts', // an operator script as erp_migrator, outside the app: deletes across every tenant table
   'scripts/sync-manifests.ts', // the deploy step as erp_migrator: only BEGIN/COMMIT/ROLLBACK and set_config around the Drizzle sync
+  'scripts/{provision-tenant-dbs.ts,lib/provision-db.ts}', // the provisioning command as erp_migrator: creates and fills a tenant's database, outside the app
 ];
 
 /** Code that still has raw SQL today. Each module task deletes its entries; this ends empty. */
