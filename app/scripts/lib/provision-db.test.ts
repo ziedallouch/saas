@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { connect, urls } from '../../packages/testing/src/index';
 import { databaseUrl, dbNameFor } from '../../packages/nest-platform/src/tenant-location';
-import { provisionTenantDb } from './provision-db';
+import { CATALOG_TABLES, provisionTenantDb } from './provision-db';
 
 let id: string;
 let db: string;
@@ -29,6 +29,19 @@ const inTenantDb = async (q: string) => {
   } finally { await c.end(); }
 };
 
+// Row count of every catalog table, plus how many pack versions are published.
+const catalogCounts = async (c: Awaited<ReturnType<typeof connect>>) => {
+  const out: Record<string, number> = {};
+  for (const t of [...CATALOG_TABLES, 'platform.pack_version WHERE published_at IS NOT NULL']) {
+    out[t] = Number((await c.query(`SELECT count(*) AS n FROM ${t}`)).rows[0].n);
+  }
+  return out;
+};
+const targetCatalogCounts = async () => {
+  const c = await connect(databaseUrl(urls.migrator, db));
+  try { return await catalogCounts(c); } finally { await c.end(); }
+};
+
 beforeEach(async () => {
   id = randomUUID();
   db = dbNameFor(id);
@@ -51,6 +64,7 @@ describe('provisionTenantDb', () => {
     expect(await inTenantDb('SELECT count(*) AS n FROM platform.tenant')).toBe(1);
     const templates = Number((await shared.query('SELECT count(*) AS n FROM platform.system_role')).rows[0].n);
     expect(await inTenantDb('SELECT count(*) AS n FROM platform.role WHERE is_system')).toBe(templates);
+    expect(await targetCatalogCounts()).toEqual(await catalogCounts(shared));
     // erp_app can connect, and with no tenant context sees no tenant row (FORCE RLS).
     const app = await connect(databaseUrl(urls.app, db));
     expect(Number((await app.query('SELECT count(*) AS n FROM platform.tenant')).rows[0].n)).toBe(0);
@@ -63,6 +77,7 @@ describe('provisionTenantDb', () => {
     const before = await count();
     await provisionTenantDb(urls.migrator, id);
     expect(await count()).toEqual(before);
+    expect(await targetCatalogCounts()).toEqual(await catalogCounts(shared));
     expect(await status()).toBe('active');
   });
 
