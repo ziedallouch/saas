@@ -19,6 +19,8 @@ services:
   pgadmin:
     image: dpage/pgadmin4:8.14
     profiles: ["gui"]
+    # Comes back after Docker Desktop restarts; a plain `up` without --profile gui never starts it.
+    restart: unless-stopped
     environment:
       PGADMIN_CONFIG_SERVER_MODE: "False"
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
