@@ -405,9 +405,14 @@ gitignored, is the untouched reference — copy from it, never import it):
 
 ### Deferred by design — build only on a real trigger
 - **Dedicated-database tier.** Triggers: a contract requiring physical isolation, a client
-  causing noisy-neighbour problems, or an enterprise tier launch. Build against one real
-  client, not speculatively. Work needed: provisioning automation, per-DB migration
-  orchestration, migration script (reuses the export machinery from Phase 4).
+  causing noisy-neighbour problems, an enterprise tier launch, a client that wants its data
+  kept apart from other companies' (legacy clients), or a client with a lot of data. Build
+  against one real client, not speculatively. The platform admin chooses shared or dedicated
+  **when creating the tenant**; the dedicated database is a new one we create, not a client's
+  existing database. Work needed: provisioning automation, per-DB migration orchestration,
+  migration script for moving an existing shared tenant (reuses the export machinery from
+  Phase 4). A tenant with a lot of data needs its own Postgres server, not only its own
+  database on the shared server, which still shares its memory and disk (4 GB nodes).
 - **In-process entitlement cache** on top of Redis. Trigger: profiling shows the single
   Redis read is a bottleneck.
 - **Read-only entitlement state.** Decide in Phase 0 — model it as a third state or skip it.
