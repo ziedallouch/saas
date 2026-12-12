@@ -1,8 +1,8 @@
 # ERP SaaS — Cluster Build: Current State
 
-## Start here — next session (2026-12-06)
+## Start here — next session (2026-12-13)
 
-- **Branch:** everything is on `main`, pushed to `origin/main` (last commit `e25277e`). A git worktree under
+- **Branch:** everything is on `main`, pushed to `origin/main` (last commit `5f0dfb5`, 2026-12-13). A git worktree under
   `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the main checkout; the
   `hr-attendance-task-84247a` worktree and its branch were removed once merged.
 - **Next task:** attendance steps 1–3 (presence, planning, holidays + time report) are on `main` and checked in the browser (`catalog:sync` now also brings existing tenants' system roles up to the templates); `hr.planning` must be added to a pack (new pack version) before tenants see planning, holidays or the report. Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
@@ -14,11 +14,16 @@
   server can keep its port: free it with `Get-NetTCPConnection -LocalPort 3000 | Stop-Process`.
 - **Dev sign-ins:** the owner signs in themselves (passwords are not in the repo). Staff portal: `superadmin`.
   Main portal: `acme-admin`, and test users sami@acme.local (HR Employee, self) and lina@acme.local (HR Manager,
-  department). Both portals share one Keycloak session, so signing in to one switches the other's account too.
+  department), `acme-user` (HR Employee, self) and `noroles-test@example.test` (in `/tenants/acme`, no role at all: use it
+  to check what a user without rights sees; created 2026-12-13). Both portals share one Keycloak session, so signing in
+  to one switches the other's account too. Demo videos of the portals: `.claude/skills/demo-video/` (`tools/video/`).
 - **Dev DB (cleaned 2026-12-05/06):** 4 tenants — "Acme (dev)" (`9a88a8bf-f7ed-4621-924f-d9dc34faee10`), "Globex
   (dev)" and two "zied company" — all on the only pack, Dev HR v2 (hr.attendance, hr.employee, hr.leave, 0.00 TND).
   The catalog holds just the `hr` module. Running the test suite adds `m…`/`v…` test modules, packs and tenants
   to this same database again.
+- **Dev DB (2026-12-13):** every dedicated test tenant and every `erp_t_*` database was dropped, with their Keycloak test
+  users and groups. The demo-video run left "Démo vidéo partagée 12122016" (shared, active) and "Démo vidéo dédiée
+  12122016" (dedicated, still `provisioning`, no database yet: run `tenant:provision-dbs` or ignore it).
 
 **Updated:** 2026-10-18 (bootstrap applied; one change still pending, see §4)
 **Paused 2026-11-03:** the owner moved application work ahead of the cluster build
@@ -222,6 +227,11 @@ codebase is meaningless. Treat it as a build-breaking failure.
 ---
 
 ## 8. Things already learned the hard way
+
+**A browser tab in the background freezes PrimeNG's loading mask.** The Claude browser pane does not run animations in a
+tab that is not in front (`document.timeline.currentTime` stays 0), so a `p-table` mask stays in its 300 ms leave
+animation and the page looks stuck on a spinner, though data and error messages are already shown. Front the tab before
+judging a "loading forever" page. Seen 2026-12-13 on a 403 page; not an application bug.
 
 **Never `curl … | sh -s -` from automation.** `sh -s` reads the script from stdin, so
 stdin *is* the script; anything the script runs that touches stdin parks the shell on a
