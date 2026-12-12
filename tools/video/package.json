@@ -1,0 +1,12 @@
+{
+  "name": "erp-demo-video",
+  "private": true,
+  "description": "Records the guided tour of both portals — see .claude/skills/demo-video/SKILL.md",
+  "type": "module",
+  "scripts": {
+    "record": "node record.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}
