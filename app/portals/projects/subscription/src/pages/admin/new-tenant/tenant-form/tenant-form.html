@@ -1,5 +1,11 @@
 <div class="font-semibold text-xl mb-1">New tenant</div>
-<p class="text-muted-color m-0 mb-6">One step: the tenant, its subscription and its first admin.</p>
+<p class="text-muted-color m-0 mb-6">
+    @if (isolationMode() === 'shared') {
+        One step: the tenant, its subscription and its first admin.
+    } @else {
+        The tenant and its subscription now; its database and first admin follow.
+    }
+</p>
 
 @if (error()) {
     <p-message severity="error" styleClass="mb-4">{{ error() }}</p-message>
