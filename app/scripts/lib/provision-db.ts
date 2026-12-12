@@ -81,9 +81,17 @@ export async function provisionTenantDb(migratorUrl: string, tenantId: string): 
     log(step);
     // A trigger freezes published pack versions, so they go in unpublished, get their features,
     // and are published last. A version already published in the target is complete: skipped.
+    // One snapshot of the whole catalog: a catalog change landing between two table reads would break the FKs.
+    const snapshot = new Map<string, Record<string, unknown>[]>();
+    await shared.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    try {
+      for (const table of CATALOG_TABLES) {
+        snapshot.set(table, (await shared.query(`SELECT coalesce(json_agg(t), '[]'::json) AS rows FROM ${table} t`)).rows[0].rows);
+      }
+    } finally { await shared.query('COMMIT'); }
     let versions = '[]';
     for (const table of CATALOG_TABLES) {
-      let rows: Record<string, unknown>[] = (await shared.query(`SELECT coalesce(json_agg(t), '[]'::json) AS rows FROM ${table} t`)).rows[0].rows;
+      let rows = snapshot.get(table)!;
       if (table === 'platform.pack_version') {
         versions = JSON.stringify(rows);
         rows = rows.map((r) => ({ ...r, published_at: null }));

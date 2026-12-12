@@ -27,17 +27,20 @@ if (!process.env.DATABASE_URL || !files.length) {
 const shared = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await shared.connect();
 const opened: pg.Client[] = [shared];
+let at = 'shared database'; // where we are, so any failure names its database
 try {
   // The shared database, then every dedicated one that exists; each gets the same manifests.
   const targets: { name: string; db: pg.Client }[] = [{ name: 'shared database', db: shared }];
   const dedicated = await dedicatedDatabases(shared, process.env.DATABASE_URL);
   for (const d of dedicated) {
+    at = d.dbName;
     const c = new pg.Client({ connectionString: d.url });
     opened.push(c);
     await c.connect();
     targets.push({ name: d.dbName, db: c });
   }
   for (const { name, db } of targets) {
+    at = name;
     for (const file of files) {
       await db.query('BEGIN');
       try {
@@ -63,9 +66,10 @@ try {
     for (const t of tenants) {
       const name = t.isolationMode === 'dedicated' ? t.dbName! : 'shared database';
       const db = where.get(name);
-      if (!db) continue; // dedicated database not created yet (provisioning)
-      await db.query('BEGIN');
+      if (!db) continue; // dedicated database not created yet, or mid-provisioning
+      at = name;
       try {
+        await db.query('BEGIN');
         await db.query("SELECT set_config('app.tenant_id', $1, true)", [t.id]);
         await roles.seedSystemRoles(db as unknown as TxHandle, t.id, templates);
         await db.query('COMMIT');
@@ -78,6 +82,9 @@ try {
     }
     console.log(`system roles: ${seeded} tenants brought up to ${templates.length} templates`);
   }
+} catch (e) {
+  console.error(`${at}: ${e}`);
+  process.exitCode = 1;
 } finally {
   for (const c of opened) await c.end();
 }

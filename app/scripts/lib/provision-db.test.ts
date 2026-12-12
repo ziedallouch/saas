@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { connect, urls } from '../../packages/testing/src/index';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { connect, dropDatabase, lockDedicatedDbs, urls } from '../../packages/testing/src/index';
 import { databaseUrl, dbNameFor } from '../../packages/nest-platform/src/tenant-location';
 import { CATALOG_TABLES, provisionTenantDb } from './provision-db';
 
@@ -42,6 +42,10 @@ const targetCatalogCounts = async () => {
   try { return await catalogCounts(c); } finally { await c.end(); }
 };
 
+let unlockDbs: () => Promise<void>;
+beforeAll(async () => { unlockDbs = await lockDedicatedDbs(); }, 300_000); // waits for the other dedicated-database files
+afterAll(async () => { await unlockDbs(); });
+
 beforeEach(async () => {
   id = randomUUID();
   db = dbNameFor(id);
@@ -51,7 +55,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await shared.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
+  await dropDatabase(shared, db);
   await asCentral(() => shared.query('DELETE FROM platform.tenant WHERE id = $1', [id]));
   await shared.end();
 });

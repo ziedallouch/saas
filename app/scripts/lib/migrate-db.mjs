@@ -7,10 +7,10 @@ const root = new URL('../../migrations/', import.meta.url);
 // platform first: hr and workflow tables reference platform.tenant, which an empty database lacks.
 const allSchemas = () => readdirSync(root).sort((a, b) => (b === 'platform') - (a === 'platform') || a.localeCompare(b));
 
-/** Dedicated databases that exist, as { id, dbName, url } with url = baseUrl pointing at that database. */
+/** Dedicated databases that exist and are not mid-provisioning (provisioning migrates and fills its own), as { id, dbName, url } with url = baseUrl pointing at that database. */
 export async function dedicatedDatabases(client, baseUrl) {
   const { rows } = await client.query(
-    "SELECT d.id, d.db_name FROM platform.tenant_directory d JOIN pg_database p ON p.datname = d.db_name WHERE d.isolation_mode = 'dedicated' ORDER BY d.db_name");
+    "SELECT d.id, d.db_name FROM platform.tenant_directory d JOIN pg_database p ON p.datname = d.db_name WHERE d.isolation_mode = 'dedicated' AND d.status <> 'provisioning' ORDER BY d.db_name");
   return rows.map((r) => {
     const u = new URL(baseUrl);
     u.pathname = '/' + r.db_name; // same as databaseUrl() in nest-platform; that one is TypeScript, this runs under plain node

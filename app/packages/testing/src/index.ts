@@ -41,3 +41,18 @@ export async function asTenant<T>(c: Client, tenantId: string | null, fn: () => 
     throw e;
   }
 }
+
+/** migrate and catalog:sync visit every dedicated database, so test files that create or drop one hold this lock (session advisory lock) for the whole file. */
+export async function lockDedicatedDbs(): Promise<() => Promise<void>> {
+  const c = await connect(urls.migrator);
+  await c.query('SELECT pg_advisory_lock(727001)');
+  return async () => { await c.end(); };
+}
+
+/** DROP ... WITH (FORCE) cannot terminate an erp_app backend that is still exiting after pool.end(), so retry briefly. */
+export async function dropDatabase(c: Client, name: string): Promise<void> {
+  for (let i = 0; ; i++) {
+    try { return void (await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)); }
+    catch (e) { if (i >= 30 || (e as { code?: string }).code !== '42501') throw e; await new Promise((r) => setTimeout(r, 100)); }
+  }
+}

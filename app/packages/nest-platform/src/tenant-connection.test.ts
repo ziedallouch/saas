@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ErpContext } from '@erp/contracts';
-import { asTenant, connect, urls } from '@erp/testing';
+import { asTenant, connect, dropDatabase, lockDedicatedDbs, urls } from '@erp/testing';
 import { Pool, type Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -31,7 +31,9 @@ function ctx(tenantId: string, isolationMode: 'shared' | 'dedicated' = 'shared')
   };
 }
 
+let unlockDbs: () => Promise<void>;
 beforeAll(async () => {
+  unlockDbs = await lockDedicatedDbs(); // waits for the other dedicated-database files (hook timeout below)
   migrator = await connect(urls.migrator);
   for (const t of [A, B]) {
     await asTenant(migrator, t, () => migrator.query('INSERT INTO platform.tenant (id, name) VALUES ($1, $2)', [t, t]));
@@ -51,7 +53,7 @@ beforeAll(async () => {
       await asTenant(m, t, () => m.query('INSERT INTO hr.department (tenant_id, name) VALUES ($1, $2)', [t, t === D ? 'D dept' : 'X dept']));
     }
   } finally { await m.end(); }
-});
+}, 300_000);
 
 afterAll(async () => {
   for (const t of [A, B]) {
@@ -59,9 +61,10 @@ afterAll(async () => {
   }
   await asTenant(migrator, D, () => migrator.query('DELETE FROM platform.tenant WHERE id = $1', [D]));
   await dedicatedPool.end();
-  await migrator.query(`DROP DATABASE IF EXISTS ${dedicatedDb} WITH (FORCE)`);
+  await dropDatabase(migrator, dedicatedDb);
   await migrator?.end();
   await pool.end();
+  await unlockDbs?.();
 });
 
 const tenantIds = (db: { query: Pool['query'] }) =>

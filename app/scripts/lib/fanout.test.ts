@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { connect, urls } from '../../packages/testing/src/index';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { connect, dropDatabase, lockDedicatedDbs, urls } from '../../packages/testing/src/index';
 import { databaseUrl, dbNameFor } from '../../packages/nest-platform/src/tenant-location';
 import { provisionTenantDb } from './provision-db';
 
@@ -23,6 +23,10 @@ const inTenant = async (url: string, q: string) => {
   } finally { await c.end(); }
 };
 
+let unlockDbs: () => Promise<void>;
+beforeAll(async () => { unlockDbs = await lockDedicatedDbs(); }, 300_000); // waits for the other dedicated-database files
+afterAll(async () => { await unlockDbs(); });
+
 beforeEach(async () => {
   id = randomUUID();
   db = dbNameFor(id);
@@ -35,7 +39,7 @@ beforeEach(async () => {
 }, 60_000);
 
 afterEach(async () => {
-  await shared.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
+  await dropDatabase(shared, db);
   await shared.query('BEGIN');
   await shared.query("SELECT set_config('app.tenant_id', $1, true)", [id]);
   await shared.query('DELETE FROM platform.tenant WHERE id = $1', [id]);
@@ -79,5 +83,23 @@ describe('fan-out over dedicated databases', () => {
     await run('npx', ['vite-node', 'scripts/sync-manifests.ts', 'services/platform-core/src/modules/hr/manifest.json'], { env, shell: true });
     expect(await inTenant(dedicated, roles)).toBe(before);
     expect(await inTenant(urls.migrator, roles)).toBe(0);
+  }, 120_000);
+
+  it('migrate skips a tenant that is still provisioning', async () => {
+    const t = await connect(databaseUrl(urls.migrator, db));
+    await t.query("DELETE FROM hr.schema_migrations WHERE version = '0007_mission_transport_costs.sql'"); // replaying it would fail
+    await t.end();
+    await shared.query('BEGIN');
+    await shared.query("SELECT set_config('app.tenant_id', $1, true)", [id]);
+    await shared.query("UPDATE platform.tenant SET status = 'provisioning' WHERE id = $1", [id]);
+    await shared.query('COMMIT');
+    await run('node', ['scripts/migrate.mjs'], { env }); // exit 0: the database was not touched
+  }, 60_000);
+
+  it('a dedicated database that cannot be connected to is named by migrate and by sync', async () => {
+    await shared.query(`ALTER DATABASE ${db} ALLOW_CONNECTIONS false`);
+    await expect(run('node', ['scripts/migrate.mjs'], { env })).rejects.toMatchObject({ stderr: expect.stringContaining(db) });
+    await expect(run('npx', ['vite-node', 'scripts/sync-manifests.ts', 'services/platform-core/src/modules/hr/manifest.json'], { env, shell: true }))
+      .rejects.toMatchObject({ stderr: expect.stringContaining(db) });
   }, 120_000);
 });
