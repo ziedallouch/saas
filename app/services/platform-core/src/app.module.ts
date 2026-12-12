@@ -1,6 +1,6 @@
 import { Global, Inject, MiddlewareConsumer, Module, NestModule, OnApplicationShutdown } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
-import { erpContextMiddleware, TenantConnectionProvider } from '@erp/nest-platform';
+import { databaseUrl, erpContextMiddleware, TenantConnectionProvider, type TenantLocation } from '@erp/nest-platform';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
 import { AccessModule } from './modules/access/access.module';
@@ -21,6 +21,26 @@ function env(name: string): string {
   return v;
 }
 
+// One erp_app pool per dedicated tenant database, opened on first use and ended at shutdown.
+class DedicatedPools {
+  private readonly pools = new Map<string, Pool>();
+
+  poolFor = (loc: TenantLocation): Pool => {
+    // 'main' is the only server: its base URL is ERP_DATABASE_URL. Fail closed on any other.
+    if (loc.server !== 'main' || !loc.dbName) throw new Error(`unknown database location ${loc.server}/${loc.dbName}`);
+    let pool = this.pools.get(loc.dbName);
+    if (!pool) {
+      pool = new Pool({ connectionString: databaseUrl(env('ERP_DATABASE_URL'), loc.dbName), max: 5, idleTimeoutMillis: 60_000 });
+      this.pools.set(loc.dbName, pool);
+    }
+    return pool;
+  };
+
+  end() {
+    return Promise.all([...this.pools.values()].map((p) => p.end()));
+  }
+}
+
 // The erp_app pool and the tenant transaction built on it, visible to every module (global
 // catalog and pack tables read from the pool; tenant data goes through TENANT_TX).
 @Global()
@@ -28,10 +48,11 @@ function env(name: string): string {
   providers: [
     // ERP_DATABASE_URL must connect as erp_app — never as erp_migrator, the table owner.
     { provide: Pool, useFactory: () => new Pool({ connectionString: env('ERP_DATABASE_URL') }) },
-    { provide: TenantConnectionProvider, useFactory: (p: Pool) => new TenantConnectionProvider(p), inject: [Pool] },
+    DedicatedPools,
+    { provide: TenantConnectionProvider, useFactory: (p: Pool, d: DedicatedPools) => new TenantConnectionProvider(p, d.poolFor), inject: [Pool, DedicatedPools] },
     { provide: TENANT_TX, useClass: TenantTxAdapter },
   ],
-  exports: [Pool, TenantConnectionProvider, TENANT_TX],
+  exports: [Pool, DedicatedPools, TenantConnectionProvider, TENANT_TX],
 })
 class DatabaseModule {}
 
@@ -55,11 +76,15 @@ class CacheModule {}
   ],
 })
 export class AppModule implements NestModule, OnApplicationShutdown {
-  constructor(@Inject(Pool) private readonly pool: Pool, @Inject(Redis) private readonly redis: Redis) {}
+  constructor(
+    @Inject(Pool) private readonly pool: Pool,
+    @Inject(DedicatedPools) private readonly dedicated: DedicatedPools,
+    @Inject(Redis) private readonly redis: Redis,
+  ) {}
 
   onApplicationShutdown() {
     this.redis.disconnect();
-    return this.pool.end();
+    return Promise.all([this.pool.end(), this.dedicated.end()]);
   }
 
   configure(consumer: MiddlewareConsumer) {

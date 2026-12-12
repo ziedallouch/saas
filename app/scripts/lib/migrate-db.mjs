@@ -4,7 +4,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const root = new URL('../../migrations/', import.meta.url);
 
-export async function migrateDatabase(client, schemas = readdirSync(root)) {
+// platform first: hr and workflow tables reference platform.tenant, which an empty database lacks.
+const allSchemas = () => readdirSync(root).sort((a, b) => (b === 'platform') - (a === 'platform') || a.localeCompare(b));
+
+export async function migrateDatabase(client, schemas = allSchemas()) {
   const { rows } = await client.query('SELECT current_user AS u, current_database() AS db');
   if (rows[0].u !== 'erp_migrator') throw new Error(`must run as erp_migrator, not ${rows[0].u}`);
   const db = rows[0].db;

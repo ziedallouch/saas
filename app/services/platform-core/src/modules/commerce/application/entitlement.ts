@@ -13,7 +13,7 @@ export const ENTITLEMENT = Symbol('ENTITLEMENT');
  */
 export const entitlement = (tenantTx: TenantTx, repo: SubscriptionRepository, tenancy: TenancyApi, catalog: CatalogApi): ResolveEntitlement =>
   async (ctx) => {
-    const { tenant, sub } = await tenantTx.run(ctx, async (tx) => ({ tenant: await tenancy.state(tx), sub: await repo.entitled(tx) }));
+    const { tenant, sub } = await tenantTx.runCentral(ctx, async (tx) => ({ tenant: await tenancy.state(tx), sub: await repo.entitled(tx) }));
     if (!tenant) throw apiError(404, 'NOT_FOUND', 'tenant not found');
     // After the transaction: the catalog reads from the same pool (never two connections at once).
     const ids = sub?.featureIds ?? [];

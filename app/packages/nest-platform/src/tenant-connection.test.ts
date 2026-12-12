@@ -3,7 +3,12 @@ import type { ErpContext } from '@erp/contracts';
 import { asTenant, connect, urls } from '@erp/testing';
 import { Pool, type Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+// @ts-expect-error plain .mjs without types
+import { migrateDatabase } from '../../../scripts/lib/migrate-db.mjs';
 import { assertNoOpenTenantTx, TenantConnectionProvider, TenantContextError } from './tenant-connection';
+import { databaseUrl, dbNameFor } from './tenant-location';
 
 // One connection, so every run() reuses the same physical session, as under PgBouncer.
 const pool = new Pool({ connectionString: urls.app, max: 1 });
@@ -11,6 +16,12 @@ const provider = new TenantConnectionProvider(pool);
 let migrator: Client;
 const A = randomUUID();
 const B = randomUUID();
+// D is dedicated: its data lives in its own database, built here as the provisioning command would.
+const D = randomUUID();
+const X = randomUUID();
+const dedicatedDb = dbNameFor(D);
+const dedicatedPool = new Pool({ connectionString: databaseUrl(urls.app, dedicatedDb), max: 1 });
+const routed = new TenantConnectionProvider(pool, () => dedicatedPool);
 
 function ctx(tenantId: string, isolationMode: 'shared' | 'dedicated' = 'shared'): ErpContext {
   return {
@@ -25,12 +36,30 @@ beforeAll(async () => {
   for (const t of [A, B]) {
     await asTenant(migrator, t, () => migrator.query('INSERT INTO platform.tenant (id, name) VALUES ($1, $2)', [t, t]));
   }
+  const insertDedicated = (c: Client, t: string) => asTenant(c, t, () => c.query(
+    "INSERT INTO platform.tenant (id, name, isolation_mode, db_server, db_name) VALUES ($1, $3, 'dedicated', 'main', $2)", [t, dbNameFor(t), t]));
+  await insertDedicated(migrator, D);
+  await migrator.query(`CREATE DATABASE ${dedicatedDb}`);
+  const m = await connect(databaseUrl(urls.migrator, dedicatedDb));
+  try {
+    // The schemas and grants of dev/initdb/01-roles.sql; the roles themselves are cluster-wide.
+    const initdb = readFileSync(join(__dirname, '../../../dev/initdb/01-roles.sql'), 'utf8');
+    await m.query(initdb.split('\\connect erp')[1].split('\n').filter((l) => !l.startsWith('CREATE ROLE')).join('\n'));
+    await migrateDatabase(m);
+    for (const t of [D, X]) {
+      await insertDedicated(m, t);
+      await asTenant(m, t, () => m.query('INSERT INTO hr.department (tenant_id, name) VALUES ($1, $2)', [t, t === D ? 'D dept' : 'X dept']));
+    }
+  } finally { await m.end(); }
 });
 
 afterAll(async () => {
   for (const t of [A, B]) {
     await asTenant(migrator, t, () => migrator.query('DELETE FROM platform.tenant WHERE id = $1', [t]));
   }
+  await asTenant(migrator, D, () => migrator.query('DELETE FROM platform.tenant WHERE id = $1', [D]));
+  await dedicatedPool.end();
+  await migrator.query(`DROP DATABASE IF EXISTS ${dedicatedDb} WITH (FORCE)`);
   await migrator?.end();
   await pool.end();
 });
@@ -144,7 +173,62 @@ describe('TenantConnectionProvider', () => {
     });
   });
 
-  it('refuses the dedicated branch until it is built', async () => {
-    await expect(provider.run(ctx(A, 'dedicated'), tenantIds)).rejects.toThrow(TenantContextError);
+  it('routes by the tenant record, not the envelope', async () => {
+    expect(await provider.run(ctx(A, 'dedicated'), tenantIds)).toEqual([A]);
+  });
+
+  it('refuses an unknown tenant', async () => {
+    await expect(provider.run(ctx(randomUUID()), tenantIds)).rejects.toThrow(TenantContextError);
+  });
+
+  it('refuses a dedicated tenant when no dedicated pools are configured', async () => {
+    await expect(provider.run(ctx(D), tenantIds)).rejects.toThrow('dedicated databases are not configured');
+  });
+});
+
+describe('dedicated tenants', () => {
+  const currentDb = (db: { query: Pool['query'] }) => db.query('SELECT current_database() AS d').then((r) => r.rows[0].d);
+
+  it('routes a dedicated tenant to its own database', async () => {
+    expect(await routed.run(ctx(D), currentDb)).toBe(dedicatedDb);
+  });
+
+  it('routes by the tenant record, not the envelope', async () => {
+    expect(await routed.run(ctx(D, 'shared'), currentDb)).toBe(dedicatedDb);
+  });
+
+  it('runCentral stays on the shared database', async () => {
+    expect(await routed.runCentral(ctx(D), currentDb)).toBe('erp');
+  });
+
+  it('keeps shared tenants on the shared database', async () => {
+    expect(await routed.run(ctx(A), currentDb)).toBe('erp');
+  });
+
+  it('RLS is forced in the dedicated database', async () => {
+    const names = await routed.run(ctx(D), (db) => db.query('SELECT name FROM hr.department'));
+    expect(names.rows).toEqual([{ name: 'D dept' }]);
+  });
+
+  it('logs admin access centrally for a dedicated target, even when the work fails', async () => {
+    const count = async () =>
+      Number((await migrator.query('SELECT count(*) FROM platform.admin_access_log WHERE target_tenant_id = $1', [D])).rows[0].count);
+    const before = await count();
+    const admin: ErpContext = { ...ctx(A), tenant: undefined, requestId: randomUUID(), platform: { roles: ['support'], actingOnTenantId: D } };
+    let reached = '';
+    await expect(routed.run(admin, async (db) => {
+      reached = await currentDb(db);
+      throw new Error('boom');
+    })).rejects.toThrow('boom');
+    expect(reached).toBe(dedicatedDb);
+    expect(await count()).toBe(before + 1);
+  });
+
+  it('nested checkout throws across pools', async () => {
+    await expect(routed.runCentral(ctx(D), () => routed.run(ctx(D), currentDb))).rejects.toThrow('nested database checkout');
+  });
+
+  it('unknown tenant is refused', async () => {
+    await expect(routed.run(ctx(randomUUID()), currentDb)).rejects.toThrow(TenantContextError);
   });
 });

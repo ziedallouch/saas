@@ -13,6 +13,10 @@ export class TenantTxAdapter implements TenantTx {
     return this.db.run(ctx, (c) => fn(c as unknown as TxHandle), opts);
   }
 
+  runCentral<T>(ctx: ErpContext, fn: (tx: TxHandle) => Promise<T>): Promise<T> {
+    return this.db.runCentral(ctx, (c) => fn(c as unknown as TxHandle));
+  }
+
   runForNewTenant<T>(ctx: ErpContext, tenantId: string, fn: (tx: TxHandle) => Promise<T>): Promise<T> {
     return this.db.runForNewTenant(ctx, tenantId, (c) => fn(c as unknown as TxHandle));
   }
