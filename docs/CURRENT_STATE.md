@@ -718,7 +718,7 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   naming the database on failure.
 - **Deploy order:** `migrate` -> `catalog:sync` -> `tenant:provision-dbs`. The provisioning command needs a DIRECT
   connection to Postgres, not the transaction-mode pooler: it takes a session advisory lock.
-- **Cluster config (in git, not yet synced):** `gitops/data/erp-postgres.yaml` adds a `managed.roles` entry for `erp_migrator`
+- **Cluster config (pushed to main; ArgoCD sync not checked, VPN down):** `gitops/data/erp-postgres.yaml` adds a `managed.roles` entry for `erp_migrator`
   with `createdb: true` (same secret `erp-migrator-credentials`) and pooler `max_db_connections: "20"`. ArgoCD applies it after
   a push. NOT CHECKED: no dry-run or YAML parse (VPN down, no yaml tooling on this host). After sync, check
   `SELECT rolcreatedb, rolbypassrls, rolsuper FROM pg_roles WHERE rolname='erp_migrator'` gives `t f f`, and that the managed
@@ -728,6 +728,8 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   (`app/dev/initdb/01-roles.sql`).
 - **Behaviour to know:**
   - Hard delete of a dedicated tenant is refused ("not supported for dedicated tenants yet").
+  - A dedicated tenant takes no admin email at creation (`adminEmail` optional for dedicated, required for shared -> 400).
+    Its admin is added from the tenant page once it is Active (`POST /admin/tenants/:id/admin-user`, idempotent).
   - A tenant stuck in `provisioning` is resumed by re-running `tenant:provision-dbs` (idempotent).
   - The export of a dedicated tenant includes the FK-only copy of `platform.tenant` (status frozen at provisioning) and no
     subscription rows.

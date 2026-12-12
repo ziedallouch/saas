@@ -1,6 +1,6 @@
 # Dedicated-Database Tenants Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** When a super-admin creates a tenant they choose **Shared** or **Dedicated**. A
 dedicated tenant's data lives in its own new database, `erp_t_<uuid without dashes>`, on the
@@ -106,7 +106,7 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
   - `DirectoryEntry` (the type `DrizzleTenantDirectory.list()` returns) gains
     `isolationMode`, `dbServer`, `dbName`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - Lifecycle unit test:
     - `canTransition('provisioning', x)` is false for every x;
     - `canTransition(x, 'provisioning')` is false for every x.
@@ -117,11 +117,11 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
       the CHECK;
     - a tenant inserted with `isolation_mode='dedicated', db_server='main', db_name='erp_t_x'`
       appears in `tenant_directory` with the same three values.
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
   - Run: `npx vitest run src/tenant/tenant.e2e.test.ts src/modules/tenancy` (from
     `app/services/platform-core`).
   - Expected: FAIL. `provisioning` is not in the enum, and the columns are missing.
-- [ ] **Step 3: Write migration 0014**
+- [x] **Step 3: Write migration 0014**
   - Add `db_server` and `db_name` with
     `CHECK ((isolation_mode = 'shared') = (db_server IS NULL AND db_name IS NULL))`.
   - Add `UNIQUE (db_name)`.
@@ -129,16 +129,16 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
   - Add the three columns to `tenant_directory`.
   - Replace `platform.sync_tenant_directory()` so it copies them. Existing rows keep `shared`
     and NULLs.
-- [ ] **Step 4: Update the code and the dev role**
+- [x] **Step 4: Update the code and the dev role**
   - Add `provisioning: []` to `TRANSITIONS`.
   - Add the drizzle columns.
   - Add `CREATEDB` to `erp_migrator` in `01-roles.sql`, and run
     `docker exec <postgres container> psql -U postgres -c "ALTER ROLE erp_migrator CREATEDB"`
     once on the dev database.
   - Run `npm run migrate` (from `app/`).
-- [ ] **Step 5: Run the tests and see them pass, then run `npm test` (from `app/`)**
+- [x] **Step 5: Run the tests and see them pass, then run `npm test` (from `app/`)**
   - Expected: all green.
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
   - Message: `feat(tenancy): tenant database location columns and provisioning status`
 
 ### Task 2: Shared migration runner and database location helpers
@@ -163,7 +163,7 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
     replaced.
   - `interface TenantLocation { mode: 'shared' | 'dedicated'; server: string | null; dbName: string | null }`
 
-- [ ] **Step 1: Write the failing test** in `tenant-location.test.ts`:
+- [x] **Step 1: Write the failing test** in `tenant-location.test.ts`:
 
   ```ts
   expect(dbNameFor('8f0e2a1c-0000-4000-8000-000000000001')).toBe('erp_t_8f0e2a1c000040008000000000000001');
@@ -171,14 +171,14 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
     .toBe('postgres://erp_app:pw@127.0.0.1:55432/erp_t_ab?sslmode=disable');
   ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
   - Run: `npx vitest run packages/nest-platform/src/tenant-location.test.ts` (from `app/`).
   - Expected: FAIL, module not found.
-- [ ] **Step 3: Implement both helpers** (use `new URL`), and move the migration loop into
+- [x] **Step 3: Implement both helpers** (use `new URL`), and move the migration loop into
   `migrate-db.mjs`.
-- [ ] **Step 4: Run the test, then `npm run migrate`**
+- [x] **Step 4: Run the test, then `npm run migrate`**
   - Expected: PASS, and "nothing applied", with no error.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - Message: `refactor(migrate): reusable migration runner; tenant database name helpers`
 
 ### Task 3: Connection routing in `TenantConnectionProvider`
@@ -224,7 +224,7 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
   Replace the "is unknown or not shared" check. Shared tenants keep exactly today's single
   checkout plus the log.
 
-- [ ] **Step 1: Write the failing tests** in `tenant-connection.test.ts`
+- [x] **Step 1: Write the failing tests** in `tenant-connection.test.ts`
   - Setup:
     - in `beforeAll`, as migrator, `CREATE DATABASE` a test database and run
       `migrateDatabase` on it;
@@ -247,14 +247,14 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
     - `nested checkout throws across pools`: `runCentral(ctx(D), () => run(ctx(D), …))`
       rejects with "nested database checkout".
     - `unknown tenant is refused`: `run(ctx(randomUUID()))` rejects with `TenantContextError`.
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
   - Run: `npx vitest run packages/nest-platform/src/tenant-connection.test.ts`.
   - Expected: FAIL. The constructor arity is wrong, and the dedicated path throws.
-- [ ] **Step 3: Implement routing, `runCentral`, `locate` and the admin restructure**, then
+- [x] **Step 3: Implement routing, `runCentral`, `locate` and the admin restructure**, then
   update the adapter, the `TenantTx` interface and the `app.module.ts` factory.
-- [ ] **Step 4: Run this test file, then `npm test`**
+- [x] **Step 4: Run this test file, then `npm test`**
   - Expected: all green. Existing shared behaviour is unchanged.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - Message: `feat(platform): route dedicated tenants to their own database`
 
 ### Task 4: Provisioning command
@@ -299,7 +299,7 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
     next.
   - `--watch` repeats every 10 s until killed.
 
-- [ ] **Step 1: Write the failing tests** in `provision-db.test.ts`
+- [x] **Step 1: Write the failing tests** in `provision-db.test.ts`
   - Setup: insert a central tenant in `provisioning` with a dedicated location.
   - Tests:
     - `provisions a pending tenant`: after `provisionTenantDb`, the database exists, central
@@ -311,13 +311,13 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
       call it. It completes.
     - `leaves a non-provisioning tenant alone`: an `active` dedicated tenant is skipped.
   - Teardown: `DROP DATABASE … WITH (FORCE)` and delete the central rows.
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
   - Run: `npx vitest run scripts/lib/provision-db.test.ts` (from `app/`; add `scripts/**`
     to the vitest include if it is not covered).
   - Expected: FAIL, module not found.
-- [ ] **Step 3: Implement `provisionTenantDb` and the CLI**
-- [ ] **Step 4: Run the tests and see them pass**
-- [ ] **Step 5: Commit**
+- [x] **Step 3: Implement `provisionTenantDb` and the CLI**
+- [x] **Step 4: Run the tests and see them pass**
+- [x] **Step 5: Commit**
   - Message: `feat(tenancy): provisioning command for dedicated tenant databases`
 
 ### Task 5: `migrate` and `catalog:sync` reach every dedicated database
@@ -347,7 +347,7 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
    - on the shared database only for tenants with `isolationMode === 'shared'`;
    - for each dedicated tenant, in its own database.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `migrate applies to dedicated databases`: after provisioning a test tenant, delete one
     row from its `hr.schema_migrations`, then run `migrate.mjs` (spawn `node`). The row is
     back.
@@ -356,13 +356,13 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
     - the shared database has zero `platform.role` rows for the dedicated tenant (as
       migrator, `app.tenant_id` set to it);
     - the dedicated database has them.
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
   - Run: `npx vitest run scripts/lib`.
   - Expected: FAIL.
-- [ ] **Step 3: Implement both loops**
-- [ ] **Step 4: Run the tests and see them pass, then `npm run migrate` and `npm run catalog:sync -- <hr manifest>`**
+- [x] **Step 3: Implement both loops**
+- [x] **Step 4: Run the tests and see them pass, then `npm run migrate` and `npm run catalog:sync -- <hr manifest>`**
   - Expected: green, and the commands exit 0.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - Message: `feat(migrate): migrate and sync every dedicated tenant database`
 
 ### Task 6: Platform-core uses `runCentral`, and creation takes an isolation mode
@@ -405,7 +405,7 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
 - **Hard delete:** `hard-delete-tenant.ts` refuses a dedicated tenant with
   `not supported for dedicated tenants yet` and exits 1, before exporting.
 
-- [ ] **Step 1: Write the failing e2e tests**
+- [x] **Step 1: Write the failing e2e tests**
   - `POST /admin/tenants/provision {isolationMode:'dedicated', …}`:
     - answers 201 with tenant status `provisioning`, a subscription, and `admin` null;
     - a tenant-user request to `/hr/employees` for it answers 403 `TENANT_INACTIVE`;
@@ -419,12 +419,12 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
   - Shared provisioning without `isolationMode` behaves exactly as before (existing tests
     unchanged).
   - Teardown drops the database.
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
   - Run: `npx vitest run src/tenant` (from `app/services/platform-core`).
-- [ ] **Step 3: Implement the changes above**
-- [ ] **Step 4: Run the tests, then `npm test` (from `app/`)**
+- [x] **Step 3: Implement the changes above**
+- [x] **Step 4: Run the tests, then `npm test` (from `app/`)**
   - Expected: all green.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - Message: `feat(tenancy): create dedicated tenants; central rows via runCentral`
 
 ### Task 7: Subscription portal
@@ -452,13 +452,13 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
   "Database pending" (`STATUS_LABEL`).
 - Follow the `angular-structure` skill.
 
-- [ ] **Step 1: Implement the changes** and run `npx ng build subscription` (from
+- [x] **Step 1: Implement the changes** and run `npx ng build subscription` (from
   `app/portals`).
   - Expected: build succeeds.
-- [ ] **Step 2: Check in the browser.** Start the dev stack, open the subscription portal,
+- [x] **Step 2: Check in the browser.** Start the dev stack, open the subscription portal,
   create one dedicated tenant, see "Database pending", run `npm run tenant:provision-dbs`,
   refresh, see the tenant Active with the Dedicated tag, and create its admin user.
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
   - Message: `feat(portal): choose shared or dedicated database when creating a tenant`
 
 ### Task 8: Cluster config and docs
@@ -486,8 +486,8 @@ Angular + PrimeNG (subscription portal), CNPG Pooler (PgBouncer).
 - Nothing is applied to the cluster by hand. ArgoCD syncs the gitops change after a push,
   which the owner asks for.
 
-- [ ] **Step 1: Make the edits.** Run
+- [x] **Step 1: Make the edits.** Run
   `helm lint`/`kubectl --dry-run=client -f gitops/data/erp-postgres.yaml` where the
   toolchain is available (WSL). If the VPN is down, note it as not checked.
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
   - Message: `docs: dedicated-database tenants; erp_migrator createdb in gitops`
