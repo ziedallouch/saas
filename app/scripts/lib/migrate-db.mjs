@@ -1,0 +1,33 @@
+// Applies migrations/<schema>/*.sql in name order to the database `client` is connected to.
+// One history table per schema, so each owner migrates independently (Server_Architecture §6.3).
+import { readdirSync, readFileSync } from 'node:fs';
+
+const root = new URL('../../migrations/', import.meta.url);
+
+export async function migrateDatabase(client, schemas = readdirSync(root)) {
+  const { rows } = await client.query('SELECT current_user AS u, current_database() AS db');
+  if (rows[0].u !== 'erp_migrator') throw new Error(`must run as erp_migrator, not ${rows[0].u}`);
+  const db = rows[0].db;
+
+  for (const schema of schemas) {
+    const history = `"${schema}".schema_migrations`;
+    await client.query(`CREATE TABLE IF NOT EXISTS ${history} (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
+    // The schema's default privileges would otherwise let the app rewrite migration history.
+    await client.query(`REVOKE ALL ON ${history} FROM erp_app`);
+    const done = new Set((await client.query(`SELECT version FROM ${history}`)).rows.map((r) => r.version));
+    const dir = new URL(`${schema}/`, root);
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+      if (done.has(file)) continue;
+      await client.query('BEGIN');
+      try {
+        await client.query(readFileSync(new URL(file, dir), 'utf8'));
+        await client.query(`INSERT INTO ${history} (version) VALUES ($1)`, [file]);
+        await client.query('COMMIT');
+        console.log(`${schema}/${file} applied`);
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw new Error(`${db}: ${schema}/${file}: ${e.message}`);
+      }
+    }
+  }
+}
