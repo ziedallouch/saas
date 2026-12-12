@@ -13,7 +13,8 @@ const CreateTenantBody = z.object({ name: z.string().trim().min(1).max(200), iso
 const SetStatus = z.object({ status: TenantStatus }).strict();
 const Email = z.string().trim().toLowerCase().email().max(254);
 const AdminUser = z.object({ email: Email }).strict();
-const Provision = CreateTenantBody.extend({ packVersionId: z.string().uuid(), adminEmail: Email }).strict();
+// A dedicated tenant's admin is added once its database exists (POST .../admin-user), so it may omit the email.
+const Provision = CreateTenantBody.extend({ packVersionId: z.string().uuid(), adminEmail: Email.optional() }).strict();
 
 @Controller()
 export class TenantController {

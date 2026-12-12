@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { apiMessage } from '@/api/api-message';
 import { currentUser } from '@/auth/auth';
 import { AdminApi } from '../admin-api';
-import { PackOption, Provisioned as ProvisionResult, sellable } from '../admin.models';
+import { IsolationMode, PackOption, Provisioned as ProvisionResult, sellable } from '../admin.models';
 import { ProvisionSteps } from './provision-steps/provision-steps';
 import { Provisioned } from './provisioned/provisioned';
 import { NewTenantInput, TenantForm } from './tenant-form/tenant-form';
@@ -23,6 +23,7 @@ export class NewTenant {
     loadingPacks = signal(true);
     error = signal('');
     done = signal<ProvisionResult | null>(null);
+    mode = signal<IsolationMode>('shared');
 
     constructor() {
         this.api.packs().then(

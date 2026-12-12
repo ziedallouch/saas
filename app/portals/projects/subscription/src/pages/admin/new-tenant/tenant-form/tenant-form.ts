@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -7,7 +7,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { SelectModule } from 'primeng/select';
 import { IsolationMode, PackOption } from '../../admin.models';
 
-export interface NewTenantInput { name: string; packVersionId: string | null; adminEmail: string; isolationMode: IsolationMode }
+export interface NewTenantInput { name: string; packVersionId: string | null; adminEmail?: string; isolationMode: IsolationMode }
 
 // The signup form; the page provisions. It is rebuilt (so emptied) after each success.
 @Component({
@@ -26,10 +26,12 @@ export class TenantForm {
     name = '';
     packVersionId: string | null = null;
     adminEmail = '';
-    isolationMode: IsolationMode = 'shared';
+    isolationMode = model<IsolationMode>('shared');
     modes = [{ label: 'Shared', value: 'shared' }, { label: 'Dedicated', value: 'dedicated' }];
 
     submit() {
-        this.create.emit({ name: this.name.trim(), packVersionId: this.packVersionId, adminEmail: this.adminEmail.trim(), isolationMode: this.isolationMode });
+        // A dedicated tenant's admin is created from its page once its database exists.
+        const adminEmail = this.isolationMode() === 'shared' ? this.adminEmail.trim() : undefined;
+        this.create.emit({ name: this.name.trim(), packVersionId: this.packVersionId, adminEmail, isolationMode: this.isolationMode() });
     }
 }

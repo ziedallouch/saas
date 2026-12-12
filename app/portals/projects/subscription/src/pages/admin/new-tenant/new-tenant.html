@@ -4,7 +4,7 @@
     <app-provisioned [result]="d" (again)="done.set(null)" />
 } @else {
     <div class="grid grid-cols-12 gap-6">
-        <app-tenant-form class="col-span-12 lg:col-span-8 card mb-0" [versions]="versions()" [loadingPacks]="loadingPacks()" [busy]="busy()" [error]="error()" (create)="create($event)" />
-        <app-provision-steps class="col-span-12 lg:col-span-4 card mb-0" />
+        <app-tenant-form class="col-span-12 lg:col-span-8 card mb-0" [versions]="versions()" [loadingPacks]="loadingPacks()" [busy]="busy()" [error]="error()" [(isolationMode)]="mode" (create)="create($event)" />
+        <app-provision-steps class="col-span-12 lg:col-span-4 card mb-0" [mode]="mode()" />
     </div>
 }

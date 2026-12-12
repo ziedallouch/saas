@@ -34,7 +34,7 @@ export class AdminApi {
         return firstValueFrom(this.http.get<UnassignedFeature[]>(`${GATEWAY_URL}/admin/catalog/unassigned-features`));
     }
 
-    provisionTenant(body: { name: string; packVersionId: string | null; adminEmail: string; isolationMode: IsolationMode }) {
+    provisionTenant(body: { name: string; packVersionId: string | null; adminEmail?: string; isolationMode: IsolationMode }) {
         return firstValueFrom(this.http.post<Provisioned>(`${GATEWAY_URL}/admin/tenants/provision`, body));
     }
 

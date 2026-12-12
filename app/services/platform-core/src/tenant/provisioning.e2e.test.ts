@@ -159,7 +159,7 @@ describe('tenant provisioning', () => {
 
       it('is created provisioning with its subscription and no admin, and works once its database exists', async () => {
         const r = await call('POST', '/admin/tenants/provision', platform(['super-admin']),
-          { name: 'Dedi', packVersionId, adminEmail: email, isolationMode: 'dedicated' });
+          { name: 'Dedi', packVersionId, isolationMode: 'dedicated' }); // no admin email: added after provisioning
         expect(r.status).toBe(201);
         id = r.body.tenant.id;
         expect(r.body).toMatchObject({
@@ -186,6 +186,8 @@ describe('tenant provisioning', () => {
     it('is super-admin only, and validates the email', async () => {
       expect((await provision(`x-${s}@globex.test`, packVersionId, ['support-write'])).status).toBe(403);
       expect((await provision('not-an-email')).status).toBe(400);
+      const noEmail = await call('POST', '/admin/tenants/provision', platform(['super-admin']), { name: 'Globex', packVersionId });
+      expect(noEmail).toMatchObject({ status: 400, body: { error: { code: 'INVALID_REQUEST' } } }); // a shared tenant needs its admin
     });
   });
 });

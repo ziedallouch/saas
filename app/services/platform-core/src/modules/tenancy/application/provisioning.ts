@@ -9,7 +9,7 @@ import type { Tenants } from './tenants';
 
 export interface Provisioning {
   /** admin is null for a dedicated tenant: its database does not exist yet; /admin-user follows provisioning. */
-  provision(ctx: ErpContext, name: string, packVersionId: string, adminEmail: string, isolationMode?: IsolationMode):
+  provision(ctx: ErpContext, name: string, packVersionId: string, adminEmail: string | undefined, isolationMode?: IsolationMode):
     Promise<{ tenant: Tenant; subscription: SubscriptionView; admin: TenantAdminRef | null }>;
   provisionAdmin(ctx: ErpContext, email: string): Promise<TenantAdminRef>;
 }
@@ -37,6 +37,7 @@ export function provisioning(
     async provision(ctx, name, packVersionId, adminEmail, isolationMode = 'shared') {
       requirePlatformRole(ctx, ['super-admin']);
       const idp = requireIdp();
+      if (isolationMode === 'shared' && !adminEmail) throw apiError(400, 'INVALID_REQUEST', 'adminEmail is required for a shared tenant');
       const tenant = await createTenant(ctx, name, isolationMode);
       const target = { ...ctx, platform: { ...ctx.platform!, actingOnTenantId: tenant.id } };
       const step = async <T>(what: string, fn: () => Promise<T>) => {
@@ -47,7 +48,7 @@ export function provisioning(
       };
       const subscription = await step('subscription', () => commerce.subscribe(target, packVersionId));
       if (isolationMode === 'dedicated') return { tenant, subscription, admin: null };
-      const admin = await step('tenant-admin user', () => idp.provisionTenantAdmin(tenant.id, adminEmail));
+      const admin = await step('tenant-admin user', () => idp.provisionTenantAdmin(tenant.id, adminEmail!));
       await step('tenant-admin row', () => recordAdmin(target, admin));
       return { tenant, subscription, admin };
     },
