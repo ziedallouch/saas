@@ -404,7 +404,9 @@ gitignored, is the untouched reference — copy from it, never import it):
 - **Module developers:** Phase 6 — HR first, then the second module
 
 ### Deferred by design — build only on a real trigger
-- **Dedicated-database tier.** Triggers: a contract requiring physical isolation, a client
+- **Dedicated-database tier — level "database on the main server" BUILT 2026-12-12** (see CURRENT_STATE,
+  "Dedicated-database tenants"). Still deferred: "own Postgres server" and "move an existing shared tenant".
+  Triggers: a contract requiring physical isolation, a client
   causing noisy-neighbour problems, an enterprise tier launch, a client that wants its data
   kept apart from other companies' (legacy clients), or a client with a lot of data. Build
   against one real client, not speculatively. The platform admin chooses shared or dedicated

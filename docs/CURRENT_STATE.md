@@ -704,3 +704,39 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
 - **Checked:** `src/hr/mission.e2e.test.ts` (guards, approve, correction + resubmit, withdraw, overlap, other tenant);
   in the browser as acme-admin: the menu item, the form, filing for zied (landed on the auto-created "Default · Mission
   order" workflow, history shown), withdraw. The test mission is cancelled.
+
+### Dedicated-database tenants (2026-12-12)
+
+- **What:** the super-admin chooses Shared or Dedicated when creating a tenant. A dedicated tenant gets its own database
+  `erp_t_<uuid without dashes>` on the same CNPG Postgres cluster (server key `main` only). The tenant record holds
+  `db_server`, `db_name`. A dedicated tenant is created in status `provisioning`; only `npm run tenant:provision-dbs`
+  (run as `erp_migrator`) creates the database, applies every migration, sets roles/grants/FORCE RLS, copies the catalog and
+  sets `active`. No API transition goes into or out of `provisioning` (409).
+- **Routing:** `TenantConnectionProvider.run` looks up the location (cached) and uses a per-database pool (`max: 5`, idle
+  timeout). Central rows (`platform.tenant`, `tenant_directory`, `subscription*`, `admin_access_log`, `retained_record`) stay
+  in the shared database via `runCentral`. `migrate` and `catalog:sync` loop over every dedicated database and exit non-zero
+  naming the database on failure.
+- **Deploy order:** `migrate` -> `catalog:sync` -> `tenant:provision-dbs`. The provisioning command needs a DIRECT
+  connection to Postgres, not the transaction-mode pooler: it takes a session advisory lock.
+- **Cluster config (in git, not yet synced):** `gitops/data/erp-postgres.yaml` adds a `managed.roles` entry for `erp_migrator`
+  with `createdb: true` (same secret `erp-migrator-credentials`) and pooler `max_db_connections: "20"`. ArgoCD applies it after
+  a push. NOT CHECKED: no dry-run or YAML parse (VPN down, no yaml tooling on this host). After sync, check
+  `SELECT rolcreatedb, rolbypassrls, rolsuper FROM pg_roles WHERE rolname='erp_migrator'` gives `t f f`, and that the managed
+  role did not change the migrator's password (connect as it). If the operator objects to managing the bootstrap owner, fall
+  back to a one-time `ALTER ROLE erp_migrator CREATEDB` as postgres (postInit SQL only runs on a fresh cluster).
+- **Existing dev volumes (one-time):** `ALTER ROLE erp_migrator CREATEDB;` as `postgres`. Fresh dev volumes already have it
+  (`app/dev/initdb/01-roles.sql`).
+- **Behaviour to know:**
+  - Hard delete of a dedicated tenant is refused ("not supported for dedicated tenants yet").
+  - A tenant stuck in `provisioning` is resumed by re-running `tenant:provision-dbs` (idempotent).
+  - The export of a dedicated tenant includes the FK-only copy of `platform.tenant` (status frozen at provisioning) and no
+    subscription rows.
+  - The gateway entitlement cache (about 45 s) may show a tenant as provisioning briefly after activation.
+- **UNVERIFIED - pooler and new databases:** the CNPG 1.25 Pooler sets only the `*` fallback database in PgBouncer, so new
+  names route through it, and `max_db_connections` is a supported parameter. The operator creates the auth function
+  `user_search` (role `cnpg_pooler_pgbouncer`) in the `postgres` database only; the docs do not say whether auth works for
+  databases created later. Check once the VPN is up: from a pod, `psql` through `erp-postgres-pooler-rw` to an `erp_t_*`
+  database as `erp_app`; expect success. If it fails with an auth error, create `user_search` in each new database (needs
+  superuser, so a postgres-run step, not `provisionTenantDb`).
+- **Known gaps:** pooler auth unverified (above); Keycloak unchanged (same realm for all tenants); moving an existing shared
+  tenant to dedicated is not built; no separate Postgres server per tenant.

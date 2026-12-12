@@ -164,4 +164,7 @@ request.
   that user's cached permissions after commit (`CacheBuster.bustPermissions`). Only HR implements
   it; a second provider would need a decision on precedence.
 - **Lifecycle events** a module can subscribe to: wait for a broker (Q10, Q14).
-- **Dedicated-database tenants**: `TenantConnectionProvider` has only the shared branch.
+- **Dedicated-database tenants** (built 2026-12-12): `TenantConnectionProvider.run` looks up the tenant's
+  `db_server`/`db_name` (cached) and routes to a per-database pool (`max: 5`); shared tenants use the shared pool.
+  Central rows (`platform.tenant`, subscription, admin access log) go through `runCentral`, always on the shared
+  database. Not built: moving a shared tenant to dedicated, a separate Postgres server (only server key `main`).

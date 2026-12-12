@@ -80,6 +80,21 @@ spec:
 
   managed:
     roles:
+      # The bootstrap owner, declared here only to add CREATEDB: `npm run
+      # tenant:provision-dbs` creates one database per dedicated tenant as this role.
+      # Same secret as bootstrap.initdb.secret, so the password is unchanged.
+      # No superuser, no BYPASSRLS, no CREATEROLE. erp_app never gets CREATEDB.
+      - name: erp_migrator
+        ensure: present
+        login: true
+        superuser: false
+        createdb: true
+        createrole: false
+        bypassrls: false
+        inherit: true
+        connectionLimit: -1
+        passwordSecret:
+          name: erp-migrator-credentials
       - name: erp_app
         ensure: present
         login: true
@@ -128,6 +143,9 @@ spec:
       # Fail fast rather than queueing forever when the pool is exhausted; a hung
       # request is harder to diagnose than a refused one.
       query_wait_timeout: "10"
+      # Cap on server connections per (database, user). Each dedicated tenant database
+      # gets its own pool; this keeps many tenants from exhausting max_connections (100).
+      max_db_connections: "20"
 
 # The operator creates the `cnpg_pooler_pgbouncer` role and the user_search auth
 # function in the cluster by itself. Verify once after first sync:
