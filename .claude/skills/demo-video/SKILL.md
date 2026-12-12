@@ -1,64 +1,83 @@
 ---
 name: demo-video
-description: Use when asked for an explanatory or demo video of the ERP project, a screen recording or walkthrough of the portals (staff portal :4200, tenant portal :4201), "vidéo explicative", "vidéo de démonstration", "enregistrer la navigation", or when the recorded tour must be updated after a page or menu changes.
+description: Use when asked for an explanatory or demo video of the ERP project, a screen recording or walkthrough of the portals (staff portal :4200, tenant portal :4201), a video on tenants (shared/dedicated), users and roles, workflows or the HR module, "vidéo explicative", "vidéo de démonstration", "enregistrer la navigation", or when a recorded video must be updated after a page, label or menu changes.
 ---
 
-# Demo video of the portals
+# Demo videos of the portals
 
-The tour is a Playwright script in `tools/video/` that drives Microsoft Edge through both portals,
-burns French captions into the page, and writes one `.webm` per portal. It is **read-only**: it never
-clicks Save, Delete or Submit, so recording does not change the dev database.
+`tools/video/` is a Playwright script that drives Microsoft Edge through the portals, burns French captions
+and title cards into the page, and writes one `.webm` per video to `tools/video/out/` (gitignored).
 
 | File | Role |
 |---|---|
-| `tools/video/scenario.mjs` | the tour: portals, steps, captions — edit this to change the video |
-| `tools/video/record.mjs` | the engine: sign-in, caption overlay, highlight + click, video files |
-| `tools/video/out/` | `01-plateforme.webm`, `02-client.webm` (gitignored) |
+| `tools/video/scenario.mjs` | `accounts` and `videos`: every step and caption — edit this to change a video |
+| `tools/video/record.mjs` | the engine: sign-in, overlays, highlight, typing, PrimeNG selects, API-error log |
+
+| Video | Account | Writes to the dev DB? |
+|---|---|---|
+| `01-plateforme`, `02-client` | superadmin / acme-admin | no — overview tours |
+| `03-tenants-abonnements` | superadmin | yes: a shared + a dedicated tenant, a staff user |
+| `04-utilisateurs-roles` | acme-admin | yes: a tenant user (+ role assignment), a custom role |
+| `05-workflows` | acme-admin | yes: a 2-level workflow (published, **not** assigned), a leave request |
+| `06-module-rh` | acme-admin | yes: a department, an employee + contract, a mission order |
+
+Demo data is named `Démo … {stamp}` and never edits existing records (no assignment, pack or existing row changes).
+Writing demo data was agreed with the owner; ask again before adding a step that edits or deletes existing data.
 
 ## Before recording
 
-1. The stack is up (see `docs/CURRENT_STATE.md` → "Run locally"): Docker `dev-postgres-1`, `dev-keycloak-1`,
-   `dev-redis-1`; core :3000, gateway :8081, `ng serve subscription` :4200, `ng serve main` :4201.
-   Check: `Get-NetTCPConnection -State Listen -LocalPort 3000,8081,4200,4201,58080`.
-2. Dependencies, once: `cd tools/video; npm install; npx playwright install ffmpeg` (the ffmpeg is
-   Playwright's recorder; the browser is the installed Edge, no browser download).
-3. **Credentials are typed by the user, never by the agent.** The passwords are not in the repo.
-   - Default: run the script with no password set. A visible Edge window opens per portal on the Keycloak
-     form (username pre-filled); tell the user to sign in there. The script waits up to 5 min, then records.
-   - Or the user sets `$env:DEMO_STAFF_PASSWORD` / `$env:DEMO_TENANT_PASSWORD` in their own terminal.
-   - Users default to `superadmin` and `acme-admin` (override: `DEMO_STAFF_USER` / `DEMO_TENANT_USER`).
-   - The sign-in is kept in `out/.auth-N.json` (gitignored) and reused while the Keycloak session lives, so
-     re-recording after a scenario fix asks for nothing. Delete those files to force a new sign-in.
+1. The stack is up (`docs/CURRENT_STATE.md` → "Run locally"). Check:
+   `Get-NetTCPConnection -State Listen -LocalPort 3000,8081,4200,4201,58080`.
+2. Once: `cd tools/video; npm install; npx playwright install ffmpeg` (Playwright's recorder; the browser is
+   the installed Edge).
+3. **Passwords are typed by the user, never by the agent** (they are not in the repo). Run the script with
+   no password set: a visible Edge window opens on the Keycloak form with the username filled in — tell the
+   user to sign in there (the script waits 5 min). Or the user sets `$env:DEMO_STAFF_PASSWORD` /
+   `$env:DEMO_TENANT_PASSWORD` in their own shell. The sign-in is cached in `out/.auth-<account>.json` and
+   reused while the Keycloak session lives; delete it to force a new sign-in.
 
 ## Recording
 
 ```powershell
 cd tools/video
-node record.mjs            # both portals, headless
-node record.mjs --headed   # watch it run
-node record.mjs --only=2   # one portal only (1 = plateforme, 2 = client)
+node record.mjs              # every video
+node record.mjs --only=05    # videos whose file name contains "05"
+node record.mjs --headed     # watch it run
 ```
 
-Sign-in happens in a context that is **not** recorded; its Keycloak SSO cookie is handed to the recorded
-context, so the videos start on the portal home, not on the login form. One context per portal because both
-portals share one Keycloak session — a single context would switch identity.
+Run it in the background and wait: 03–06 take 2–5 min each. The run ends with "All steps played." or the list
+of skipped steps. Then **look at frames** before delivering (seek the `.webm` in Edge and screenshot): a
+skipped step usually leaves a dialog or panel open that blocks everything after it.
 
-## Changing the tour
+## Step kinds (`scenario.mjs`)
 
-Steps in `scenario.mjs`: `{ menu: 'Label' }` clicks a sidebar entry (exact label from the menu, as in
-`projects/*/src/main.ts`, `module-menu.ts` or the module `manifest.json` navigation), `{ click: 'text' }`
-clicks visible text, `{ goto: '/path' }` navigates directly, `{ say }` alone shows a caption. Each step
-takes `say` (French caption) and `hold` (ms, default 2500). A menu entry missing for the user is logged
-and skipped, not fatal. Keep every step read-only.
+Every step takes `say` (caption shown before acting) and `hold` (ms after). Values may use `{stamp}` (unique per
+run), `{password}` (random temporary password, never stored) and `{day+N}` (a future Monday that moves each run,
+plus N days — leave and missions refuse overlapping periods, so fixed dates fail on the second run).
+
+| Step | Does |
+|---|---|
+| `{ title, sub }` | full-screen title card |
+| `{ menu: 'Label' }` | sidebar entry (labels: `projects/*/src/main.ts`, `module-menu.ts`, module `manifest.json`) |
+| `{ click: 'text' }` | text or button name, substring; `exact: true` makes **both** exact; `last: true`; CSS (`#id`, `label[for=…]`) |
+| `{ button: 'Name' }` | a button by accessible name |
+| `{ fill: '#id' \| label \| placeholder, value }` | types it; date inputs take `YYYY-MM-DD` |
+| `{ select: '#inputId' \| aria-label, option }` | PrimeNG select: option text, index, or array (multiselect) |
+| `{ close: true }` | closes the open dialog (×, else Cancel/Close) — Escape is unreliable |
+| `{ waitFor: 'text' }` · `{ goto }` · `{ press }` | wait for a toast/text, navigate, key |
+
+Exact UI labels per page: read the page's template, or ask an Explore agent for a UI map of the pages.
 
 ## Common failures
 
 | Symptom | Cause |
 |---|---|
-| `DEMO_..._PASSWORD is not set` | the variable was set in another window — env vars are per-shell |
-| `login failed for …` | wrong password, or the user does not fit that portal (staff vs tenant) |
-| `Executable doesn't exist … ffmpeg` | run `npx playwright install ffmpeg` |
-| timeout waiting for `.layout-menu` | that portal's `ng serve` is not running, or the gateway :8081 is down |
-| `menu entry … skipped` | the label changed or the tenant's pack lacks the module — fix `scenario.mjs` |
+| `API 409 … only approver` | the filer would approve their own request: file it for an employee whose manager is someone else |
+| `API 409 … overlaps` | fixed dates reused across runs — use `{day+N}` |
+| everything after one step skipped | a modal/panel stayed open; check the frame. `click: 'Settings'` hit the topbar "Layout settings" until made `exact` |
+| `API 404 GET /hr/me` | normal: acme-admin has no employee record |
+| timeout waiting for `.layout-menu` | the portal's `ng serve` or gateway :8081 is down, or the user signed in with the wrong account |
+| no "Create admin user" on a dedicated tenant | it stays "Database pending" until `npm run tenant:provision-dbs` (which provisions **every** pending dedicated tenant — don't run it without asking) |
 
-Need an `.mp4` or one merged file: convert/concatenate with ffmpeg (not installed by default — ask first).
+Demo data cleanup: `npm run tenant:hard-delete` for the demo tenants; the rest is deleted from the portals.
+An `.mp4` or a merged file needs the full ffmpeg (not installed — ask first).
