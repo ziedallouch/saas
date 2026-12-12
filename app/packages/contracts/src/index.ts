@@ -16,6 +16,7 @@ export const Scope = z.enum(['self', 'department', 'tenant']);
 export type Scope = z.infer<typeof Scope>;
 
 export const IsolationMode = z.enum(['shared', 'dedicated']);
+export type IsolationMode = z.infer<typeof IsolationMode>;
 export const TenantStatus = z.enum(['active', 'suspended', 'soft_deleted', 'provisioning']);
 export type TenantStatus = z.infer<typeof TenantStatus>;
 

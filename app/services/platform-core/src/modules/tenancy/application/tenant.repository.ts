@@ -1,10 +1,10 @@
-import type { TenantState, TenantStatus, TxHandle } from '@erp/contracts';
+import type { IsolationMode, TenantState, TenantStatus, TxHandle } from '@erp/contracts';
 
 export interface Tenant {
   id: string;
   name: string;
   status: TenantStatus;
-  isolationMode: string;
+  isolationMode: IsolationMode;
   statusChangedAt: Date;
   createdAt: Date;
 }
@@ -26,7 +26,8 @@ export interface TenantRepository {
   /** The status, locked for this transaction: two concurrent transitions must not both pass the check. */
   lockStatus(tx: TxHandle): Promise<TenantStatus>;
   setStatus(tx: TxHandle, to: TenantStatus): Promise<Tenant>;
-  insert(tx: TxHandle, id: string, name: string): Promise<void>;
+  /** location: a dedicated tenant's database; the row then starts 'provisioning'. */
+  insert(tx: TxHandle, id: string, name: string, location?: { server: 'main'; dbName: string }): Promise<void>;
   /** The tenant's users, ordered by last then first name. */
   users(tx: TxHandle): Promise<TenantUser[]>;
   /** undefined when this tenant cannot see it. */

@@ -16,13 +16,13 @@ export const TENANTS = Symbol('TENANTS');
 export function tenants(tenantTx: TenantTx, repo: TenantRepository, cache: CacheBuster): Tenants {
   return {
     async get(ctx) {
-      const row = await tenantTx.run(ctx, (tx) => repo.get(tx));
+      const row = await tenantTx.runCentral(ctx, (tx) => repo.get(tx));
       if (!row) throw apiError(404, 'NOT_FOUND', 'tenant not found');
       return row;
     },
 
     async setStatus(ctx, to) {
-      const out = await tenantTx.run(ctx, async (tx) => {
+      const out = await tenantTx.runCentral(ctx, async (tx) => {
         const from = await repo.lockStatus(tx);
         requirePlatformRole(ctx, rolesFor(from, to));
         if (!canTransition(from, to)) throw apiError(409, 'CONFLICT', `cannot go from ${from} to ${to}`);

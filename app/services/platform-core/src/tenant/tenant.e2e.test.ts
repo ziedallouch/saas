@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PlatformRole } from '@erp/contracts';
+import { dbNameFor } from '@erp/nest-platform';
 import { asTenant, connect, urls } from '@erp/testing';
 import { describe, expect, it } from 'vitest';
 import { call, platform, startApp, tenant } from '../e2e-harness';
@@ -102,6 +103,22 @@ describe('tenant service', () => {
     const id = await newTenant();
     expect((await setStatus(id, 'provisioning')).status).toBe(409);
     expect((await call('GET', `/admin/tenants/${id}`, platform(['support'], id))).body.status).toBe('active');
+  });
+
+  it('a super-admin creates a dedicated tenant: provisioning, its database named, no roles in the shared database', async () => {
+    const r = await call('POST', '/admin/tenants', platform(['super-admin']), { name: 'Dedi', isolationMode: 'dedicated' });
+    expect(r).toMatchObject({ status: 201, body: { name: 'Dedi', status: 'provisioning', isolationMode: 'dedicated' } });
+    const id = r.body.id as string;
+    const m = await connect(urls.migrator);
+    try {
+      const listed = (await call('GET', '/admin/tenants', platform(['support']))).body.find((t: { id: string }) => t.id === id);
+      expect(listed).toMatchObject({ status: 'provisioning', isolationMode: 'dedicated', dbServer: 'main', dbName: dbNameFor(id) });
+      expect((await asTenant(m, id, () => m.query('SELECT 1 FROM platform.role'))).rowCount).toBe(0);
+      expect((await call('POST', '/admin/tenants', platform(['super-admin']), { name: 'X', isolationMode: 'other' })).status).toBe(400);
+    } finally {
+      await asTenant(m, id, () => m.query('DELETE FROM platform.tenant WHERE id = $1', [id]));
+      await m.end();
+    }
   });
 
   it('a dedicated tenant needs a database name, and shows its location in the directory', async () => {

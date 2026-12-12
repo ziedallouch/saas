@@ -1,5 +1,6 @@
 import { Global, Logger, Module } from '@nestjs/common';
 import { ACCESS_API, type AccessApi, COMMERCE_API, TENANCY_API } from '@erp/contracts';
+import { dbNameFor } from '@erp/nest-platform';
 import { CACHE_BUSTER, type CacheBuster } from '../../shared/cache-buster';
 import { TENANT_TX, type TenantTx } from '../../shared/tenant-tx';
 import { CREATE_TENANT, createTenant } from './application/create-tenant';
@@ -10,7 +11,7 @@ import { TENANT_USERS, tenantUsers } from './application/tenant-users';
 import { TENANT_REPOSITORY, type TenantRepository } from './application/tenant.repository';
 import { STAFF, staff } from './application/staff';
 import { TENANT_DIRECTORY, TENANT_DIRECTORY_REPOSITORY, tenantDirectory } from './application/tenant-directory';
-import { TENANTS, tenants } from './application/tenants';
+import { TENANTS, type Tenants, tenants } from './application/tenants';
 import { KeycloakAdmin } from './infrastructure/keycloak-admin';
 import { tenantDirectoryRepositoryProvider } from './infrastructure/tenant-directory.drizzle';
 import { DrizzleTenantRepository } from './infrastructure/tenant.repository.drizzle';
@@ -42,7 +43,10 @@ function env(name: string): string {
         : null,
     },
     { provide: TENANTS, useFactory: tenants, inject: [TENANT_TX, TENANT_REPOSITORY, CACHE_BUSTER] },
-    { provide: CREATE_TENANT, useFactory: createTenant, inject: [TENANT_TX, TENANT_REPOSITORY, ACCESS_API, TENANTS] },
+    {
+      provide: CREATE_TENANT, inject: [TENANT_TX, TENANT_REPOSITORY, ACCESS_API, TENANTS],
+      useFactory: (tx: TenantTx, repo: TenantRepository, access: AccessApi, t: Tenants) => createTenant(tx, repo, access, t, dbNameFor),
+    },
     { provide: PROVISIONING, useFactory: provisioning, inject: [CREATE_TENANT, TENANTS, COMMERCE_API, IDENTITY_PROVIDER, TENANT_TX, TENANT_REPOSITORY] },
     {
       provide: TENANT_USERS,

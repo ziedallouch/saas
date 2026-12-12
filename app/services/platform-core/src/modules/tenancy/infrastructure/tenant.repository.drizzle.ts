@@ -38,8 +38,10 @@ export class DrizzleTenantRepository implements TenantRepository {
     return t;
   }
 
-  async insert(tx: TxHandle, id: string, name: string): Promise<void> {
-    await dbOf(tx).insert(tenant).values({ id, name });
+  async insert(tx: TxHandle, id: string, name: string, location?: { server: 'main'; dbName: string }): Promise<void> {
+    await dbOf(tx).insert(tenant).values(location
+      ? { id, name, isolationMode: 'dedicated', status: 'provisioning', dbServer: location.server, dbName: location.dbName }
+      : { id, name });
   }
 
   users(tx: TxHandle): Promise<TenantUser[]> {

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
-import { connect, urls } from '@erp/testing';
+import { asTenant, connect, dropDatabase, lockDedicatedDbs, urls } from '@erp/testing';
+import { databaseUrl, dbNameFor } from '@erp/nest-platform';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PlatformRole } from '@erp/contracts';
-import { call, envelope, platform, startApp } from '../e2e-harness';
+import { call, envelope, platform, startApp, tenant as bootstrap } from '../e2e-harness';
+import { provisionTenantDb } from '../../../../scripts/lib/provision-db';
 
 // A fake Keycloak admin API holding just enough state: groups under /tenants, users with
 // their groups and realm roles. The real one is checked by hand (docs/CURRENT_STATE.md).
@@ -57,6 +59,25 @@ beforeAll(async () => {
   process.env.ERP_KEYCLOAK_SECRET = 'fake';
 });
 afterAll(() => { fake.close(); });
+// This file creates a dedicated database, so it holds the lock the migrate and catalog:sync tests wait on.
+// The database is dropped here, after the app (and its pool on that database) has closed.
+let unlockDbs: () => Promise<void>;
+let id: string | undefined; // the dedicated tenant
+beforeAll(async () => { unlockDbs = await lockDedicatedDbs(); }, 300_000);
+afterAll(async () => {
+  try {
+    if (!id) return;
+    const m = await connect(urls.migrator);
+    try {
+      await dropDatabase(m, dbNameFor(id));
+      await asTenant(m, id, async () => {
+        await m.query('DELETE FROM platform.subscription_change WHERE tenant_id = $1', [id]);
+        await m.query('DELETE FROM platform.subscription WHERE tenant_id = $1', [id]);
+        await m.query('DELETE FROM platform.tenant WHERE id = $1', [id]);
+      });
+    } finally { await m.end(); }
+  } finally { await unlockDbs?.(); }
+});
 
 let db: Client;
 const s = randomUUID().slice(0, 8);
@@ -120,6 +141,46 @@ describe('tenant provisioning', () => {
       expect(r).toMatchObject({ status: 409, body: { error: { code: 'CONFLICT' } } });
       expect(r.body.error.message).toMatch(/created; subscription failed/);
       expect(users.size).toBe(before);
+    });
+
+    describe('a dedicated tenant', () => {
+      const email = `dedi-${s}@globex.test`;
+      const asUser = (status: 'active' | 'provisioning') => envelope({
+        subject: { userId: randomUUID(), username: 'u' },
+        tenant: {
+          tenantId: id!, isolationMode: 'dedicated', status, features: ['hr.employee'],
+          permissions: ['hr.employee.read', 'hr.department.write'], scopes: { 'hr.employee.read': 'tenant', 'hr.department.write': 'tenant' },
+        },
+      });
+      const departments = async (url: string) => {
+        const c = await connect(url);
+        try { return (await asTenant(c, id!, () => c.query('SELECT name FROM hr.department'))).rows.map((r) => r.name); } finally { await c.end(); }
+      };
+
+      it('is created provisioning with its subscription and no admin, and works once its database exists', async () => {
+        const r = await call('POST', '/admin/tenants/provision', platform(['super-admin']),
+          { name: 'Dedi', packVersionId, adminEmail: email, isolationMode: 'dedicated' });
+        expect(r.status).toBe(201);
+        id = r.body.tenant.id;
+        expect(r.body).toMatchObject({
+          tenant: { name: 'Dedi', status: 'provisioning', isolationMode: 'dedicated' }, subscription: { pack: { versionId: packVersionId } }, admin: null,
+        });
+        expect([...users.values()].some((u) => u.username === email)).toBe(false);
+
+        // The gateway takes the status from the central row, which keeps the tenant's users out.
+        const ent = await call('GET', '/entitlement', bootstrap(id!));
+        expect(ent.body).toMatchObject({ status: 'provisioning', isolationMode: 'dedicated' });
+        expect(await call('GET', '/hr/employees', asUser(ent.body.status))).toMatchObject({ status: 403, body: { error: { code: 'TENANT_INACTIVE' } } });
+        const adminUser = () => call('POST', `/admin/tenants/${id}/admin-user`, platform(['super-admin'], id), { email });
+        expect((await adminUser()).status).toBe(409);
+
+        await provisionTenantDb(urls.migrator, id!);
+        expect((await call('GET', `/admin/tenants/${id}`, platform(['support'], id))).body).toMatchObject({ id, status: 'active', isolationMode: 'dedicated' });
+        expect((await adminUser()).status).toBe(201);
+        expect((await call('POST', '/hr/departments', asUser('active'), { name: `Dedi-${s}` })).status).toBe(201);
+        expect(await departments(databaseUrl(urls.migrator, dbNameFor(id!)))).toEqual([`Dedi-${s}`]);
+        expect(await departments(urls.migrator)).toEqual([]); // and not in erp
+      });
     });
 
     it('is super-admin only, and validates the email', async () => {

@@ -1,4 +1,4 @@
-import type { CommerceApi, ErpContext, SubscriptionView } from '@erp/contracts';
+import type { CommerceApi, ErpContext, IsolationMode, SubscriptionView } from '@erp/contracts';
 import { apiError, AppError } from '../../../shared/errors';
 import { requirePlatformRole } from '../../../shared/platform-role';
 import type { TenantTx } from '../../../shared/tenant-tx';
@@ -8,8 +8,9 @@ import type { Tenant, TenantRepository } from './tenant.repository';
 import type { Tenants } from './tenants';
 
 export interface Provisioning {
-  provision(ctx: ErpContext, name: string, packVersionId: string, adminEmail: string):
-    Promise<{ tenant: Tenant; subscription: SubscriptionView; admin: TenantAdminRef }>;
+  /** admin is null for a dedicated tenant: its database does not exist yet; /admin-user follows provisioning. */
+  provision(ctx: ErpContext, name: string, packVersionId: string, adminEmail: string, isolationMode?: IsolationMode):
+    Promise<{ tenant: Tenant; subscription: SubscriptionView; admin: TenantAdminRef | null }>;
   provisionAdmin(ctx: ErpContext, email: string): Promise<TenantAdminRef>;
 }
 export const PROVISIONING = Symbol('PROVISIONING');
@@ -33,10 +34,10 @@ export function provisioning(
      * tenant already created, and is retried with POST /admin/tenants/:id/subscription or
      * /admin-user — neither does anything twice.
      */
-    async provision(ctx, name, packVersionId, adminEmail) {
+    async provision(ctx, name, packVersionId, adminEmail, isolationMode = 'shared') {
       requirePlatformRole(ctx, ['super-admin']);
       const idp = requireIdp();
-      const tenant = await createTenant(ctx, name);
+      const tenant = await createTenant(ctx, name, isolationMode);
       const target = { ...ctx, platform: { ...ctx.platform!, actingOnTenantId: tenant.id } };
       const step = async <T>(what: string, fn: () => Promise<T>) => {
         try { return await fn(); } catch (e) {
@@ -45,6 +46,7 @@ export function provisioning(
         }
       };
       const subscription = await step('subscription', () => commerce.subscribe(target, packVersionId));
+      if (isolationMode === 'dedicated') return { tenant, subscription, admin: null };
       const admin = await step('tenant-admin user', () => idp.provisionTenantAdmin(tenant.id, adminEmail));
       await step('tenant-admin row', () => recordAdmin(target, admin));
       return { tenant, subscription, admin };

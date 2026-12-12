@@ -37,9 +37,11 @@ try {
   // 1. Preconditions (read under RLS: FORCE applies to the owner too).
   await owner.query('BEGIN');
   await owner.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-  const { rows: [t] } = await owner.query('SELECT status, status_changed_at FROM platform.tenant WHERE id = $1', [tenantId]);
+  const { rows: [t] } = await owner.query('SELECT status, status_changed_at, isolation_mode FROM platform.tenant WHERE id = $1', [tenantId]);
   await owner.query('COMMIT');
   if (!t) throw new HardDeleteError(`tenant ${tenantId} not found`);
+  // shortcut: the export and delete below reach only the shared database; dropping a dedicated one comes later.
+  if (t.isolation_mode === 'dedicated') throw new HardDeleteError('not supported for dedicated tenants yet');
   if (t.status !== 'soft_deleted') throw new HardDeleteError(`tenant is ${t.status}; soft-delete it first`);
   const ends = new Date(t.status_changed_at.getTime() + GRACE_DAYS * 86_400_000);
   if (!explicit && ends > new Date()) throw new HardDeleteError(`grace period runs until ${ends.toISOString()} (or pass --explicit-request)`);

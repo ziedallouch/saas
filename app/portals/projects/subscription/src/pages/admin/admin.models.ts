@@ -34,7 +34,8 @@ export interface UnassignedFeature { code: string; name: string }
 
 export interface Provisioned {
     tenant: { id: string; name: string };
-    admin: { username: string; created: boolean };
+    /** null for a dedicated tenant: its admin is added once its database is provisioned. */
+    admin: { username: string; created: boolean } | null;
 }
 
 export interface PackOption { id: string; label: string }

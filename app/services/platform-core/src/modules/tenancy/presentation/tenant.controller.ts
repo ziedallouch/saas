@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
-import { TenantStatus } from '@erp/contracts';
+import { IsolationMode, TenantStatus } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
 import { adminFor } from '../../../shared/presentation/admin-for';
@@ -9,7 +9,7 @@ import { PROVISIONING, type Provisioning } from '../application/provisioning';
 import { TENANT_DIRECTORY, type TenantDirectory } from '../application/tenant-directory';
 import { TENANTS, type Tenants } from '../application/tenants';
 
-const CreateTenantBody = z.object({ name: z.string().trim().min(1).max(200) }).strict();
+const CreateTenantBody = z.object({ name: z.string().trim().min(1).max(200), isolationMode: IsolationMode.default('shared') }).strict();
 const SetStatus = z.object({ status: TenantStatus }).strict();
 const Email = z.string().trim().toLowerCase().email().max(254);
 const AdminUser = z.object({ email: Email }).strict();
@@ -38,7 +38,8 @@ export class TenantController {
   @Post('admin/tenants')
   @HttpCode(201)
   create(@Body() body: unknown) {
-    return this.createTenant(currentContext(), parse(CreateTenantBody, body).name);
+    const b = parse(CreateTenantBody, body);
+    return this.createTenant(currentContext(), b.name, b.isolationMode);
   }
 
   /** Signup: tenant + initial subscription + Keycloak group and first tenant-admin. */
@@ -46,7 +47,7 @@ export class TenantController {
   @HttpCode(201)
   provision(@Body() body: unknown) {
     const b = parse(Provision, body);
-    return this.provisioning.provision(currentContext(), b.name, b.packVersionId, b.adminEmail);
+    return this.provisioning.provision(currentContext(), b.name, b.packVersionId, b.adminEmail, b.isolationMode);
   }
 
   @Post('admin/tenants/:id/admin-user')

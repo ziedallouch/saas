@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessApi, ErpContext } from '@erp/contracts';
-import { TenantConnectionProvider } from '@erp/nest-platform';
+import { dbNameFor, TenantConnectionProvider } from '@erp/nest-platform';
 import { asTenant, connect, urls } from '@erp/testing';
 import { type Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,7 +24,7 @@ const ids: string[] = [];
 const createTenantWith = (access: AccessApi) => {
   const id = randomUUID();
   ids.push(id);
-  return createTenant(tenantTx, repo, access, tenants(tenantTx, repo, noCache), () => id)(staff, 'T');
+  return createTenant(tenantTx, repo, access, tenants(tenantTx, repo, noCache), dbNameFor, () => id)(staff, 'T');
 };
 /** RLS shows a tenant only to itself, so count the tenants this file tried to create, one by one. */
 const countTenants = async () => {

@@ -9,7 +9,8 @@ import { assertSameTerms, periodLength, type Subscription } from '../domain/subs
 import { asConflict } from './conflict';
 import type { SubscriptionRepository } from './subscription.repository';
 
-// Subscriptions are tenant data: every read and write goes through TenantTx, under RLS, and staff
+// Subscriptions are central rows: every read and write goes through TenantTx.runCentral (the shared
+// database, whatever the tenant's isolation mode), under RLS, and staff
 // access lands in admin_access_log.
 //
 // shortcut: commercial changes are super-admin only (§11b). Tenant self-service needs
@@ -24,9 +25,10 @@ export interface Subscriptions {
 export const SUBSCRIPTIONS = Symbol('SUBSCRIPTIONS');
 
 export function subscriptions(tenantTx: TenantTx, repo: SubscriptionRepository, tenancy: TenancyApi, cache: CacheBuster): Subscriptions {
-  async function requireActiveTenant(tx: TxHandle) {
+  /** provisioning: only the signup's first subscription, before the tenant's database exists. */
+  async function requireActiveTenant(tx: TxHandle, allowProvisioning = false) {
     const t = await tenancy.state(tx);
-    if (t?.status !== 'active') throw apiError(409, 'CONFLICT', `tenant is ${t?.status ?? 'unknown'}`);
+    if (t?.status !== 'active' && !(allowProvisioning && t?.status === 'provisioning')) throw apiError(409, 'CONFLICT', `tenant is ${t?.status ?? 'unknown'}`);
   }
 
   async function sellable(tx: TxHandle, id: string) {
@@ -37,15 +39,15 @@ export function subscriptions(tenantTx: TenantTx, repo: SubscriptionRepository, 
 
   return {
     async get(ctx) {
-      const row = await tenantTx.run(ctx, (tx) => repo.current(tx));
+      const row = await tenantTx.runCentral(ctx, (tx) => repo.current(tx));
       if (!row) throw apiError(404, 'NOT_FOUND', 'no subscription');
       return row;
     },
 
     async subscribe(ctx, packVersionId) {
       requirePlatformRole(ctx, ['super-admin']);
-      const out = await tenantTx.run(ctx, async (tx) => {
-        await requireActiveTenant(tx);
+      const out = await tenantTx.runCentral(ctx, async (tx) => {
+        await requireActiveTenant(tx, true);
         const v = await sellable(tx, packVersionId);
         const id = await repo.insert(tx, packVersionId, periodLength(v.billingCycle));
         if (!id) throw apiError(409, 'CONFLICT', 'tenant already has a subscription; change it instead');
@@ -58,7 +60,7 @@ export function subscriptions(tenantTx: TenantTx, repo: SubscriptionRepository, 
 
     async change(ctx, packVersionId) {
       requirePlatformRole(ctx, ['super-admin']);
-      const out = await tenantTx.run(ctx, async (tx) => {
+      const out = await tenantTx.runCentral(ctx, async (tx) => {
         await requireActiveTenant(tx);
         // Locked: two concurrent changes must not both prorate from the same old version.
         const s = await repo.lockCurrent(tx);
