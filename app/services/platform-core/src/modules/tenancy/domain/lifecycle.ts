@@ -7,6 +7,7 @@ export const TRANSITIONS: Record<TenantStatus, TenantStatus[]> = {
   active: ['suspended'],
   suspended: ['active', 'soft_deleted'],
   soft_deleted: ['suspended'],
+  provisioning: [], // only the provisioning command leaves it, never the API
 };
 
 export const canTransition = (from: TenantStatus, to: TenantStatus) => TRANSITIONS[from].includes(to);

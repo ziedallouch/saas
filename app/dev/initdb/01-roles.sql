@@ -1,6 +1,6 @@
 -- Mirrors bootstrap.initdb.postInitApplicationSQL + managed.roles in
 -- gitops/data/erp-postgres.yaml. Keep the two in sync.
-CREATE ROLE erp_migrator LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE erp_migrator LOGIN NOSUPERUSER NOBYPASSRLS CREATEDB;
 ALTER DATABASE erp OWNER TO erp_migrator;
 \connect erp
 CREATE ROLE erp_app LOGIN NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE;

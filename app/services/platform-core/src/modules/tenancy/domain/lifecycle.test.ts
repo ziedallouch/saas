@@ -15,4 +15,12 @@ describe('tenant lifecycle', () => {
     expect(rolesFor('suspended', 'soft_deleted')).toEqual(['super-admin']);
     expect(rolesFor('soft_deleted', 'suspended')).toEqual(['super-admin']);
   });
+
+  it('provisioning is a dead end both ways: only the provisioning command touches it', () => {
+    const all = ['active', 'suspended', 'soft_deleted', 'provisioning'] as const;
+    for (const x of all) {
+      expect(canTransition('provisioning', x)).toBe(false);
+      expect(canTransition(x, 'provisioning')).toBe(false);
+    }
+  });
 });

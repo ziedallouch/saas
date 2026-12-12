@@ -9,7 +9,9 @@ export const tenant = platform.table('tenant', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   isolationMode: text('isolation_mode', { enum: ['shared', 'dedicated'] }).notNull().default('shared'),
-  status: text('status', { enum: ['active', 'suspended', 'soft_deleted'] }).notNull().default('active'),
+  status: text('status', { enum: ['active', 'suspended', 'soft_deleted', 'provisioning'] }).notNull().default('active'),
+  dbServer: text('db_server'),
+  dbName: text('db_name').unique(),
   statusChangedAt: timestamp('status_changed_at', { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -29,6 +31,9 @@ export const tenantUser = platform.table('tenant_user', {
 export const tenantDirectory = platform.table('tenant_directory', {
   id: uuid('id').primaryKey(),
   name: text('name').notNull(),
-  status: text('status', { enum: ['active', 'suspended', 'soft_deleted'] }).notNull(),
+  status: text('status', { enum: ['active', 'suspended', 'soft_deleted', 'provisioning'] }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  isolationMode: text('isolation_mode', { enum: ['shared', 'dedicated'] }).notNull(),
+  dbServer: text('db_server'),
+  dbName: text('db_name'),
 });

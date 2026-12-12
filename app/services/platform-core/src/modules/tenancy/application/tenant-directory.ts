@@ -1,7 +1,7 @@
 import { type ErpContext, PlatformRole, type TenantStatus } from '@erp/contracts';
 import { requirePlatformRole } from '../../../shared/platform-role';
 
-export interface DirectoryEntry { id: string; name: string; status: TenantStatus; createdAt: Date }
+export interface DirectoryEntry { id: string; name: string; status: TenantStatus; createdAt: Date; isolationMode: 'shared' | 'dedicated'; dbServer: string | null; dbName: string | null }
 
 /** Reads platform.tenant_directory (global, no RLS): the only cross-tenant read. */
 export interface TenantDirectoryRepository { list(): Promise<DirectoryEntry[]> }

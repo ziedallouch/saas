@@ -39,7 +39,7 @@ describe('tenant service', () => {
     const id = await newTenant('Listed');
     await setStatus(id, 'suspended');
     const r = await call('GET', '/admin/tenants', platform(['support']));
-    expect(r.body).toContainEqual({ id, name: 'Listed', status: 'suspended', createdAt: expect.any(String) });
+    expect(r.body).toContainEqual({ id, name: 'Listed', status: 'suspended', createdAt: expect.any(String), isolationMode: 'shared', dbServer: null, dbName: null });
     expect((await call('GET', '/admin/tenants', tenant(id))).status).toBe(403);
   });
 
@@ -93,6 +93,29 @@ describe('tenant service', () => {
         WHERE r.is_system GROUP BY r.name ORDER BY r.name`)).rows);
       expect(want.length).toBeGreaterThan(0);
       expect(got).toEqual(want);
+    } finally {
+      await m.end();
+    }
+  });
+
+  it('refuses to move a tenant into provisioning, and leaves it active', async () => {
+    const id = await newTenant();
+    expect((await setStatus(id, 'provisioning')).status).toBe(409);
+    expect((await call('GET', `/admin/tenants/${id}`, platform(['support'], id))).body.status).toBe('active');
+  });
+
+  it('a dedicated tenant needs a database name, and shows its location in the directory', async () => {
+    const m = await connect(urls.migrator);
+    try {
+      const insert = (id: string, name: string | null) => asTenant(m, id, () => m.query(
+        "INSERT INTO platform.tenant (id, name, isolation_mode, db_server, db_name) VALUES ($1, 'D', 'dedicated', $3, $2)",
+        [id, name, name && 'main']));
+      await expect(insert(randomUUID(), null)).rejects.toThrow(/tenant_db_location_check/);
+      const id = randomUUID();
+      const dbName = 'erp_t_x' + id.slice(0, 8);
+      await insert(id, dbName);
+      const row = (await m.query('SELECT isolation_mode, db_server, db_name FROM platform.tenant_directory WHERE id = $1', [id])).rows[0];
+      expect(row).toEqual({ isolation_mode: 'dedicated', db_server: 'main', db_name: dbName });
     } finally {
       await m.end();
     }
