@@ -737,6 +737,11 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   `user_search` (role `cnpg_pooler_pgbouncer`) in the `postgres` database only; the docs do not say whether auth works for
   databases created later. Check once the VPN is up: from a pod, `psql` through `erp-postgres-pooler-rw` to an `erp_t_*`
   database as `erp_app`; expect success. If it fails with an auth error, create `user_search` in each new database (needs
-  superuser, so a postgres-run step, not `provisionTenantDb`).
+  superuser, so a postgres-run step, not `provisionTenantDb`). Also: `provisionTenantDb` runs `REVOKE CONNECT ... FROM PUBLIC`,
+  so if PgBouncer's auth query runs inside the target database, `cnpg_pooler_pgbouncer` also lacks CONNECT; the fix then needs
+  `GRANT CONNECT` to it as well as `user_search`.
+- **Pooler capacity:** `max_db_connections: 20` is per database (all users): it caps the shared `erp` pool at 20 (below
+  `default_pool_size` 25), and each dedicated database gets up to 20 more. 20 x (1 + N) exceeds Postgres `max_connections`
+  (100) at N >= 4 dedicated tenants; values unchanged, revisit before that.
 - **Known gaps:** pooler auth unverified (above); Keycloak unchanged (same realm for all tenants); moving an existing shared
   tenant to dedicated is not built; no separate Postgres server per tenant.

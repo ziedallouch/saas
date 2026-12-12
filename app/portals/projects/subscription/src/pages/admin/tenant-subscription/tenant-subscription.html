@@ -21,4 +21,10 @@
             <app-pack-assign [versions]="versions()" [hasSub]="!!sub()" [canChange]="canChange" [busy]="busy()" [(target)]="target" (assign)="save($event)" />
         </div>
     </div>
+
+    @if (canChange && t.status === 'active') {
+        <div class="card">
+            <app-admin-user [busy]="adminBusy()" [created]="admin()" [(email)]="adminEmail" (create)="createAdmin($event)" />
+        </div>
+    }
 }

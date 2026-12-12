@@ -1,0 +1,11 @@
+<label for="admin-email" class="block font-semibold mb-2">Create admin user</label>
+<div class="flex flex-wrap gap-2 items-center">
+    <input pInputText id="admin-email" type="email" autocomplete="off" placeholder="admin@company.com" class="w-full md:w-[30rem]" [ngModel]="email()" (ngModelChange)="email.set($event)" />
+    <p-button label="Create admin" icon="pi pi-user-plus" [disabled]="!email().trim() || busy()" [loading]="busy()" (onClick)="create.emit(email().trim())" />
+</div>
+@if (created(); as admin) {
+    <p class="text-muted-color mt-3 mb-0">
+        {{ admin.username }}
+        {{ admin.created ? 'was created as admin. Keycloak emails them to verify the address and choose a password.' : 'already had an account and was made admin.' }}
+    </p>
+}

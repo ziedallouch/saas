@@ -41,6 +41,16 @@ const targetCatalogCounts = async () => {
   const c = await connect(databaseUrl(urls.migrator, db));
   try { return await catalogCounts(c); } finally { await c.end(); }
 };
+// Other test files add catalog rows concurrently, so compare with counts taken before provisioning:
+// the copy must hold at least those (a publish UPDATE matching 0 rows leaves the published count at 0).
+const expectCopied = async (before: Record<string, number>) => {
+  const after = await targetCatalogCounts();
+  for (const [t, n] of Object.entries(before)) {
+    expect(n, t).toBeGreaterThan(0);
+    expect(after[t], t).toBeGreaterThanOrEqual(n);
+  }
+};
+const changedAt = () => asCentral(async () => (await shared.query('SELECT status_changed_at AS t FROM platform.tenant WHERE id = $1', [id])).rows[0].t as Date);
 
 let unlockDbs: () => Promise<void>;
 beforeAll(async () => { unlockDbs = await lockDedicatedDbs(); }, 300_000); // waits for the other dedicated-database files
@@ -62,13 +72,16 @@ afterEach(async () => {
 
 describe('provisionTenantDb', () => {
   it('provisions a pending tenant', async () => {
+    const before = await catalogCounts(shared);
+    const created = await changedAt();
     await provisionTenantDb(urls.migrator, id);
     expect((await shared.query('SELECT 1 FROM pg_database WHERE datname = $1', [db])).rowCount).toBe(1);
     expect(await status()).toBe('active');
+    expect((await changedAt()).getTime()).toBeGreaterThan(created.getTime());
     expect(await inTenantDb('SELECT count(*) AS n FROM platform.tenant')).toBe(1);
     const templates = Number((await shared.query('SELECT count(*) AS n FROM platform.system_role')).rows[0].n);
     expect(await inTenantDb('SELECT count(*) AS n FROM platform.role WHERE is_system')).toBe(templates);
-    expect(await targetCatalogCounts()).toEqual(await catalogCounts(shared));
+    await expectCopied(before);
     // erp_app can connect, and with no tenant context sees no tenant row (FORCE RLS).
     const app = await connect(databaseUrl(urls.app, db));
     expect(Number((await app.query('SELECT count(*) AS n FROM platform.tenant')).rows[0].n)).toBe(0);
@@ -76,12 +89,13 @@ describe('provisionTenantDb', () => {
   });
 
   it('is idempotent', async () => {
+    const catalog = await catalogCounts(shared);
     await provisionTenantDb(urls.migrator, id);
     const count = async () => [await inTenantDb('SELECT count(*) AS n FROM platform.role'), await inTenantDb('SELECT count(*) AS n FROM platform.tenant')];
     const before = await count();
     await provisionTenantDb(urls.migrator, id);
     expect(await count()).toEqual(before);
-    expect(await targetCatalogCounts()).toEqual(await catalogCounts(shared));
+    await expectCopied(catalog);
     expect(await status()).toBe('active');
   });
 

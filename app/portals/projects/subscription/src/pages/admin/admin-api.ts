@@ -38,6 +38,11 @@ export class AdminApi {
         return firstValueFrom(this.http.post<Provisioned>(`${GATEWAY_URL}/admin/tenants/provision`, body));
     }
 
+    /** Idempotent; 409 unless the tenant is active (a dedicated tenant's database must be provisioned first). */
+    provisionAdmin(id: string, email: string) {
+        return firstValueFrom(this.http.post<NonNullable<Provisioned['admin']>>(`${GATEWAY_URL}/admin/tenants/${id}/admin-user`, { email }, { headers: actingOn(id) }));
+    }
+
     /** Every tenant (name and status only); opening one goes through tenant(id). */
     tenants() {
         return firstValueFrom(this.http.get<Tenant[]>(`${GATEWAY_URL}/admin/tenants`));

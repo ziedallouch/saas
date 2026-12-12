@@ -1,11 +1,13 @@
 // Provisions every dedicated tenant still in 'provisioning':
 //   DATABASE_URL=postgres://erp_migrator@…/erp npm run tenant:provision-dbs [-- --watch]
+// DATABASE_URL must be a direct connection to Postgres, not the transaction-mode pooler:
+// provisioning holds a session-level advisory lock.
 import pg from 'pg';
 import { provisionTenantDb } from './lib/provision-db';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
-  console.error('usage: DATABASE_URL=<erp_migrator url> npm run tenant:provision-dbs [-- --watch]');
+  console.error('usage: DATABASE_URL=<erp_migrator url, direct not pooled> npm run tenant:provision-dbs [-- --watch]');
   process.exit(1);
 }
 

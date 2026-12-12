@@ -117,7 +117,7 @@ export async function provisionTenantDb(migratorUrl: string, tenantId: string): 
 
     step = 'activate';
     log(step);
-    await withTenant(shared, tenantId, () => shared.query("UPDATE platform.tenant SET status = 'active' WHERE id = $1 AND status = 'provisioning'", [tenantId]));
+    await withTenant(shared, tenantId, () => shared.query("UPDATE platform.tenant SET status = 'active', status_changed_at = now() WHERE id = $1 AND status = 'provisioning'", [tenantId]));
     log('done');
   } catch (e) {
     throw new Error(`[${tenantId}] ${step}: ${e instanceof Error ? e.message : e}`);

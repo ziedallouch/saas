@@ -80,7 +80,7 @@ describe('fan-out over dedicated databases', () => {
     await t.query('DELETE FROM platform.role WHERE is_system');
     await t.query('COMMIT');
     await t.end();
-    await run('npx', ['vite-node', 'scripts/sync-manifests.ts', 'services/platform-core/src/modules/hr/manifest.json'], { env, shell: true });
+    await run('npx', ['vite-node', 'scripts/sync-manifests.ts', 'services/platform-core/src/modules/hr/manifest.json'], { env: { ...env, SYNC_TENANTS: id }, shell: true });
     expect(await inTenant(dedicated, roles)).toBe(before);
     expect(await inTenant(urls.migrator, roles)).toBe(0);
   }, 120_000);
@@ -99,7 +99,7 @@ describe('fan-out over dedicated databases', () => {
   it('a dedicated database that cannot be connected to is named by migrate and by sync', async () => {
     await shared.query(`ALTER DATABASE ${db} ALLOW_CONNECTIONS false`);
     await expect(run('node', ['scripts/migrate.mjs'], { env })).rejects.toMatchObject({ stderr: expect.stringContaining(db) });
-    await expect(run('npx', ['vite-node', 'scripts/sync-manifests.ts', 'services/platform-core/src/modules/hr/manifest.json'], { env, shell: true }))
+    await expect(run('npx', ['vite-node', 'scripts/sync-manifests.ts', 'services/platform-core/src/modules/hr/manifest.json'], { env: { ...env, SYNC_TENANTS: id }, shell: true }))
       .rejects.toMatchObject({ stderr: expect.stringContaining(db) });
   }, 120_000);
 });

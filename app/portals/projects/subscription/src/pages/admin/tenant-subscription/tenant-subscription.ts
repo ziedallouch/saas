@@ -8,7 +8,8 @@ import { ToastModule } from 'primeng/toast';
 import { apiMessage } from '@/api/api-message';
 import { currentUser } from '@/auth/auth';
 import { AdminApi } from '../admin-api';
-import { PackOption, sellable, Subscription, Tenant } from '../admin.models';
+import { PackOption, Provisioned, sellable, Subscription, Tenant } from '../admin.models';
+import { AdminUser } from './admin-user/admin-user';
 import { PackAssign } from './pack-assign/pack-assign';
 import { SubscriptionSummary } from './subscription-summary/subscription-summary';
 import { TenantHeader } from './tenant-header/tenant-header';
@@ -16,7 +17,7 @@ import { TenantHeader } from './tenant-header/tenant-header';
 // One tenant (route tenants/:id) and its subscription; super-admin assigns or changes the pack.
 @Component({
     selector: 'app-tenant-subscription',
-    imports: [RouterLink, ButtonModule, MessageModule, SkeletonModule, ToastModule, PackAssign, SubscriptionSummary, TenantHeader],
+    imports: [RouterLink, ButtonModule, MessageModule, SkeletonModule, ToastModule, AdminUser, PackAssign, SubscriptionSummary, TenantHeader],
     providers: [MessageService],
     templateUrl: './tenant-subscription.html',
     changeDetection: ChangeDetectionStrategy.OnPush
@@ -34,6 +35,9 @@ export class TenantSubscription implements OnInit {
     loading = signal(true);
     error = signal('');
     busy = signal(false);
+    adminEmail = signal('');
+    admin = signal<Provisioned['admin']>(null);
+    adminBusy = signal(false);
 
     async ngOnInit() {
         try {
@@ -50,6 +54,18 @@ export class TenantSubscription implements OnInit {
 
     copyId() {
         navigator.clipboard.writeText(this.id()).then(() => this.toast.add({ severity: 'info', summary: 'Tenant id copied', life: 2000 }));
+    }
+
+    async createAdmin(email: string) {
+        this.adminBusy.set(true);
+        try {
+            this.admin.set(await this.api.provisionAdmin(this.id(), email));
+            this.adminEmail.set('');
+        } catch (e) {
+            this.toast.add({ severity: 'error', summary: 'Admin not created', detail: apiMessage(e), life: 6000 });
+        } finally {
+            this.adminBusy.set(false);
+        }
     }
 
     async save(target: string) {

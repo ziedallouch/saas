@@ -7,6 +7,8 @@
 // system roles receive what the templates gained: a tenant is seeded only when it is created,
 // so without this a permission added to a manifest never reaches it. One transaction per tenant,
 // under its own app.tenant_id (the role tables force RLS, even for erp_migrator).
+// SYNC_TENANTS=<id>[,<id>...] limits that role top-up to those tenants (tests that share a database
+// with parallel files use it); the manifest sync itself always covers every database.
 import { readFileSync } from 'node:fs';
 import type { TxHandle } from '@erp/contracts';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -58,7 +60,8 @@ try {
   }
   if (!process.exitCode) {
     const templates = await new DrizzleCatalogRepository(drizzle(shared)).systemRoles();
-    const tenants = await new DrizzleTenantDirectory(drizzle(shared)).list();
+    const only = process.env.SYNC_TENANTS?.split(',').map((s) => s.trim()).filter(Boolean);
+    const tenants = (await new DrizzleTenantDirectory(drizzle(shared)).list()).filter((t) => !only || only.includes(t.id));
     const roles = new DrizzleRoleRepository();
     // A dedicated tenant's roles go in its own database only: the shared FK would accept them silently.
     const where = new Map(targets.map((t) => [t.name, t.db]));

@@ -143,8 +143,10 @@ spec:
       # Fail fast rather than queueing forever when the pool is exhausted; a hung
       # request is harder to diagnose than a refused one.
       query_wait_timeout: "10"
-      # Cap on server connections per (database, user). Each dedicated tenant database
-      # gets its own pool; this keeps many tenants from exhausting max_connections (100).
+      # Cap on server connections per database, across all users (not per database+user).
+      # It limits the shared erp pool to 20, below default_pool_size 25. Each dedicated tenant
+      # database gets its own pool of up to 20, so 20 x (1 + N dedicated) exceeds max_connections
+      # (100) at N >= 4: lower this or raise max_connections before that many dedicated tenants.
       max_db_connections: "20"
 
 # The operator creates the `cnpg_pooler_pgbouncer` role and the user_search auth

@@ -84,16 +84,17 @@ describe('tenant service', () => {
   });
 
   it('a new tenant holds every system role with its permissions', async () => {
-    const id = await newTenant();
     const m = await connect(urls.migrator);
     try {
+      // Read before creating: a parallel file may sync a new system role in between (it would then be seeded too).
       const want = (await m.query('SELECT name, ARRAY(SELECT unnest(permissions) ORDER BY 1) AS permissions FROM platform.system_role ORDER BY name')).rows;
+      const id = await newTenant();
       const got = await asTenant(m, id, async () => (await m.query(`
         SELECT r.name, coalesce(array_agg(rp.permission ORDER BY rp.permission) FILTER (WHERE rp.id IS NOT NULL), '{}') AS permissions
         FROM platform.role r LEFT JOIN platform.role_permission rp ON rp.role_id = r.id
         WHERE r.is_system GROUP BY r.name ORDER BY r.name`)).rows);
       expect(want.length).toBeGreaterThan(0);
-      expect(got).toEqual(want);
+      expect(got).toEqual(expect.arrayContaining(want));
     } finally {
       await m.end();
     }
@@ -133,6 +134,7 @@ describe('tenant service', () => {
       await insert(id, dbName);
       const row = (await m.query('SELECT isolation_mode, db_server, db_name FROM platform.tenant_directory WHERE id = $1', [id])).rows[0];
       expect(row).toEqual({ isolation_mode: 'dedicated', db_server: 'main', db_name: dbName });
+      await asTenant(m, id, () => m.query('DELETE FROM platform.tenant WHERE id = $1', [id]));
     } finally {
       await m.end();
     }
