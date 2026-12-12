@@ -29,7 +29,7 @@ export class TenantTable {
     status = signal<TenantStatus | 'all'>('all');
     statuses = computed(() => [
         { label: `All (${this.tenants().length})`, value: 'all' },
-        ...(['active', 'suspended', 'soft_deleted'] as const).map((s) => ({ label: `${STATUS_LABEL[s]} (${this.tenants().filter((t) => t.status === s).length})`, value: s }))
+        ...(['provisioning', 'active', 'suspended', 'soft_deleted'] as const).map((s) => ({ label: `${STATUS_LABEL[s]} (${this.tenants().filter((t) => t.status === s).length})`, value: s }))
     ]);
     rows = computed(() => (this.status() === 'all' ? this.tenants() : this.tenants().filter((t) => t.status === this.status())));
 }

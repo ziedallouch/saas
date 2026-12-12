@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
-import { CatalogModule, NewStaff, Pack, PlatformRole, Provisioned, StaffUser, Subscription, Tenant, UnassignedFeature } from './admin.models';
+import { CatalogModule, IsolationMode, NewStaff, Pack, PlatformRole, Provisioned, StaffUser, Subscription, Tenant, UnassignedFeature } from './admin.models';
 
 /** Staff calls. The gateway only honours the acting-on header for staff; the backend checks it matches the path. */
 @Injectable({ providedIn: 'root' })
@@ -34,7 +34,7 @@ export class AdminApi {
         return firstValueFrom(this.http.get<UnassignedFeature[]>(`${GATEWAY_URL}/admin/catalog/unassigned-features`));
     }
 
-    provisionTenant(body: { name: string; packVersionId: string | null; adminEmail: string }) {
+    provisionTenant(body: { name: string; packVersionId: string | null; adminEmail: string; isolationMode: IsolationMode }) {
         return firstValueFrom(this.http.post<Provisioned>(`${GATEWAY_URL}/admin/tenants/provision`, body));
     }
 

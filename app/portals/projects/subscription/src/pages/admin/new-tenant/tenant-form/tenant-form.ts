@@ -3,16 +3,17 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { SelectButtonModule } from 'primeng/selectbutton';
 import { SelectModule } from 'primeng/select';
-import { PackOption } from '../../admin.models';
+import { IsolationMode, PackOption } from '../../admin.models';
 
-export interface NewTenantInput { name: string; packVersionId: string | null; adminEmail: string }
+export interface NewTenantInput { name: string; packVersionId: string | null; adminEmail: string; isolationMode: IsolationMode }
 
 // The signup form; the page provisions. It is rebuilt (so emptied) after each success.
 @Component({
     selector: 'app-tenant-form',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, ButtonModule, InputTextModule, MessageModule, SelectModule],
+    imports: [FormsModule, ButtonModule, InputTextModule, MessageModule, SelectModule, SelectButtonModule],
     templateUrl: './tenant-form.html'
 })
 export class TenantForm {
@@ -25,8 +26,10 @@ export class TenantForm {
     name = '';
     packVersionId: string | null = null;
     adminEmail = '';
+    isolationMode: IsolationMode = 'shared';
+    modes = [{ label: 'Shared', value: 'shared' }, { label: 'Dedicated', value: 'dedicated' }];
 
     submit() {
-        this.create.emit({ name: this.name.trim(), packVersionId: this.packVersionId, adminEmail: this.adminEmail.trim() });
+        this.create.emit({ name: this.name.trim(), packVersionId: this.packVersionId, adminEmail: this.adminEmail.trim(), isolationMode: this.isolationMode });
     }
 }

@@ -30,7 +30,7 @@
     <ng-template #body let-t>
         <tr class="cursor-pointer" (click)="open.emit(t)">
             <td>
-                <div class="font-medium">{{ t.name }}</div>
+                <div class="font-medium">{{ t.name }} @if (t.isolationMode === 'dedicated') { <p-tag value="Dedicated" severity="secondary" styleClass="ml-2" /> }</div>
                 <div class="text-muted-color text-xs font-mono">{{ t.id }}</div>
             </td>
             <td><p-tag [value]="label(t)" [severity]="severity(t)" /></td>

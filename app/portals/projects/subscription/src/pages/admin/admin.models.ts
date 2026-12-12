@@ -1,8 +1,9 @@
-export type TenantStatus = 'active' | 'suspended' | 'soft_deleted';
-export interface Tenant { id: string; name: string; status: TenantStatus; createdAt: string }
+export type TenantStatus = 'provisioning' | 'active' | 'suspended' | 'soft_deleted';
+export type IsolationMode = 'shared' | 'dedicated';
+export interface Tenant { id: string; name: string; status: TenantStatus; isolationMode: IsolationMode; createdAt: string }
 
-export const STATUS_LABEL: Record<TenantStatus, string> = { active: 'Active', suspended: 'Suspended', soft_deleted: 'Deleted' };
-export const STATUS_SEVERITY: Record<TenantStatus, 'success' | 'warn' | 'danger'> = { active: 'success', suspended: 'warn', soft_deleted: 'danger' };
+export const STATUS_LABEL: Record<TenantStatus, string> = { provisioning: 'Database pending', active: 'Active', suspended: 'Suspended', soft_deleted: 'Deleted' };
+export const STATUS_SEVERITY: Record<TenantStatus, 'success' | 'warn' | 'danger' | 'info'> = { provisioning: 'info', active: 'success', suspended: 'warn', soft_deleted: 'danger' };
 
 export type PlatformRole = 'super-admin' | 'product-admin' | 'pricing-admin' | 'support' | 'support-write';
 /** What each role may do here, as the backend enforces it. */

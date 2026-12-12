@@ -17,6 +17,13 @@
         <small class="text-muted-color block mt-1">Only the latest published version of each pack is for sale.</small>
     </div>
     <div>
+        <label id="nt-db" class="block font-semibold mb-2">Database</label>
+        <p-selectbutton name="isolationMode" [options]="modes" [(ngModel)]="isolationMode" optionLabel="label" optionValue="value" [allowEmpty]="false" ariaLabelledBy="nt-db" />
+        @if (isolationMode === 'dedicated') {
+            <small class="text-muted-color block mt-1">Own database for this client. It is created by the provisioning command; the tenant stays 'Database pending' until then.</small>
+        }
+    </div>
+    <div>
         <label for="nt-email" class="block font-semibold mb-2">Admin email</label>
         <input pInputText id="nt-email" name="email" type="email" [(ngModel)]="adminEmail" required email fluid placeholder="admin@acme.com" #email="ngModel" />
         @if (email.invalid && email.touched && adminEmail) { <small class="text-red-500 block mt-1">Not a valid email.</small> }
