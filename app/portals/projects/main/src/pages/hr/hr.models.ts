@@ -65,8 +65,10 @@ export type AttendanceView = 'mine' | 'team';
 export interface TimeRange { start: string; end: string }
 export interface WorkPattern { id: string; name: string; week: TimeRange[][] }
 export type DaySource = 'none' | 'pattern' | 'override' | 'confirmed';
-/** On a holiday `holiday` is its name and `minutes` is 0; `ranges` still show what was planned. */
-export interface PlannedDay { date: string; ranges: TimeRange[]; minutes: number; source: DaySource; note: string | null; confirmed: boolean; holiday: string | null }
+/** On a holiday (`holiday` is its name) or approved leave (`leave`), `minutes` is 0; `ranges` still show what was planned. */
+export interface PlannedDay {
+    date: string; ranges: TimeRange[]; minutes: number; source: DaySource; note: string | null; confirmed: boolean; holiday: string | null; leave: boolean;
+}
 export interface PlanRow {
     employeeId: string; name: string; departmentId: string; days: PlannedDay[];
     canEdit: boolean; canOverrideConfirmed: boolean; canConfirm: boolean;

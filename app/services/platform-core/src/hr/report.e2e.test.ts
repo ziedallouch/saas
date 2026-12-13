@@ -76,6 +76,12 @@ describe('hr report over HTTP', () => {
     expect(rows[0].weeks).toEqual([{ weekStart: WEEK, planned: 1440, worked: 1120, overtime: 0 }]);
     expect(rows[0].totals).toMatchObject({ overtime: 160, weeklyOvertime: 0, lateDays: 1, lateMinutes: 20, absentDays: 1, leaveDays: 1 });
 
+    // The planning grid agrees: holiday and leave plan 0 h, their hours stay visible; 1440 like the report's week.
+    const plan = (await call('GET', `/hr/planning?employeeId=${ada.id}&from=${WEEK}&to=2026-11-08`, asBoss)).body[0].days;
+    expect(plan.slice(1, 3)).toMatchObject([{ holiday: 'Founders', leave: true, minutes: 0, ranges: day }, { holiday: null, leave: true, minutes: 0, ranges: day }]);
+    expect(plan[0]).toMatchObject({ holiday: null, leave: false, minutes: 480 });
+    expect(plan.reduce((n: number, d: { minutes: number }) => n + d.minutes, 0)).toBe(1440);
+
     // Attendance without planning shows nobody; the report needs both features.
     const attendanceOnly = user(t, { permissions: ['hr.attendance.read'] });
     expect((await call('GET', `/hr/report?employeeId=${ada.id}&from=${WEEK}&to=2026-11-08`, attendanceOnly)).body).toEqual([]);

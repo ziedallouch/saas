@@ -12,8 +12,8 @@ import { formatRanges } from '../planning-format';
         <button type="button" class="w-full min-h-16 text-left p-2 rounded-border border border-surface text-sm"
             [class.cursor-pointer]="editable()" [class.cursor-default]="!editable()" [class.bg-emphasis]="day().source === 'override'"
             [disabled]="!editable()" (click)="pick.emit(day())" [attr.aria-label]="label()">
-            @if (day().holiday) {
-                <div class="font-medium text-primary truncate" [title]="day().holiday"><i class="pi pi-star text-xs mr-1"></i>{{ day().holiday }}</div>
+            @if (away(); as a) {
+                <div class="font-medium text-primary truncate" [title]="a"><i class="pi text-xs mr-1" [class]="day().holiday ? 'pi-star' : 'pi-calendar-minus'"></i>{{ a }}</div>
                 @if (day().ranges.length) { <div class="text-xs text-muted-color line-through">{{ text() }}</div> }
             } @else {
                 <div>{{ text() }}</div>
@@ -34,5 +34,7 @@ export class PlanningDayCell {
 
     text = computed(() => (this.day().ranges.length ? formatRanges(this.day().ranges) : this.day().source === 'none' ? 'Not planned' : 'Off'));
     total = computed(() => (this.day().minutes ? hours(this.day().minutes) : ''));
-    label = computed(() => `${this.day().date}: ${this.day().holiday ? `holiday ${this.day().holiday}, ` : ''}${this.text()}${this.day().confirmed ? ', confirmed' : ''}`);
+    /** Why the day plans nothing: the holiday's name, else 'Leave'. The leave type stays private. */
+    away = computed(() => this.day().holiday ?? (this.day().leave ? 'Leave' : null));
+    label = computed(() => `${this.day().date}: ${this.away() ? `${this.away()}, ` : ''}${this.text()}${this.day().confirmed ? ', confirmed' : ''}`);
 }

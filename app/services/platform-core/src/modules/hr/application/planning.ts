@@ -10,6 +10,7 @@ import {
 import type { AttendanceRepository } from './attendance.repository';
 import { type CallerIds, callerIds, notFound, runner, UUID } from './hr';
 import type { HrRepository } from './hr.repository';
+import type { LeaveRepository } from './leave.repository';
 import type { Assignment, PlanningPerson, PlanningRepository } from './planning.repository';
 
 // HR slice 3, step 2 (feature hr.planning). Access to an employee's planning: the hr.planning.* scopes, plus one
@@ -19,8 +20,8 @@ import type { Assignment, PlanningPerson, PlanningRepository } from './planning.
 // a day (logged); anyone else reopens the week first. Not readable → 404; readable but not allowed → 403.
 
 export interface PlanRow {
-  /** On a holiday `holiday` holds its name and `minutes` is 0, as in the time report; `ranges` stay as planned. */
-  employeeId: string; name: string; departmentId: string; days: (PlannedDay & { holiday: string | null })[];
+  /** On a holiday (`holiday` holds its name) or approved leave (`leave`), `minutes` is 0, as in the time report; `ranges` stay as planned. */
+  employeeId: string; name: string; departmentId: string; days: (PlannedDay & { holiday: string | null; leave: boolean })[];
   /** May assign patterns and override unconfirmed days. */
   canEdit: boolean;
   /** May also override days of a confirmed week. */
@@ -73,7 +74,7 @@ const own = (p: PlanningPerson, w: CallerIds) => p.id === w.self || p.id === w.o
 const mayEdit = (p: PlanningPerson, w: CallerIds) => !own(p, w) && (p.write || p.head);
 const mayConfirm = (p: PlanningPerson, w: CallerIds) => !own(p, w) && (p.approve || p.head);
 
-export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: AttendanceRepository, repo: PlanningRepository): Planning {
+export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: AttendanceRepository, repo: PlanningRepository, leave: LeaveRepository): Planning {
   const run = runner(tenantTx);
   const assertPatternAdmin = (ctx: ErpContext, what = 'work patterns') => {
     if (ctx.tenant?.scopes['hr.planning.write'] !== 'tenant') throw denied(`${what} need tenant scope on hr.planning.write`);
@@ -92,13 +93,15 @@ export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: Atten
   };
 
   const build = async (tx: TxHandle, w: CallerIds, people: PlanningPerson[], from: string, to: string): Promise<PlanRow[]> => {
-    const [planned, holidays] = await Promise.all([plannedDays(repo, tx, people.map((p) => p.id), from, to), repo.holidays(tx, from, to)]);
+    const ids = people.map((p) => p.id);
+    const [planned, holidays, leaves] = await Promise.all([plannedDays(repo, tx, ids, from, to), repo.holidays(tx, from, to), leave.approved(tx, ids, from, to)]);
     const holiday = new Map(holidays.map((h) => [h.day, h.name]));
     return people.map((p) => ({
       employeeId: p.id, name: p.name, departmentId: p.departmentId,
       days: planned.get(p.id)!.map((d) => {
         const name = holiday.get(d.date) ?? null;
-        return name ? { ...d, holiday: name, minutes: 0 } : { ...d, holiday: null };
+        const away = leaves.some((l) => l.employeeId === p.id && l.startDate <= d.date && d.date <= l.endDate);
+        return { ...d, holiday: name, leave: away, minutes: name || away ? 0 : d.minutes };
       }),
       canEdit: mayEdit(p, w), canOverrideConfirmed: !own(p, w) && p.head, canConfirm: mayConfirm(p, w),
     }));

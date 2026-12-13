@@ -45,7 +45,7 @@ import { ReportController } from './presentation/report.controller';
     { provide: ATTENDANCE_REPOSITORY, useValue: new DrizzleAttendanceRepository() },
     { provide: ATTENDANCE, useFactory: attendance, inject: [TENANT_TX, HR_REPOSITORY, ATTENDANCE_REPOSITORY] },
     { provide: PLANNING_REPOSITORY, useValue: new DrizzlePlanningRepository() },
-    { provide: PLANNING, useFactory: planning, inject: [TENANT_TX, HR_REPOSITORY, ATTENDANCE_REPOSITORY, PLANNING_REPOSITORY] },
+    { provide: PLANNING, useFactory: planning, inject: [TENANT_TX, HR_REPOSITORY, ATTENDANCE_REPOSITORY, PLANNING_REPOSITORY, LEAVE_REPOSITORY] },
     { provide: REPORT, useFactory: report, inject: [TENANT_TX, HR_REPOSITORY, ATTENDANCE_REPOSITORY, PLANNING_REPOSITORY, LEAVE_REPOSITORY] },
     { provide: PEOPLE_DIRECTORY, useFactory: peopleDirectory, inject: [HR_REPOSITORY] },
   ],
