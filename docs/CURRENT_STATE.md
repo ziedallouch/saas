@@ -775,3 +775,12 @@ shortcut: the move runs inside the request, one tenant after another; a backgrou
 Local dev: 6,108 tenants (mostly e2e leftovers), so anything per-tenant from the browser is unusable here.
 Keycloak dev: `superadmin` and `acme-admin` no longer accept `KC_DEV_USER_PASSWORD` (changed by hand in Keycloak at some
 point before 2026-12-12); `product` and `pricing` still do.
+
+**Update 2026-12-13 (planning: pattern for a period, and for a group):** `PUT /hr/planning/assignments` takes an
+optional `endDate`. No schema change: a period is two assignments — the pattern from `startDate`, and on `endDate + 1`
+whatever was in force that day before (unless an assignment already starts then); assignments starting inside the
+period are removed. The assign dialog has a **To (optional)** date and shows each assignment as "From X to Y". The
+department week has **Assign pattern**: the same dialog with an employee multi-select (every row the caller may edit,
+preselected); failures are listed per name, the rest are assigned. Test: `src/hr/planning.e2e.test.ts` (3 passing);
+both dialogs checked in the browser, nothing submitted on dev data.
+shortcut: group assign is one request per employee from the browser; a bulk endpoint if groups reach hundreds.

@@ -30,10 +30,13 @@ export class PlanningWeekGrid {
     openEmployee = output<PlanRow>();
     managePatterns = output<void>();
     manageHolidays = output<void>();
+    /** Assign a pattern to several of the rows the caller may edit. */
+    assign = output<void>();
 
     days = computed(() => [0, 1, 2, 3, 4, 5, 6].map((i) => dayLabel(addDays(this.weekStart(), i))));
     canConfirm = computed(() => this.rows().some((r) => r.canConfirm && !r.days[0]?.confirmed));
-    canReopen = computed(() => this.rows().some((r) => r.canConfirm && r.days[0]?.confirmed));
+    canAssign = computed(() => this.rows().some((r) => r.canEdit));
+    canReopen =computed(() => this.rows().some((r) => r.canConfirm && r.days[0]?.confirmed));
 
     total = (r: PlanRow) => hours(r.days.reduce((n, d) => n + d.minutes, 0));
     /** Unconfirmed days for who may edit; confirmed days only for the department manager. */

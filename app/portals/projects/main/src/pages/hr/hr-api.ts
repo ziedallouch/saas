@@ -77,7 +77,7 @@ export class HrApi {
     plan = (q: { from: string; to: string; departmentId?: string; employeeId?: string }) =>
         firstValueFrom(this.http.get<PlanRow[]>(`${this.url}/planning`, { params: q }));
     assignments = (employeeId: string) => firstValueFrom(this.http.get<PatternAssignment[]>(`${this.url}/planning/assignments`, { params: { employeeId } }));
-    assign = (body: { employeeId: string; patternId: string | null; startDate: string }) =>
+    assign = (body: { employeeId: string; patternId: string | null; startDate: string; endDate: string | null }) =>
         firstValueFrom(this.http.put<PatternAssignment[]>(`${this.url}/planning/assignments`, body));
     unassign = (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/planning/assignments/${id}`));
     /** ranges null: back to the pattern. */

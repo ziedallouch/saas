@@ -97,4 +97,22 @@ describe('hr.planning over HTTP', () => {
     expect((await call('DELETE', `/hr/planning/patterns/${pattern.body.id}`, admin)).status).toBe(409);
     expect((await call('GET', `/hr/planning?employeeId=${ada.id}&from=${WEEK}&to=2027-03-07`, user(await newTenant()))).body).toEqual([]);
   }, 30_000);
+
+  it('a pattern for a period: replaced inside it, the previous one resumes after it', async () => {
+    const t = await newTenant();
+    const admin = user(t);
+    const dept = (await call('POST', '/hr/departments', admin, { name: 'Company' })).body;
+    const ada = (await call('POST', '/hr/employees', admin, { firstName: 'Ada', lastName: 'L', email: 'p@t.test', departmentId: dept.id, hireDate: '2026-01-05' })).body;
+    const officeP = (await call('POST', '/hr/planning/patterns', admin, { name: 'Office', week: office })).body;
+    const night = (await call('POST', '/hr/planning/patterns', admin, { name: 'Night', week: office })).body;
+    const put = (patternId: string | null, startDate: string, endDate?: string) =>
+      call('PUT', '/hr/planning/assignments', admin, { employeeId: ada.id, patternId, startDate, endDate });
+    await put(officeP.id, '2027-01-04');
+    await put(night.id, '2027-02-01', '2027-02-07'); // Office resumes on 02-08
+    await put(null, '2027-03-15'); // inside the coming period: dropped, but it is what was in force after it
+    const res = await put(night.id, '2027-03-01', '2027-03-21');
+    expect(res.body.map((a: { startDate: string; patternName: string | null }) => [a.startDate, a.patternName]))
+      .toEqual([['2027-01-04', 'Office'], ['2027-02-01', 'Night'], ['2027-02-08', 'Office'], ['2027-03-01', 'Night'], ['2027-03-22', null]]);
+    expect((await put(night.id, '2027-03-10', '2027-03-01')).status).toBe(400);
+  }, 30_000);
 });

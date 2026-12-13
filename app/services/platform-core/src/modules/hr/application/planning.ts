@@ -40,7 +40,8 @@ export interface Planning {
   /** Day-by-day plan of the readable employees of one department, or of one employee; at most 62 days. */
   plan(ctx: ErpContext, q: { from: string; to: string; departmentId?: string; employeeId?: string }): Promise<PlanRow[]>;
   assignments(ctx: ErpContext, employeeId: string): Promise<Assignment[]>;
-  assign(ctx: ErpContext, a: { employeeId: string; patternId: string | null; startDate: string }): Promise<Assignment[]>;
+  /** With endDate, only for that period: assignments inside it are replaced, and the pattern in force after it resumes. */
+  assign(ctx: ErpContext, a: { employeeId: string; patternId: string | null; startDate: string; endDate?: string | null }): Promise<Assignment[]>;
   unassign(ctx: ErpContext, id: string): Promise<void>;
   /** ranges null: back to the pattern. */
   setDay(ctx: ErpContext, d: { employeeId: string; date: string; ranges: Range[] | null; note: string | null }): Promise<PlanRow>;
@@ -189,7 +190,17 @@ export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: Atten
 
     assign: (ctx, a) => run(ctx, async (tx) => {
       await editable(tx, ctx, await callerIds(hr, tx, ctx), a.employeeId);
-      await repo.assign(tx, { ...a, by: ctx.subject.userId });
+      const by = ctx.subject.userId;
+      // A period is two assignments: the pattern from the start, and what was in force the day after the end.
+      if (a.endDate) {
+        if (a.endDate < a.startDate) throw new HrInvalid('the period ends before it starts');
+        const after = addDays(a.endDate, 1);
+        const before = await repo.assignments(tx, [a.employeeId]);
+        const resume = patternOn(before, after)?.patternId ?? null;
+        for (const x of before) if (x.startDate > a.startDate && x.startDate <= a.endDate) await repo.unassign(tx, x.id);
+        if (!before.some((x) => x.startDate === after)) await repo.assign(tx, { employeeId: a.employeeId, patternId: resume, startDate: after, by });
+      }
+      await repo.assign(tx, { employeeId: a.employeeId, patternId: a.patternId, startDate: a.startDate, by });
       return repo.assignments(tx, [a.employeeId]);
     }),
 

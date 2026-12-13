@@ -8,7 +8,7 @@ import { apiMessage } from '@/api/api-message';
 import { HrApi } from '../hr-api';
 import { departmentOptions } from '../department-options';
 import { Holiday, PatternAssignment, PlannedDay, PlanRow, WorkPattern } from '../hr.models';
-import { PlanningAssignDialog } from './planning-assign-dialog/planning-assign-dialog';
+import { AssignForm, PlanningAssignDialog } from './planning-assign-dialog/planning-assign-dialog';
 import { PlanningDayDialog, PlanningDayForm } from './planning-day-dialog/planning-day-dialog';
 import { PlanningHolidaysDialog } from './planning-holidays-dialog/planning-holidays-dialog';
 import { addDays, mondayOf, monthOf } from './planning-format';
@@ -45,6 +45,8 @@ export class Planning {
     monthRow = signal<PlanRow | null>(null);
     patterns = signal<WorkPattern[]>([]);
     assignments = signal<PatternAssignment[]>([]);
+    /** Who the assign dialog offers in group mode; empty for one employee. */
+    assignPeople = signal<{ id: string; name: string }[]>([]);
     holidays = signal<Holiday[]>([]);
     holidayYear = signal(new Date().getFullYear());
     canManagePatterns = computed(() => this.api.can('hr.planning.write'));
@@ -113,13 +115,34 @@ export class Planning {
     async openAssign() {
         const p = this.person();
         if (!p) return;
+        this.assignPeople.set([]);
         await this.guard(async () => this.assignments.set(await this.api.assignments(p.id)));
-        this.assignDialog().open(p.name, monthOf(this.month())[0]);
+        this.assignDialog().open(p.name, monthOf(this.month())[0], [p.id]);
     }
 
-    assign(a: { patternId: string | null; startDate: string }) {
-        const p = this.person()!;
-        return this.act('Pattern assigned', async () => this.assignments.set(await this.api.assign({ employeeId: p.id, ...a })));
+    /** The department week: every row the caller may edit, all preselected. */
+    openGroupAssign() {
+        const people = this.rows().filter((r) => r.canEdit).map((r) => ({ id: r.employeeId, name: r.name }));
+        this.assignPeople.set(people);
+        const dept = this.departments().find((d) => d.id === this.departmentId())?.path ?? 'department';
+        this.assignDialog().open(dept, this.weekStart(), people.map((p) => p.id));
+    }
+
+    assign({ employeeIds, ...a }: AssignForm) {
+        if (!this.assignPeople().length) {
+            return this.act('Pattern assigned', async () => this.assignments.set(await this.api.assign({ employeeId: employeeIds[0], ...a })));
+        }
+        // shortcut: one request per employee, fine for a department; a bulk endpoint if groups get to hundreds.
+        return this.act('Pattern assigned', async () => {
+            const name = new Map(this.assignPeople().map((p) => [p.id, p.name]));
+            const failed: string[] = [];
+            for (const employeeId of employeeIds) {
+                try { await this.api.assign({ employeeId, ...a }); } catch (e) { failed.push(`${name.get(employeeId)}: ${apiMessage(e)}`); }
+            }
+            if (failed.length) this.toast.add({ severity: 'warn', summary: `${failed.length} not assigned`, detail: failed.join('; '), life: 8000 });
+            if (failed.length === employeeIds.length) throw new Error('nobody was assigned');
+            this.assignDialog().visible.set(false);
+        });
     }
 
     unassign(a: PatternAssignment) {

@@ -16,7 +16,7 @@ const MAX_DAYS = 62;
 export const PlanQuery = z.object({ from: Day, to: Day, departmentId: Id.optional(), employeeId: Id.optional() }).strict()
   .refine((q) => !!q.departmentId !== !!q.employeeId, 'give one of departmentId or employeeId')
   .refine((q) => q.from <= q.to && (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 < MAX_DAYS, `from..to: at most ${MAX_DAYS} days, in order`);
-const AssignmentBody = z.object({ employeeId: Id, patternId: Id.nullable(), startDate: Day }).strict();
+const AssignmentBody = z.object({ employeeId: Id, patternId: Id.nullable(), startDate: Day, endDate: Day.nullable().optional() }).strict();
 const DayBody = z.object({ employeeId: Id, date: Day, ranges: Ranges.nullable(), note: z.string().trim().max(500).nullable().default(null) }).strict();
 const WeekBody = z.object({ departmentId: Id, weekStart: Day }).strict();
 

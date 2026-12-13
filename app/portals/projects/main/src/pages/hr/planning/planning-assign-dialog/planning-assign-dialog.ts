@@ -3,64 +3,56 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { PatternAssignment, WorkPattern } from '../../hr.models';
+import { addDays } from '../planning-format';
 
-/** An employee's pattern history, and a new pattern from a date. Confirmed weeks keep what they had. */
+export interface AssignForm { employeeIds: string[]; patternId: string | null; startDate: string; endDate: string | null }
+
+/**
+ * A pattern from a date, optionally only until an end date. For one employee it shows their history; with `people`
+ * it assigns to the chosen ones of them. Confirmed weeks keep what they had.
+ */
 @Component({
     selector: 'app-planning-assign-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, ButtonModule, DialogModule, InputTextModule, SelectModule],
-    template: `
-        <p-dialog [(visible)]="visible" [style]="{ width: '480px' }" [breakpoints]="{ '640px': '95vw' }" [modal]="true" [header]="'Pattern — ' + name">
-            <ng-template #content>
-                <div class="flex flex-col gap-4">
-                    <ul class="list-none p-0 m-0">
-                        @for (a of assignments(); track a.id) {
-                            <li class="flex items-center justify-between py-1">
-                                <span>From {{ a.startDate }}: <b>{{ a.patternName ?? 'Nothing planned' }}</b></span>
-                                <p-button icon="pi pi-trash" severity="danger" [text]="true" [disabled]="busy()" (onClick)="remove.emit(a)" [ariaLabel]="'Remove the assignment from ' + a.startDate" />
-                            </li>
-                        } @empty { <li class="text-muted-color">No pattern assigned yet.</li> }
-                    </ul>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label for="pl-pattern" class="block font-bold mb-2">Pattern</label>
-                            <p-select [(ngModel)]="patternId" inputId="pl-pattern" [options]="patterns()" optionLabel="name" optionValue="id"
-                                [showClear]="true" placeholder="Nothing planned" appendTo="body" fluid />
-                        </div>
-                        <div>
-                            <label for="pl-from" class="block font-bold mb-2">From</label>
-                            <input pInputText type="date" id="pl-from" [(ngModel)]="startDate" fluid />
-                        </div>
-                    </div>
-                </div>
-            </ng-template>
-            <ng-template #footer>
-                <p-button label="Close" icon="pi pi-times" text (onClick)="visible.set(false)" />
-                <p-button label="Assign" icon="pi pi-check" [disabled]="busy() || !startDate" (onClick)="save.emit({ patternId: patternId ?? null, startDate })" />
-            </ng-template>
-        </p-dialog>
-    `
+    imports: [FormsModule, ButtonModule, DialogModule, InputTextModule, MultiSelectModule, SelectModule],
+    templateUrl: './planning-assign-dialog.html'
 })
 export class PlanningAssignDialog {
     private cdr = inject(ChangeDetectorRef);
     patterns = input<WorkPattern[]>([]);
     assignments = input<PatternAssignment[]>([]);
+    /** Group mode: the employees to choose from. Empty for one employee. */
+    people = input<{ id: string; name: string }[]>([]);
     busy = input(false);
     visible = model(false);
-    save = output<{ patternId: string | null; startDate: string }>();
+    save = output<AssignForm>();
     remove = output<PatternAssignment>();
 
     name = '';
+    employeeIds: string[] = [];
     patternId: string | null = null;
     startDate = '';
+    endDate = '';
 
-    open(name: string, startDate: string) {
+    dayBefore = (d: string) => addDays(d, -1);
+    valid = () => !!this.startDate && !(this.endDate && this.endDate < this.startDate) && (!this.people().length || this.employeeIds.length > 0);
+
+    /** `employeeIds` preselected; in group mode the caller passes `people` too. */
+    open(name: string, startDate: string, employeeIds: string[]) {
         this.name = name;
+        this.employeeIds = employeeIds;
         this.patternId = null;
         this.startDate = startDate;
+        this.endDate = '';
         this.visible.set(true);
         this.cdr.markForCheck();
+    }
+
+    submit() {
+        if (!this.valid()) return;
+        this.save.emit({ employeeIds: this.employeeIds, patternId: this.patternId ?? null, startDate: this.startDate, endDate: this.endDate || null });
     }
 }
