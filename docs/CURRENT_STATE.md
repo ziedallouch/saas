@@ -23,7 +23,7 @@
   to this same database again.
 - **Dev DB (2026-12-13):** every dedicated test tenant and every `erp_t_*` database was dropped, with their Keycloak test
   users and groups. The demo-video run left "Démo vidéo partagée 12122016" (shared, active) and "Démo vidéo dédiée
-  12122016" (dedicated, still `provisioning`, no database yet: run `tenant:provision-dbs` or ignore it).
+  12122016" (dedicated; provisioned 2026-12-13 by the dev watcher, now Active).
 
 **Updated:** 2026-10-18 (bootstrap applied; one change still pending, see §4)
 **Paused 2026-11-03:** the owner moved application work ahead of the cluster build
@@ -744,6 +744,10 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   - A dedicated tenant takes no admin email at creation (`adminEmail` optional for dedicated, required for shared -> 400).
     Its admin is added from the tenant page once it is Active (`POST /admin/tenants/:id/admin-user`, idempotent).
   - A tenant stuck in `provisioning` is resumed by re-running `tenant:provision-dbs` (idempotent).
+  - Local dev: `npm run dev` also starts `tenant:provision-dbs --watch` as a separate process (as `erp_migrator`, direct
+    connection; `ERP_MIGRATOR_URL` overrides, `ERP_PROVISION_WATCH=0` turns it off), so a new dedicated tenant turns
+    Active within about 10 s. Cluster: not built (no app deployed there yet); it needs its own Deployment running the same
+    command with the migrator secret, never inside platform-core.
   - The export of a dedicated tenant includes the FK-only copy of `platform.tenant` (status frozen at provisioning) and no
     subscription rows.
   - The gateway entitlement cache (about 45 s) may show a tenant as provisioning briefly after activation.
