@@ -554,7 +554,9 @@ requests skip them when counting days (existing requests keep their count). Repo
 `domain/report.ts` — holiday/leave plan 0, overtime per day and per ISO week (worked − planned when positive), late / left
 early beyond the grace counted in full, absent = planned past day with no punch. Rows: planning and attendance both readable,
 or the department-manager relationship (`planning.ts` now exports `plannedDays`). Known limits: one entry over lunch counts
-the break as worked; a week cut by the period counts only its days inside it; the planning grid does not mark holidays.
+the break as worked; a week cut by the period counts only its days inside it. (Fixed 2026-12-13: the planning week grid
+and month now mark holidays, `holiday` name on each `GET /hr/planning` day, `minutes` 0 like the report, ranges kept so a
+confirmed snapshot is unchanged. Approved leave is still not marked there.)
 Portal: `pages/hr/report/` (department + week/month totals, a name opens the day-by-day detail), nav item "Time report"
 (`hr.attendance.read`), `department-options.ts` shared by Planning and Report. Tests: `domain/report.test.ts`,
 `src/hr/report.e2e.test.ts`; 0005 applied and manifest synced locally. Checked in the browser 2026-12-06 (holiday add,

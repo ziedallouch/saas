@@ -19,7 +19,8 @@ import type { Assignment, PlanningPerson, PlanningRepository } from './planning.
 // a day (logged); anyone else reopens the week first. Not readable → 404; readable but not allowed → 403.
 
 export interface PlanRow {
-  employeeId: string; name: string; departmentId: string; days: PlannedDay[];
+  /** On a holiday `holiday` holds its name and `minutes` is 0, as in the time report; `ranges` stay as planned. */
+  employeeId: string; name: string; departmentId: string; days: (PlannedDay & { holiday: string | null })[];
   /** May assign patterns and override unconfirmed days. */
   canEdit: boolean;
   /** May also override days of a confirmed week. */
@@ -91,9 +92,14 @@ export function planning(tenantTx: TenantTx, hr: HrRepository, attendance: Atten
   };
 
   const build = async (tx: TxHandle, w: CallerIds, people: PlanningPerson[], from: string, to: string): Promise<PlanRow[]> => {
-    const planned = await plannedDays(repo, tx, people.map((p) => p.id), from, to);
+    const [planned, holidays] = await Promise.all([plannedDays(repo, tx, people.map((p) => p.id), from, to), repo.holidays(tx, from, to)]);
+    const holiday = new Map(holidays.map((h) => [h.day, h.name]));
     return people.map((p) => ({
-      employeeId: p.id, name: p.name, departmentId: p.departmentId, days: planned.get(p.id)!,
+      employeeId: p.id, name: p.name, departmentId: p.departmentId,
+      days: planned.get(p.id)!.map((d) => {
+        const name = holiday.get(d.date) ?? null;
+        return name ? { ...d, holiday: name, minutes: 0 } : { ...d, holiday: null };
+      }),
       canEdit: mayEdit(p, w), canOverrideConfirmed: !own(p, w) && p.head, canConfirm: mayConfirm(p, w),
     }));
   };

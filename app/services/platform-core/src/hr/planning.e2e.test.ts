@@ -87,6 +87,12 @@ describe('hr.planning over HTTP', () => {
     expect((await call('POST', '/hr/planning/weeks/reopen', asMia, { departmentId: ops.id, weekStart: WEEK })).body).toMatchObject({ done: ['Ada L'] });
     expect((await call('POST', '/hr/planning/weeks/confirm', asMia, { departmentId: ops.id, weekStart: '2027-03-02' })).status).toBe(400); // not a Monday
 
+    // A holiday plans 0 h, as in the time report, but keeps its hours visible.
+    expect((await call('POST', '/hr/planning/holidays', admin, { day: '2027-03-04', name: 'Fête' })).status).toBe(201);
+    const thu = (await call('GET', `/hr/planning?employeeId=${ada.id}&from=${WEEK}&to=2027-03-07`, asMia)).body[0].days;
+    expect(thu[3]).toMatchObject({ holiday: 'Fête', minutes: 0, ranges: day });
+    expect(thu[4]).toMatchObject({ holiday: null, minutes: 480 });
+
     // Pattern in use cannot be deleted; another tenant sees nothing.
     expect((await call('DELETE', `/hr/planning/patterns/${pattern.body.id}`, admin)).status).toBe(409);
     expect((await call('GET', `/hr/planning?employeeId=${ada.id}&from=${WEEK}&to=2027-03-07`, user(await newTenant()))).body).toEqual([]);
