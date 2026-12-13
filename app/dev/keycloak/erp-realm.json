@@ -4,6 +4,18 @@
   "displayName": "ERP (local dev)",
   "sslRequired": "external",
   "accessTokenLifespan": 300,
+  "resetPasswordAllowed": true,
+  "smtpServer": {
+    "from": "saas@devsty-it.com",
+    "fromDisplayName": "ERP",
+    "host": "ssl0.ovh.net",
+    "port": "465",
+    "ssl": "true",
+    "starttls": "false",
+    "auth": "true",
+    "user": "saas@devsty-it.com",
+    "password": "${KC_SMTP_PASSWORD}"
+  },
   "roles": {
     "realm": [
       {
