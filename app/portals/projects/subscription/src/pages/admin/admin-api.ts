@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GATEWAY_URL } from '@/auth/auth';
-import { CatalogModule, IsolationMode, NewStaff, Pack, PlatformRole, Provisioned, StaffUser, Subscription, Tenant, UnassignedFeature } from './admin.models';
+import { CatalogModule, IsolationMode, MoveResult, NewStaff, Pack, PlatformRole, Provisioned, StaffUser, Subscription, Tenant, UnassignedFeature, VersionSubscribers } from './admin.models';
 
 /** Staff calls. The gateway only honours the acting-on header for staff; the backend checks it matches the path. */
 @Injectable({ providedIn: 'root' })
@@ -24,6 +24,15 @@ export class AdminApi {
 
     publishPackVersion(versionId: string) {
         return firstValueFrom(this.http.post<Pack>(`${GATEWAY_URL}/admin/pack-versions/${versionId}/publish`, {}));
+    }
+
+    subscriberCounts(packId: string) {
+        return firstValueFrom(this.http.get<VersionSubscribers[]>(`${GATEWAY_URL}/admin/packs/${packId}/subscribers`));
+    }
+
+    /** Server-side: every active tenant on another version of the pack, one prorated change each. */
+    moveSubscribers(versionId: string) {
+        return firstValueFrom(this.http.post<MoveResult>(`${GATEWAY_URL}/admin/pack-versions/${versionId}/move-subscribers`, {}));
     }
 
     catalog() {

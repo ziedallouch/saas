@@ -30,6 +30,10 @@ export interface Subscription {
 export interface PackVersion { id: string; version: number; price: string | null; currency: string | null; billingCycle: string; publishedAt: string | null; features: string[] }
 export interface Pack { id: string; code: string; name: string; versions: PackVersion[] }
 
+/** How many tenants are on one version of a pack. */
+export interface VersionSubscribers { versionId: string; version: number; tenants: number }
+export interface MoveResult { moved: number; skipped: { name: string; status: TenantStatus }[]; failed: { name: string; message: string }[] }
+
 export interface CatalogModule { code: string; name: string; features: { code: string; name: string; status: 'active' | 'deprecated'; requires: string[] }[] }
 export interface UnassignedFeature { code: string; name: string }
 

@@ -5,11 +5,11 @@
 - **Branch:** everything is on `main`, pushed to `origin/main` (last commit `5f0dfb5`, 2026-12-13). A git worktree under
   `.claude/worktrees/` merges into `main` with `git merge --ff-only` from the main checkout; the
   `hr-attendance-task-84247a` worktree and its branch were removed once merged.
-- **Next task:** attendance steps 1–3 (presence, planning, holidays + time report) are on `main` and checked in the browser (`catalog:sync` now also brings existing tenants' system roles up to the templates); `hr.planning` must be added to a pack (new pack version) before tenants see planning, holidays or the report. Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
+- **Next task:** attendance steps 1–3 (presence, planning, holidays + time report) are on `main` and checked in the browser (`catalog:sync` now also brings existing tenants' system roles up to the templates); `hr.planning` is in Dev HR v10 and v11; tenants still on older versions (Globex and three "zied company" on v2/v9) see it only once moved — Packs → pick the pack → Subscribers → Move. Design: `docs/superpowers/specs/2026-12-06-hr-attendance-planning-design.md`.
   Smaller follow-ups are listed under Phase 7 (grantable-permissions endpoint, tenant-user polish).
 - **Run locally:** Docker containers `dev-postgres-1`, `dev-keycloak-1`, `dev-redis-1` up; `app/dev/.env` present
   (gitignored; copy it into a new worktree or user and staff creation answer 503). Then `cd app && npm run migrate`
-  (through `platform/0013`), `npm run dev` (core :3000), `npm run gateway` (:8081), and from `app/portals`
+  (through `platform/0015`), `npm run dev` (core :3000), `npm run gateway` (:8081), and from `app/portals`
   `ng serve subscription` (:4200, staff) and `ng serve main` (:4201, tenants). After `TaskStop`, a vite-node
   server can keep its port: free it with `Get-NetTCPConnection -LocalPort 3000 | Stop-Process`.
 - **Dev sign-ins:** the owner signs in themselves (passwords are not in the repo). Staff portal: `superadmin`.
@@ -544,7 +544,7 @@ confirmed week. Naming a department manager needs tenant scope on `hr.department
 whole department tree in TypeScript. Portal: `pages/hr/planning/` (department week grid with Confirm / Reopen, click a name
 for that employee's month, day dialog, pattern assignment, patterns dialog) and a Manager field in the department dialog.
 Tests: `domain/planning.test.ts`, `src/hr/planning.e2e.test.ts`; 0004 applied and manifest synced locally. Not checked in the
-browser; `hr.planning` is in no pack yet.
+browser; `hr.planning` was later added to Dev HR (v10, v11).
 
 **Update 2026-12-06 (HR time report, step 3 of 3):** migration `hr/0005_report.sql`: `hr.holiday` (one per date) and
 `hr.settings.late_grace_minutes` (default 5, 0–120; in the Attendance settings dialog). Holidays: `/hr/planning/holidays`
@@ -760,3 +760,18 @@ module `services/platform-core/src/modules/workflow/`; leave is the first docume
   (100) at N >= 4 dedicated tenants; values unchanged, revisit before that.
 - **Known gaps:** pooler auth unverified (above); Keycloak unchanged (same realm for all tenants); moving an existing shared
   tenant to dedicated is not built; no separate Postgres server per tenant.
+
+**Update 2026-12-13 (move subscribers to a new pack version):** publishing a version still moves nobody (Q1). Packs
+page → **Subscribers** panel: tenants per version of the selected pack, and for super-admin **Move N to vX** (confirm
+dialog). Routes: `GET /admin/packs/:id/subscribers` (any staff role), `POST /admin/pack-versions/:id/move-subscribers`
+(super-admin; target must be the pack's latest published version, else 409). The move runs the existing per-tenant
+`change` for every active tenant on another version of the pack — prorated, `subscription_change` row,
+`admin_access_log` entry, cache bust each; non-active tenants are skipped, refusals (e.g. other billing cycle) are listed,
+the rest still move. Counts come from migration `platform/0015_pack_subscriber.sql`: a global, non-RLS mirror of
+`subscription` (`id` = tenant, `pack_version_id`) kept by a trigger in the same transaction, like `tenant_directory`;
+commerce reads `tenant_directory` through a declared read-only mirror. Test: `src/subscription/subscription.e2e.test.ts`;
+full suite 454 passing; checked in the browser (Dev HR: v11 3, v10 1, v9 1, v2 3 → "Move 5 to v11"; nobody moved yet).
+shortcut: the move runs inside the request, one tenant after another; a background job once that takes minutes.
+Local dev: 6,108 tenants (mostly e2e leftovers), so anything per-tenant from the browser is unusable here.
+Keycloak dev: `superadmin` and `acme-admin` no longer accept `KC_DEV_USER_PASSWORD` (changed by hand in Keycloak at some
+point before 2026-12-12); `product` and `pricing` still do.

@@ -1,4 +1,5 @@
 <p-toast />
+<p-confirmdialog [style]="{ width: '450px' }" />
 @if (error()) {
     <div class="card"><p-message severity="error">{{ error() }}</p-message></div>
 }
@@ -12,5 +13,8 @@
     <div class="col-span-12 lg:col-span-8 xl:col-span-9">
         <app-pack-detail [name]="pack()?.name ?? ''" [version]="latest()" [modules]="modules()" [canEdit]="canEdit" [busy]="busy()" [loading]="loading()"
             [(selected)]="selected" (newDraft)="newDraft()" (save)="save($event)" (publish)="publish($event)" />
+        @if (pack()) {
+            <app-pack-subscribers [counts]="counts()" [latest]="latest()" [canMove]="canMove" [busy]="busy()" (moveAll)="moveAll($event)" />
+        }
     </div>
 </div>

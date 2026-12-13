@@ -25,11 +25,11 @@ async function cruise(paths: string[]) {
 const OWNERS: Record<string, string[]> = {
   tenancy: ['tenant', 'tenant_user', 'admin_access_log', 'retained_record', 'tenant_directory'],
   catalog: ['module', 'feature', 'feature_prerequisite', 'permission', 'navigation_item', 'system_role'],
-  commerce: ['pack', 'pack_version', 'pack_feature', 'pack_change_audit', 'subscription', 'subscription_change'],
+  commerce: ['pack', 'pack_version', 'pack_feature', 'pack_change_audit', 'subscription', 'subscription_change', 'pack_subscriber'],
   access: ['role', 'role_permission', 'user_role', 'security_event'],
 };
 /** A module's read-only mirror of another owner's table (a column subset, no writes): exempt from ownership and uniqueness. */
-const READ_ONLY_MIRRORS = new Set(['access:platform.tenant_user']);
+const READ_ONLY_MIRRORS = new Set(['access:platform.tenant_user', 'commerce:platform.tenant_directory']);
 /** Any other schema belongs whole to one module: a new module adds `<m>: '<m>'` here (MODULE_CONTRACT §0). */
 const SCHEMA_OWNERS: Record<string, string> = { hr: 'hr', workflow: 'workflow' };
 

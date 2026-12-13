@@ -225,8 +225,7 @@ any of it onto a live system is significantly harder.
       until explicitly assigned (a human business decision)
       — backend done (manifest registers inert; `PUT /admin/pack-versions/:id/features`); the portal screen is Phase 7
       — `/packs` in the subscription app: draft → tick features → save → publish; published → New draft
-- [?] Build **impact preview** before committing a pack change ("this affects 47 tenants") — counting
-      subscribers across tenants is blocked by RLS like the tenant list (Q12)
+- [x] Build **impact preview** before committing a pack change ("this affects 47 tenants") — Packs page, **Subscribers** panel: tenants per version (`GET /admin/packs/:id/subscribers`, any staff role) and, for super-admin, **Move N to vX** (`POST /admin/pack-versions/:id/move-subscribers`: every active tenant on another version of the pack gets the per-tenant prorated change, with its own audit row, access-log entry and cache bust; non-active ones are skipped, refusals listed). Counted from `platform.pack_subscriber` (migration 0015), a trigger-kept global mirror of `subscription`, since RLS blocks a cross-tenant count (Q12). shortcut: the move runs in the request; a background job once it takes minutes
 - [x] Build **`PackChangeAudit`** — who, when, before/after state, tenants affected — every Pack Service write, same transaction. `tenants_affected` is 0 by construction under versioned packs (Q1); revisit if Q1 says otherwise
 - [x] Make **feature removal from a pack a higher-privilege operation** than addition — a draft dropping
       an active feature the latest published version sells needs super-admin (403 otherwise); no second approver

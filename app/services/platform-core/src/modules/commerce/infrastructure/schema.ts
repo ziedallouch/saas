@@ -62,3 +62,16 @@ export const subscriptionChange = platform.table('subscription_change', {
   actorId: text('actor_id').notNull(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Global mirror of subscription (migration 0015), kept by a trigger: who is on which version, across tenants.
+export const packSubscriber = platform.table('pack_subscriber', {
+  tenantId: uuid('id').primaryKey(), // the tenant's id
+  packVersionId: uuid('pack_version_id').notNull(),
+});
+
+// Read-only mirror of tenancy's tenant_directory (global, no RLS): the names and statuses of subscribers.
+export const tenantDirectory = platform.table('tenant_directory', {
+  id: uuid('id').primaryKey(),
+  name: text('name').notNull(),
+  status: text('status', { enum: ['active', 'suspended', 'soft_deleted', 'provisioning'] }).notNull(),
+});

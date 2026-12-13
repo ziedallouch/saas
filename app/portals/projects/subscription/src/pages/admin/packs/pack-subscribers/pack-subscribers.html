@@ -1,0 +1,30 @@
+<div class="card mb-0 mt-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h3 class="text-lg font-semibold m-0">Subscribers</h3>
+            <div class="text-muted-color text-sm mt-1">A tenant keeps the version it bought until it is moved.</div>
+        </div>
+        @if (canMove() && target() && behind()) {
+            <p-button [label]="'Move ' + behind() + ' to v' + target()!.version" icon="pi pi-arrow-up" [loading]="busy()" [disabled]="busy()" (onClick)="moveAll.emit(target()!)" />
+        }
+    </div>
+
+    @if (counts(); as cs) {
+        @if (cs.length) {
+            <div class="flex flex-wrap gap-2 mt-4" role="list" aria-label="Tenants per version">
+                @for (c of newestFirst(); track c.versionId) {
+                    <p-tag role="listitem" [value]="'v' + c.version + ': ' + c.tenants + ' tenant' + (c.tenants === 1 ? '' : 's')" [severity]="c.versionId === target()?.id ? 'success' : 'warn'" />
+                }
+            </div>
+            @if (target() && !behind()) {
+                <div class="text-muted-color text-sm mt-4">All {{ total() }} subscribers are on v{{ target()!.version }}.</div>
+            } @else if (!canMove() && behind()) {
+                <div class="text-muted-color text-sm mt-4"><i class="pi pi-lock mr-2"></i>Only super-admin can move tenants to another version.</div>
+            }
+        } @else {
+            <div class="text-muted-color text-sm mt-4">No tenant is subscribed to this pack.</div>
+        }
+    } @else {
+        <div class="text-muted-color text-sm mt-4">Loading…</div>
+    }
+</div>

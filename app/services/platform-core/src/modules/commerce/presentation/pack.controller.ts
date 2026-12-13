@@ -3,6 +3,7 @@ import { Feature } from '@erp/contracts';
 import { currentContext } from '@erp/nest-platform';
 import { z } from 'zod';
 import { parse } from '../../../shared/errors';
+import { PACK_SUBSCRIBERS, type PackSubscribers } from '../application/pack-subscribers';
 import { PACKS, type Packs } from '../application/packs';
 
 const Id = z.string().uuid();
@@ -17,7 +18,10 @@ const SetPrice = z.object({ price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), c
 
 @Controller('admin')
 export class PackController {
-  constructor(@Inject(PACKS) private readonly packs: Packs) {}
+  constructor(
+    @Inject(PACKS) private readonly packs: Packs,
+    @Inject(PACK_SUBSCRIBERS) private readonly subscribers: PackSubscribers,
+  ) {}
 
   @Get('packs')
   list() {
@@ -51,5 +55,18 @@ export class PackController {
   @HttpCode(200)
   publish(@Param('id') id: string) {
     return this.packs.publish(currentContext(), parse(Id, id));
+  }
+
+  /** Tenants per version of the pack (no tenant data: read from the global pack_subscriber mirror). */
+  @Get('packs/:id/subscribers')
+  subscriberCounts(@Param('id') id: string) {
+    return this.subscribers.counts(currentContext(), parse(Id, id));
+  }
+
+  /** Moves every active tenant on another version of the pack to this one, each as its own prorated change. */
+  @Post('pack-versions/:id/move-subscribers')
+  @HttpCode(200)
+  moveSubscribers(@Param('id') id: string) {
+    return this.subscribers.moveAll(currentContext(), parse(Id, id));
   }
 }
